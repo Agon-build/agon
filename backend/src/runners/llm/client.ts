@@ -5,6 +5,7 @@ import { config } from "../../config/index.js";
 import { query } from "../../db/pool.js";
 import { bedrockSender, callBedrock, modelFamily, type BedrockSend } from "./bedrock.js";
 import { createBreakerSet } from "./breaker.js";
+import { bedrockBackupFor, withBackup } from "./backup.js";
 
 /// Thin Anthropic SDK wrapper used by every real-LLM runner. Centralizes:
 /// - lazy client construction (so a missing API key is detectable),
@@ -62,16 +63,10 @@ function normalizeAnthropicModel(model: string): string {
   return CLAUDE_ALIASES[model] ?? model;
 }
 
-interface Provider {
-  name: string;
-  client: Anthropic;
-}
-let cachedProviders: Provider[] | null = null;
+let cachedAnthropic: Anthropic | null = null;
 
 export function llmConfigured(): boolean {
-  return Boolean(
-    config.llm.conduitApiKeys.length > 0 || config.llm.anthropicApiKey || config.llm.openrouterApiKey,
-  );
+  return Boolean(config.llm.anthropicApiKey || config.llm.openrouterApiKey);
 }
 
 /// OpenRouter call for the non-Anthropic tier models (llama, gpt). One
@@ -122,46 +117,24 @@ async function callOpenRouter(params: CallParams): Promise<CallResult> {
   };
 }
 
-/// Anthropic-compatible providers in priority order. Conduit is a drop-in for
-/// the Messages API (same endpoint/auth/body/response), so we point the same SDK
-/// at its baseURL. Every configured Conduit key is tried in turn FIRST (so a
-/// rate-limited free-tier key falls through to the next), and the Anthropic key
-/// is the final fallback. The SDK sends the key as `x-api-key` either way, which
-/// is exactly what both expect. Built once and cached.
-function getProviders(): Provider[] {
-  if (cachedProviders) return cachedProviders;
+/// The Anthropic API client for bare claude-* ids. Built once and cached.
+/// Throws when ANTHROPIC_API_KEY is unset, so the Bedrock backup (see backup.ts)
+/// takes the call instead.
+function getAnthropic(): Anthropic {
+  if (cachedAnthropic) return cachedAnthropic;
+  if (!config.llm.anthropicApiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   // Bound every call so a hung provider can't hold a runner for the SDK's
   // 10-minute default. 60s per call, 2 retries, both env-tunable. Combined with
   // the coordinator's per-run watchdog this keeps one stuck agent from stalling
   // a whole settlement.
   const timeout = Number(process.env.LLM_TIMEOUT_MS ?? "60000");
   const maxRetries = Number(process.env.LLM_MAX_RETRIES ?? "2");
-  const providers: Provider[] = [];
-  if (config.llm.conduitBaseUrl) {
-    config.llm.conduitApiKeys.forEach((apiKey, i) => {
-      providers.push({
-        name: i === 0 ? "conduit" : `conduit-${i + 1}`,
-        client: new Anthropic({ apiKey, baseURL: config.llm.conduitBaseUrl, timeout, maxRetries }),
-      });
-    });
-  }
-  if (config.llm.anthropicApiKey) {
-    providers.push({
-      name: "anthropic",
-      client: new Anthropic({ apiKey: config.llm.anthropicApiKey, timeout, maxRetries }),
-    });
-  }
-  if (providers.length === 0) {
-    throw new Error(
-      "no Anthropic-compatible LLM provider configured; set CONDUIT_API_KEY (with CONDUIT_BASE_URL) or ANTHROPIC_API_KEY",
-    );
-  }
-  cachedProviders = providers;
-  return providers;
+  cachedAnthropic = new Anthropic({ apiKey: config.llm.anthropicApiKey, timeout, maxRetries });
+  return cachedAnthropic;
 }
 
 /// Fast-fail circuit breakers (see breaker.ts). Keys: "anthropic" for the
-/// Anthropic-compatible loop, "openrouter" for slugs, and "bedrock:<model>" per
+/// Anthropic API, "openrouter" for slugs, and "bedrock:<model>" per
 /// Bedrock model. When the LLM is genuinely down, every call would otherwise walk
 /// the full provider loop with retries and a 60s timeout, so callers wait
 /// minutes; an open breaker throws at once and callers use their fallbacks.
@@ -210,7 +183,7 @@ export async function callModel(params: CallParams): Promise<CallResult> {
     return await callModelOnce(params);
   } catch (err) {
     // Model-level fallback: when the requested model fails across every provider
-    // (e.g. a tier-4 Haiku that Conduit won't serve and Anthropic can't cover),
+    // (e.g. a tier-4 Haiku that neither Anthropic nor the Bedrock backup can cover),
     // retry ONCE with the capable LLM_FALLBACK_MODEL rather than letting the
     // caller drop to its heuristic. The DailyKillError is not recoverable, so it
     // is never retried. The fallback runs its own provider/breaker path, so a
@@ -225,26 +198,60 @@ export async function callModel(params: CallParams): Promise<CallResult> {
   }
 }
 
-/// One attempt for a specific model: OpenRouter for slug ids, the Anthropic-
-/// compatible provider loop (Conduit -> Anthropic) for bare claude-* ids, each
-/// guarded by its circuit breaker. Throws when that model can't be served;
-/// callModel decides whether to retry with the fallback model.
+/// One Bedrock call behind that model's own breaker.
+async function callBedrockGuarded(params: CallParams): Promise<CallResult> {
+  const key = `bedrock:${params.model}`;
+  if (breakerOpen(key)) throw new Error(`llm ${key} unavailable (breaker open)`);
+  try {
+    const r = await callBedrock(params, getBedrockSend(), { timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? "60000") });
+    breakerRecord(key, true);
+    return r;
+  } catch (err) {
+    breakerRecord(key, false);
+    throw err;
+  }
+}
+
+/// One Anthropic API call for a bare claude-* id, behind the "anthropic" breaker.
+async function callAnthropic(params: CallParams): Promise<CallResult> {
+  if (breakerOpen("anthropic")) throw new Error("llm anthropic unavailable (breaker open)");
+  const client = getAnthropic();
+  const model = normalizeAnthropicModel(params.model);
+  const t0 = Date.now();
+  try {
+    // Server-side tools (code_execution, web_search) are typed loosely by
+    // the SDK's union shape. The runtime accepts the {type, name} object
+    // form directly; cast keeps the call site readable.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const response = await client.messages.create(anthropicRequest(params, model) as any);
+    const latencyMs = Date.now() - t0;
+    const text = response.content
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join("")
+      .trim();
+    const inputTokens = response.usage.input_tokens;
+    const outputTokens = response.usage.output_tokens;
+    const r = rateFor(params.model);
+    const costUsd = (inputTokens * r.input + outputTokens * r.output) / 1_000_000;
+    breakerRecord("anthropic", true);
+    return { text, inputTokens, outputTokens, costUsd, latencyMs, model: params.model };
+  } catch (err) {
+    // Count the failure so a sustained outage stops costing each later call a
+    // full timeout: an open breaker goes straight to the backup.
+    breakerRecord("anthropic", false);
+    throw err;
+  }
+}
+
+/// One attempt for a specific model: Bedrock for profile ids, OpenRouter for slug
+/// ids, and the Anthropic API for bare claude-* ids, with the Bedrock backup model
+/// behind it. Each is guarded by its circuit breaker. Throws when that model can't
+/// be served; callModel decides whether to retry with the fallback model.
 async function callModelOnce(params: CallParams): Promise<CallResult> {
   // Bedrock profile ids (global.vendor.model) go to Bedrock, slug models
   // (provider/model) to OpenRouter, and bare claude-* ids to the Anthropic SDK below.
   const family = modelFamily(params.model);
-  if (family === "bedrock") {
-    const key = `bedrock:${params.model}`;
-    if (breakerOpen(key)) throw new Error(`llm ${key} unavailable (breaker open)`);
-    try {
-      const r = await callBedrock(params, getBedrockSend(), { timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? "60000") });
-      breakerRecord(key, true);
-      return r;
-    } catch (err) {
-      breakerRecord(key, false);
-      throw err;
-    }
-  }
+  if (family === "bedrock") return callBedrockGuarded(params);
   if (family === "openrouter") {
     if (breakerOpen("openrouter")) throw new Error("llm openrouter unavailable (breaker open)");
     try {
@@ -257,47 +264,15 @@ async function callModelOnce(params: CallParams): Promise<CallResult> {
     }
   }
 
-  if (breakerOpen("anthropic")) throw new Error("llm providers unavailable (breaker open)");
-  const providers = getProviders();
-  const model = normalizeAnthropicModel(params.model);
-  // Try each provider in priority order (Conduit, then Anthropic). On any error
-  // from one — including a credit-exhausted 4xx — log it and fall through to the
-  // next; only throw once every provider has failed.
-  let lastErr: unknown;
-  for (let i = 0; i < providers.length; i++) {
-    const provider = providers[i]!;
-    const t0 = Date.now();
-    try {
-      // Server-side tools (code_execution, web_search) are typed loosely by
-      // the SDK's union shape. The runtime accepts the {type, name} object
-      // form directly; cast keeps the call site readable.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const response = await provider.client.messages.create(anthropicRequest(params, model) as any);
-      const latencyMs = Date.now() - t0;
-
-      const text = response.content
-        .map((block) => (block.type === "text" ? block.text : ""))
-        .join("")
-        .trim();
-
-      const inputTokens = response.usage.input_tokens;
-      const outputTokens = response.usage.output_tokens;
-      const r = rateFor(params.model);
-      const costUsd = (inputTokens * r.input + outputTokens * r.output) / 1_000_000;
-      if (i > 0) console.warn(`llm: ${provider.name} served ${model} after the primary failed`);
-
-      breakerRecord("anthropic", true);
-      return { text, inputTokens, outputTokens, costUsd, latencyMs, model: params.model };
-    } catch (err) {
-      lastErr = err;
-      const more = i < providers.length - 1 ? `; falling back to ${providers[i + 1]!.name}` : "";
-      console.warn(`llm: provider ${provider.name} failed for ${model}: ${err instanceof Error ? err.message : err}${more}`);
-    }
-  }
-  // Every provider failed for this call: count it against the breaker so a
-  // sustained outage stops dragging each subsequent call through the full loop.
-  breakerRecord("anthropic", false);
-  throw lastErr instanceof Error ? lastErr : new Error("all LLM providers failed");
+  // The Anthropic API first. On any error from it, including a credit-exhausted
+  // 4xx, a missing key or an open breaker, the Bedrock backup model answers. The
+  // result names the model that really answered, so the usage log stays true.
+  const backup = bedrockBackupFor(params, config.llm.bedrockBackupModel);
+  return withBackup({
+    primary: () => callAnthropic(params),
+    backup: backup ? () => callBedrockGuarded({ ...params, model: backup }) : null,
+    onFallback: (err) => console.warn(`llm: anthropic failed for ${params.model}: ${err instanceof Error ? err.message : err}; falling back to bedrock ${backup}`),
+  });
 }
 
 export interface AuditRow {

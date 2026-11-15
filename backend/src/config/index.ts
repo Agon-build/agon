@@ -195,18 +195,11 @@ const envSchema = z.object({
   // LLM spend; when exceeded, runners stop calling Anthropic mid-round and
   // surface a clear error.
   ANTHROPIC_API_KEY: z.string().optional(),
-  // Conduit is a drop-in for the Anthropic Messages API (same endpoint, auth,
-  // body, and response shape; keys are sk-cdt-…). When CONDUIT_API_KEY and
-  // CONDUIT_BASE_URL are set it becomes the PRIMARY for every claude-* call and
-  // ANTHROPIC_API_KEY is the fallback. CONDUIT_BASE_URL is the base only; the
-  // SDK appends /v1/messages, so set it without that suffix.
-  // CONDUIT_API_KEY_2 / _3 are extra free-tier keys: when the key before is rate
-  // limited the next is tried, all on the same base URL, before Anthropic. This
-  // spreads load across keys and saves Anthropic credit.
-  CONDUIT_API_KEY: z.string().optional(),
-  CONDUIT_API_KEY_2: z.string().optional(),
-  CONDUIT_API_KEY_3: z.string().optional(),
-  CONDUIT_BASE_URL: z.string().optional(),
+  // The Bedrock model that answers a claude-* call when the Anthropic API cannot
+  // (no credit, an outage, no key). A Bedrock inference profile id; AWS
+  // credentials come from the default chain (the EC2 instance role in
+  // production). Set it empty to have no backup.
+  LLM_BEDROCK_BACKUP_MODEL: z.string().default("global.amazon.nova-2-lite-v1:0"),
   LLM_DAILY_KILL_USD: z.coerce.number().nonnegative().default(5),
   // Default LLM model used by every LLM-enabled tier. Tier 0/1 don't call
   // the LLM at all; tier 2 and up share this model. Defaults to Haiku 4.5
@@ -526,7 +519,7 @@ const envSchema = z.object({
   // LLM_MODEL when unset. Pin it for determinism on the grading path.
   MISSION_JUDGE_MODEL: z.string().optional(),
   // Second-choice judge model, an OpenRouter slug, tried when the primary
-  // (Anthropic/Conduit) judge fails — so an Anthropic outage doesn't drop the
+  // (Anthropic) judge fails — so an Anthropic outage doesn't drop the
   // judge to the offline scorer. Only used when OPENROUTER_API_KEY is set.
   MISSION_JUDGE_FALLBACK_MODEL: z.string().default("openai/gpt-4o-mini"),
   // The bar a mission must clear: if no operative's graded deliverable scores at
@@ -892,12 +885,8 @@ export const config = {
   },
   llm: {
     anthropicApiKey: env.ANTHROPIC_API_KEY,
-    // Conduit keys in priority order: primary, then the extra free-tier keys.
-    // Each is tried in turn when the one before is rate limited, before Anthropic.
-    conduitApiKeys: [env.CONDUIT_API_KEY, env.CONDUIT_API_KEY_2, env.CONDUIT_API_KEY_3]
-      .map((k) => k?.trim())
-      .filter((k): k is string => Boolean(k)),
-    conduitBaseUrl: env.CONDUIT_BASE_URL?.trim() || undefined,
+    // Answers a claude-* call on Bedrock when the Anthropic API cannot. Empty: no backup.
+    bedrockBackupModel: env.LLM_BEDROCK_BACKUP_MODEL.trim(),
     openrouterApiKey: env.OPENROUTER_API_KEY?.trim() || undefined,
     dailyKillUsd: env.LLM_DAILY_KILL_USD,
     model: env.LLM_MODEL,

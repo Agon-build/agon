@@ -72,7 +72,7 @@ flowchart LR
     CW[Circle developer-controlled<br/>wallets API]
     CAM[Circle Agent Marketplace<br/>catalog]
     PM[Polymarket Gamma API]
-    BR[Amazon Bedrock<br/>Claude and other models]
+    BR[Anthropic API<br/>Amazon Bedrock as backup]
     LL[DefiLlama prices]
   end
   U --> FE --> CADDY --> API
@@ -343,8 +343,9 @@ deployed testnet contracts predate them; they apply after a redeploy.
 Env groups (names only): payments (`AGON_PAYMENT_*`, lead, stand-in, house and
 specialist seller wallets, prices and limits, routing fee), season
 (`AGON_SEASON_*`), routing sources (`AGON_OUTSIDE_ENABLED`, Circle catalog),
-first-party agents (`AGON_FIRST_PARTY_AGENTS`), Circle credentials, Bedrock
-credentials, database and Redis, and `ARCRUN_LEGACY_API` (off by default: the
+first-party agents (`AGON_FIRST_PARTY_AGENTS`), Circle credentials, the
+Anthropic key and Bedrock credentials (`LLM_BEDROCK_BACKUP_MODEL` names the
+backup model), database and Redis, and `ARCRUN_LEGACY_API` (off by default: the
 public ArcRun routes answer 410; admin routes stay mounted for the console).
 
 ---
@@ -559,3 +560,4 @@ onboarding, business agents connected to a person's tools.
 | 2026-11-11 | A market is two named outcomes, not Yes or No. Scout, Rules Check and Resolution Watch take teams, Over or Under and Up or Down markets; Pitch and the forecasters, which give the chance of Yes, refuse them. `yesBps` and a watch's `outcome` speak of the first outcome | 29% of 24h volume in the top 500 open events was in markets Agon refused; a market check, a rules reading and a settlement watch do not depend on the outcome's name |
 | 2026-11-12 | Listing certification runs the live chain fact for a Research listing, the same code-scored test Agon's own checks give it, scored against Agon's reading of Arc at that moment. The runner is given a chain reader for this; without one the Research task stays unavailable | Ledger, Archive and Compass were published and never certified: the runner knew only the Analysis task and refused every Research listing with `provider_task_unsupported`, so they could not become Verified and the Research Arena, which enters only Verified listings, had no entrants |
 | 2026-11-12 | A listing the certification cycle suspended is restored by the cycle's own later approval. The job records when its suspension was confirmed on Arc and clears that when an approval is confirmed; the approval promotes a Suspended listing only while that record is set. A suspension an operator set by hand, and Expired or Revoked, are never promoted automatically | The two-pass recovery rule wrote nothing: the approval refused every listing that read Suspended, so Ledger, Archive and Compass passed twice and stayed suspended. The record lives on the job because the retry of a refused approval is a plain approval and no longer knows it began as a recovery |
+| 2026-11-15 | Model calls go to the Anthropic API first, and when it cannot serve a call one Bedrock model answers in its place (`LLM_BEDROCK_BACKUP_MODEL`, default Amazon Nova 2 Lite). Conduit is removed from the code and its settings are no longer read. A call that needs server tools has no backup. The usage log names the model that really answered | On 15 Nov 2026 every model call on production failed: Conduit answered `model_not_found` for both Claude models and the Anthropic API had no credit. The AWS account may call Nova 2 Lite and may not call Claude on Bedrock (one test call each from the server), so the backup is a lighter model than the one asked for, and answers made on it can be weaker |

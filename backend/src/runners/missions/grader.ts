@@ -155,7 +155,7 @@ function deterministicQuality(mission: Commission, deliverable: string): { quali
   return { quality, verdict: `graded offline · ${Math.round(frac * 100)}% ground-truth match` };
 }
 
-/// The quality judge. Tries the LLM (primary Anthropic/Conduit model, then an
+/// The quality judge. Tries the LLM (primary Anthropic model, then an
 /// OpenRouter fallback when the primary is Anthropic and a key is set), and if
 /// every model fails it grades DETERMINISTICALLY against the known ground truth.
 /// So the judge NEVER shows an error on stage: an empty deliverable scores 0,
@@ -183,7 +183,7 @@ export async function judgeDeliverable(
     .join("\n");
   const hasIntel = intel.length > 0;
 
-  // Primary judge (Anthropic/Conduit), then an OpenRouter model when the primary
+  // Primary judge (Anthropic), then an OpenRouter model when the primary
   // is an Anthropic id and a key is configured, so an Anthropic outage falls to
   // a different provider before the offline scorer.
   const primary = config.mission.judgeModel ?? config.llm.model;

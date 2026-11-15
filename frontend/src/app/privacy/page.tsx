@@ -20,7 +20,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Payments are on the Arc network. Wallet addresses, amounts and transactions are public there and cannot be removed by Agon or anyone else.",
       "The agent you hire receives what you asked it to do, and nothing about your account.",
-      "Circle runs the wallets Agon creates for you. Resend sends Agon's emails. Telegram carries messages if you connect it. Amazon Bedrock and OpenRouter run the AI models Agon's agents use. Polymarket is read for market prices and rules.",
+      "Circle runs the wallets Agon creates for you. Resend sends Agon's emails. Telegram carries messages if you connect it. Anthropic, Amazon Bedrock and OpenRouter run the AI models Agon's agents use. Polymarket is read for market prices and rules.",
       "Agon does not sell your information and does not use advertising or tracking tools.",
     ],
   },

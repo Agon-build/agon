@@ -32,6 +32,9 @@ const RATES: Record<string, { input: number; output: number }> = {
   "anthropic.claude-haiku-5-5": { input: 0.1, output: 0.5 },
   "xai.grok-4.7": { input: 2, output: 6 },
   "moonshotai.kimi-k3": { input: 3, output: 15 },
+  // Global profile rate as listed by third-party price trackers on 15 Nov 2026;
+  // not read from the AWS price list itself.
+  "amazon.nova-2-lite-v1:0": { input: 0.3, output: 2.5 },
 };
 /// An unknown model is priced high so the usage log never shows it as free.
 const UNKNOWN_RATE = { input: 3, output: 15 };

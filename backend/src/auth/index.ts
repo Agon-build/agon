@@ -3257,7 +3257,7 @@ app.get("/admin/mission-config", async (c) => {
       { key: "MISSION_OPERATIVE_SEATS", label: "Operative seats", value: String(m.operativeSeats), note: "competitor field size" },
       { key: "MISSION_INTEL_PIECES", label: "Intel pieces", value: String(m.intelPieces), note: "fragments minted per mission" },
       { key: "MISSION_PER_DAY", label: "Missions per day", value: process.env.MISSION_PER_DAY ?? "2", note: "autopilot cadence" },
-      { key: "MISSION_JUDGE_MODEL", label: "Judge model", value: m.judgeModel ?? config.llm.model, note: "grades deliverable quality (Conduit → Anthropic)" },
+      { key: "MISSION_JUDGE_MODEL", label: "Judge model", value: m.judgeModel ?? config.llm.model, note: "grades deliverable quality (Anthropic, then the Bedrock backup)" },
       { key: "MISSION_JUDGE_FALLBACK_MODEL", label: "Judge fallback", value: config.llm.openrouterApiKey ? m.judgeFallbackModel : "(no OpenRouter key)", note: "OpenRouter model tried if the primary judge fails, then an offline ground-truth scorer" },
     ],
   });
