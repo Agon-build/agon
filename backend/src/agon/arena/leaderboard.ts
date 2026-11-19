@@ -2,6 +2,9 @@ import { RANKED_AGENTS, RANKED_TASKS, type ArenaRaw, type Entrant } from "./type
 
 /// A track's leaderboard: each agent's mean task score over committed rounds.
 /// Correctness decides the order; the faster agent wins a tie; price is not counted.
+/// A void answer (Agon's fault) and a refusal before payment (the question was outside
+/// what the agent sells, and nothing was charged) count for no one. A failure or a
+/// timeout after the agent took the job counts as 0.
 
 export type ArenaRow = {
   agentId: string;
@@ -45,7 +48,7 @@ export function arenaLeaderboard(raw: ArenaRaw, since: Date | null = null, until
   const scores = new Map<string, number[]>();
   const times = new Map<string, number[]>();
   for (const a of raw.answers) {
-    if (!committed.has(a.round) || a.outcome === "void" || a.score === null) continue;
+    if (!committed.has(a.round) || a.outcome === "void" || a.outcome === "refused" || a.score === null) continue;
     scores.set(a.agentId, [...(scores.get(a.agentId) ?? []), a.score]);
     if (a.outcome === "delivered" && a.durationMs !== null) times.set(a.agentId, [...(times.get(a.agentId) ?? []), a.durationMs]);
   }

@@ -59,7 +59,7 @@ test("a committed round shows each question, the checked answer and what every a
   assert.deepEqual(view.tasks.map((t) => [t.key, t.truth, t.note]), [["block-gas:12", "21000", ""], ["block-date:13", "2026-11-01", "Not counted: the answer changed before the round closed."]]);
   assert.deepEqual(view.tasks[0]!.answers, [
     { key: "block-gas:12:70", name: "Compass", outcome: "Answered", score: "100", time: "1.8 s", excerpt: `{"value":"21000"}` },
-    { key: "block-gas:12:71", name: "Ledger", outcome: "Refused", score: "0", time: "–", excerpt: "" },
+    { key: "block-gas:12:71", name: "Ledger", outcome: "Refused", score: "–", time: "–", excerpt: "" },
   ]);
   const second = view.tasks[1]!.answers;
   assert.deepEqual(second.map((a) => [a.name, a.outcome, a.score, a.time]), [["Compass", "Not counted", "–", "–"], ["Agent 99", "Timed out", "0", "–"]]);

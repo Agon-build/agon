@@ -70,7 +70,8 @@ export function roundView(round: TrackRound): { line: string; tasks: TaskView[] 
       key: `${t.taskId}:${a.agentId}`,
       name: names.get(a.agentId) ?? `Agent ${a.agentId}`,
       outcome: OUTCOMES[a.outcome],
-      score: a.score === null ? "–" : String(a.score),
+      // A question turned down before payment is not scored, the same as on the board.
+      score: a.score === null || a.outcome === "refused" ? "–" : String(a.score),
       time: seconds(a.outcome === "delivered" ? a.durationMs : null),
       excerpt: (a.excerpt ?? "").slice(0, 160),
     })),

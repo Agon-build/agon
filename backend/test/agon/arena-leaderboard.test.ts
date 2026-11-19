@@ -61,16 +61,32 @@ test("two ranked agents never earn the Arena part", () => {
   assert.equal(trackPercentiles(rawOf(["1"], 10, () => ({ score: 100 })), null, null), null);
 });
 
-test("void answers count for no one, and failures count as 0", () => {
-  const raw = rawOf(["1", "2", "3"], 6, (a, r, t) => {
+test("void answers and refusals before payment count for no one; failures and timeouts count as 0", () => {
+  const raw = rawOf(["1", "2", "3", "4"], 6, (a, r, t) => {
     if (a === "1" && t === 0) return { score: null };
+    // A refusal is the agent saying before payment that the question is outside its reach.
     if (a === "2" && t === 1) return { score: 0, outcome: "refused", ms: null };
+    if (a === "3" && t === 2) return { score: 0, outcome: "failed", ms: null };
+    if (a === "4" && t === 2) return { score: 0, outcome: "timeout", ms: null };
     return { score: 100 };
   });
-  assert.deepEqual([row(raw, "1").mean, row(raw, "1").scored], [100, 12]);
-  assert.equal(row(raw, "1").ranked, false);
-  assert.deepEqual([row(raw, "2").mean, row(raw, "2").scored], [66.7, 18]);
-  assert.deepEqual([row(raw, "3").mean, row(raw, "3").scored], [100, 18]);
+  assert.deepEqual([row(raw, "1").mean, row(raw, "1").scored, row(raw, "1").ranked], [100, 12, false]);
+  assert.deepEqual([row(raw, "2").mean, row(raw, "2").scored, row(raw, "2").ranked], [100, 12, false]);
+  assert.deepEqual([row(raw, "3").mean, row(raw, "3").scored], [66.7, 18]);
+  assert.deepEqual([row(raw, "4").mean, row(raw, "4").scored], [66.7, 18]);
+});
+
+test("a specialist that refuses every question outside its reach ranks on the answers it gave", () => {
+  // Production shape, 19 Nov 2026: Ledger takes only chain questions, Archive only market ones, Compass both.
+  const raw = rawOf(["ledger", "archive", "compass"], 15, (a, _r, t) => {
+    const chain = t !== 1;
+    if ((a === "ledger" && !chain) || (a === "archive" && chain)) return { score: 0, outcome: "refused", ms: null };
+    return { score: 100, ms: a === "ledger" ? 3700 : a === "compass" ? 4400 : 5000 };
+  });
+  const board = arenaLeaderboard(raw);
+  assert.deepEqual(board.rows.map((r) => [r.agentId, r.mean, r.scored, r.rank]), [["ledger", 100, 30, 1], ["compass", 100, 45, 2], ["archive", 100, 15, 3]]);
+  assert.equal(board.ranked, true);
+  assert.deepEqual([...trackPercentiles(raw, null, null)!].map(([id, v]) => [id, v.percentile]), [["ledger", 100], ["compass", 50], ["archive", 0]]);
 });
 
 test("equal scores are ordered by the faster median time; equal on both shares a place", () => {
