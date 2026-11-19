@@ -46,6 +46,11 @@ class FakeCertificationRepository {
   checks: AgonLifecycleCheckResult[] = [];
   verificationRetries: Date[] = [];
   async retryAgonCertificationVerification(_jobId: string, at: Date): Promise<void> { this.verificationRetries.push(at); }
+  retired: string[] = [];
+  async retireAgonCertification(_jobId: string, reason: string): Promise<void> {
+    this.retired.push(reason);
+    this.current = this.current ? { ...this.current, state: "blocked", blockedReason: reason } : null;
+  }
 
   constructor(value: AgonCertificationJob) {
     this.current = value;
@@ -316,6 +321,31 @@ test("a Verified write that never reached the chain retries in 5 minutes, and th
   const text = alerts.flatMap((a) => a.reasons).join(" ");
   assert.doesNotMatch(text, /https?:|swrm_|Request body|eth_sendRawTransaction/, "no URLs, keys or request details in alerts");
   assert.match(text, /retries in 5 minutes/);
+});
+
+test("an approval for a version the provider has replaced retires its job: no 5-minute retry and no alert", async () => {
+  // Production, 12 to 19 Nov 2026: version 1 jobs of listings 2, 3, 4 and 6 re-ran their checks every 5 minutes.
+  const { AgonListingVerificationError } = await import("../../src/agon/execution/listing-verifier.ts");
+  const repository = new FakeCertificationRepository(job());
+  const alerts: unknown[] = [];
+  const result = await runAgonCertificationOnce({
+    repository,
+    playgroundStore: new InMemoryPlaygroundRunStore(),
+    providerRunner: runner(),
+    listingVerifier: {
+      enabled: true,
+      async verify() { throw new AgonListingVerificationError("superseded", "ServiceRegistry version changed before verification"); },
+      async suspend() { throw new Error("not expected"); },
+    },
+    alert: async (input) => { alerts.push(input); },
+    now: () => NOW,
+  });
+  assert.equal(result, "completed");
+  assert.deepEqual(repository.retired, ["version_superseded"]);
+  assert.deepEqual(repository.verificationRetries, []);
+  assert.deepEqual(alerts, []);
+  assert.equal(repository.current?.state, "blocked");
+  assert.equal(await repository.claimAgonCertification(), null, "a retired job is never claimed again");
 });
 
 test("a retry after a provider timeout reports the provider's own error, never certification_worker_error", async () => {

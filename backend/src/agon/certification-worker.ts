@@ -28,6 +28,8 @@ export type CertificationWorkerRepository = {
   deferAgonCertification(jobId: string, nextAttemptAt: Date, reason: string): Promise<void>;
   /** Brings the next check forward so a Verified write that never reached the chain is retried soon. */
   retryAgonCertificationVerification?: (jobId: string, at: Date) => Promise<void>;
+  /** Stops a job for good: its listing version was replaced, so nothing about it can be written again. */
+  retireAgonCertification?: (jobId: string, reason: string) => Promise<void>;
   completeAgonCertification(jobId: string, result: PlaygroundRun): Promise<void>;
   finalizeAgonCertificationLifecycle(jobId: string, check: AgonLifecycleCheckResult): Promise<AgonLifecycleTransition>;
   recordAgonCertificationVerificationAction(input: {
@@ -294,6 +296,13 @@ export async function runAgonCertificationOnce(options: CertificationWorkerOptio
           transactionHash,
           error: error instanceof Error ? error.message : "marketplace state write failed",
         });
+      }
+      // The provider published a newer version, which has its own job. This one can never be
+      // written again, so it stops here instead of re-running its checks every 5 minutes.
+      if (error instanceof AgonListingVerificationError && error.code === "superseded") {
+        await options.repository.retireAgonCertification?.(job.jobId, "version_superseded");
+        console.warn(`[agon-certification] ${job.listingReference} version ${job.listingVersion} was replaced; its job is retired`);
+        return "completed";
       }
       // Nothing reached the chain, so the write is safe to try again soon rather than at the next 6-hourly check.
       const sent = error instanceof AgonListingVerificationError && Boolean(error.transactionHash);

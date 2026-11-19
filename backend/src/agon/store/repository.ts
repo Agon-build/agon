@@ -1344,6 +1344,17 @@ export class PostgresAgonRepository {
     );
   }
 
+  /// Stops a job for good. A blocked job with this reason is never queued again: the queue
+  /// only reopens jobs blocked as listing_quarantined.
+  async retireAgonCertification(jobId: string, reason: string): Promise<void> {
+    await this.pool.query(
+      `update agon_certification_jobs
+          set state = 'blocked', blocked_reason = $2, lease_expires_at = null, updated_at = now()
+        where job_id = $1 and state in ('scheduled', 'running')`,
+      [jobId, reason.slice(0, 80)],
+    );
+  }
+
   async deferAgonCertification(jobId: string, nextAttemptAt: Date, reason: string): Promise<void> {
     await this.pool.query(
       `update agon_certification_jobs

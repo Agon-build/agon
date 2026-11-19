@@ -134,6 +134,21 @@ test("persists every lifecycle check and recovers a suspended version only after
   assert.equal(confirmed?.verificationTransactionHash, HASH);
 });
 
+test("a retired job is never claimed again, and the start-up pass does not reopen it", async () => {
+  const now = new Date("2026-11-19T12:00:00.000Z");
+  const job = await repository.withTransaction((transaction) => transaction.scheduleAgonCertification({
+    chainId: 5042002n, serviceRegistry: REGISTRY, listingId: 41n, agentId: 900041n, listingVersion: 1n,
+    serviceKey: `0x${"88".repeat(32)}`, category: 3n, manifestHash: HASH, manifestUri: "https://provider.example/agon/r.json",
+    paymentRail: "X402", providerSnapshot: PROVIDER, listingStatus: "Listed", quarantineReason: null, now,
+  }));
+  await repository.retireAgonCertification(job.jobId, "version_superseded");
+  const row = (await database.pool.query<{ state: string; blocked_reason: string }>("select state, blocked_reason from agon_certification_jobs where job_id = $1", [job.jobId])).rows[0];
+  assert.deepEqual(row, { state: "blocked", blocked_reason: "version_superseded" });
+  assert.notEqual((await repository.claimAgonCertification(new Date(now.getTime() + 86_400_000)))?.jobId, job.jobId);
+  await repository.backfillAgonCertifications(100, now);
+  assert.equal((await database.pool.query<{ state: string }>("select state from agon_certification_jobs where job_id = $1", [job.jobId])).rows[0]!.state, "blocked");
+});
+
 test("a certification job blocked only because the listing was briefly quarantined runs once the quarantine lifts", async () => {
   const now = new Date("2026-10-16T12:00:00.000Z");
   const job = await repository.withTransaction((transaction) => transaction.scheduleAgonCertification({

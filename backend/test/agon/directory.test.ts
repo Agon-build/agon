@@ -71,6 +71,10 @@ test("Agon knows the payee only of the agents it runs itself", () => {
   assert.equal(agonPayee("https://api.agon.surf/agon/agents/house/atlas", sellers), sellers.house.atlas);
   assert.equal(agonPayee("https://api.agon.surf/agon/agents/specialists/scout", sellers), SCOUT_PAY);
   assert.equal(agonPayee("https://api.agon.surf/agon/agents/specialists/rules", sellers), null);
+  const ledger = `0x${"d4".repeat(20)}` as Address;
+  assert.equal(agonPayee("https://api.agon.surf/agon/agents/research/ledger", { ...sellers, research: { ledger } }), ledger);
+  assert.equal(agonPayee("https://api.agon.surf/agon/agents/research/compass", { ...sellers, research: { ledger } }), null);
+  assert.equal(agonPayee("https://api.agon.surf/agon/agents/research/ledger", sellers), null);
   assert.equal(agonPayee("https://other.example/run", sellers), null);
   assert.equal(agonPayee("not a url", sellers), null);
   assert.equal(proofFromScores({ windows: { all: { score: 82, parts: PROOF } } })!.score, 82);
@@ -90,6 +94,14 @@ test("GET /agon/directory needs no sign-in, gives one agent by reference, and is
   assert.deepEqual(((await one.json()) as { agents: { name: string }[] }).agents.map((a) => a.name), ["Other"]);
   assert.equal((await app.request("http://api.test/?reference=nope")).status, 404);
   assert.equal((await app.request("http://api.test/")).status, 429);
+  // ?category= keeps only that category's agents (it was ignored until 19 Nov 2026).
+  allowed = 5;
+  const analysis = (await (await app.request("http://api.test/?category=3")).json()) as { agents: { name: string; category: { id: string } }[] };
+  assert.deepEqual(analysis.agents.map((a) => [a.name, a.category.id]), [["Scout", "3"]]);
+  assert.deepEqual(((await (await app.request("http://api.test/?category=1")).json()) as { agents: unknown[] }).agents, []);
+  const bad = await app.request("http://api.test/?category=research");
+  assert.equal(bad.status, 400);
+  assert.equal(((await bad.json()) as { error: string }).error, "invalid_category");
   allowed = 5;
   state.t += 61_000;
   state.fail = true;

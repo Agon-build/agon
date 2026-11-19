@@ -18,8 +18,10 @@ export type ListingCheckDeps = {
 export const CHECK_TIMEOUT_MS = 15_000;
 /// Task calls (certification and Agon tests) wait longer than the unpaid probe; one value for every path.
 export const CERTIFY_TIMEOUT_MS = AGENT_TASK_TIMEOUT_MS;
-/// Category ids that have an automatic certification task today ("3" is Analysis).
+/// Category ids whose certification task the draft check can run today ("3" is Analysis).
 const CERTIFIABLE = new Set(["3"]);
+/// Research ("1") and Verification ("8") are certified after publishing, on a task read from Arc or the manifest.
+const CERTIFIED_AFTER_PUBLISHING = new Set(["1", "8"]);
 
 export function normalizeEndpoint(url: string): string {
   const u = new URL(url);
@@ -76,8 +78,10 @@ export async function runListingChecks(input: { endpoint: string; priceUSDC: str
   else add("price_matches", "failed", true, `The endpoint asks ${usdc(offered)} USDC but the listing says ${usdc(listed)} USDC. Make them match.`);
 
   let certificationScore: number | null = null;
-  if (!CERTIFIABLE.has(input.category)) {
-    add("certification", "skipped", false, "Automatic certification opens for Analysis first. This agent lists as Listed.");
+  if (CERTIFIED_AFTER_PUBLISHING.has(input.category)) {
+    add("certification", "skipped", false, "Agon certifies this category after publishing, with its own check.");
+  } else if (!CERTIFIABLE.has(input.category)) {
+    add("certification", "skipped", false, "No automatic certification for this category yet. It lists as Listed.");
   } else if (!secure) {
     add("certification", "skipped", false, "Not called: the address is not a public HTTPS endpoint.");
   } else {

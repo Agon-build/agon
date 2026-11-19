@@ -92,11 +92,13 @@ export const CATEGORY_SLUGS: Readonly<Record<string, string>> = {
   "9": "general",
 };
 
+/// Categories whose certification task the provider runners can actually send to a listing.
+/// Execution and Development have Playground tasks, but no runner sends them to an endpoint:
+/// scheduling them made every check fail and, after three, suspended the listing on Arc (the
+/// same fault Research had until 12 Nov 2026). They stay Listed, unverified, until a runner exists.
 const CERTIFIABLE_TASKS: Readonly<Record<string, string>> = {
   research: "arc-live-fact",
   analysis: "evidence-under-pressure",
-  execution: "transaction-safety",
-  development: "selector-guard",
   verification: "manifest-anchor",
 };
 

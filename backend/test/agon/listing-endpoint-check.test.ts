@@ -68,9 +68,18 @@ test("certification is shown but never required, and only Analysis can be certif
   const thrown = await run(deps({ certify: async () => { throw new Error("down"); } }));
   assert.equal(status(thrown).certification, "failed");
   assert.equal(thrown.certificationScore, null);
-  const other = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", "1");
-  assert.equal(status(other).certification, "skipped");
-  assert.match(detail(other, "certification"), /Analysis/);
+  // Research and Verification are certified after publishing, on their own task; the draft check cannot run it.
+  for (const category of ["1", "8"]) {
+    const after = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", category);
+    assert.equal(status(after).certification, "skipped");
+    assert.equal(detail(after, "certification"), "Agon certifies this category after publishing, with its own check.");
+  }
+  // Categories with no automatic certification say so plainly, and no longer mention Analysis.
+  for (const category of ["5", "7", "9"]) {
+    const none = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", category);
+    assert.equal(status(none).certification, "skipped");
+    assert.equal(detail(none, "certification"), "No automatic certification for this category yet. It lists as Listed.");
+  }
 });
 
 test("endpoints and prices compare the same way however they are written", () => {

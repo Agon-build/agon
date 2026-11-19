@@ -39,10 +39,17 @@ test("certification scope is canonical and analysis listings are scheduled", () 
 });
 
 test("unsupported and unsafe listing states are blocked without a runnable task", () => {
-  assert.deepEqual(
-    certificationDecision({ category: 7n, listingStatus: "Listed", quarantineReason: null }),
-    { category: "development", taskId: "selector-guard", state: "scheduled", blockedReason: null },
-  );
+  // No runner sends the Execution or Development task to an endpoint, so scheduling them would
+  // fail every check and suspend the listing. They are blocked instead and stay Listed.
+  for (const [category, slug] of [[5n, "execution"], [7n, "development"]] as const) {
+    assert.deepEqual(
+      certificationDecision({ category, listingStatus: "Listed", quarantineReason: null }),
+      { category: slug, taskId: null, state: "blocked", blockedReason: "category_not_supported" },
+    );
+  }
+  for (const [category, slug, taskId] of [[1n, "research", "arc-live-fact"], [3n, "analysis", "evidence-under-pressure"], [8n, "verification", "manifest-anchor"]] as const) {
+    assert.deepEqual(certificationDecision({ category, listingStatus: "Listed", quarantineReason: null }), { category: slug, taskId, state: "scheduled", blockedReason: null });
+  }
   assert.deepEqual(
     certificationDecision({ category: 3n, listingStatus: "Suspended", quarantineReason: null }),
     { category: "analysis", taskId: "evidence-under-pressure", state: "blocked", blockedReason: "listing_not_active" },

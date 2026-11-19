@@ -138,9 +138,19 @@ test("listing verifier suspends the exact version after repeated lifecycle defau
   assert.deepEqual(await adapter.suspend(request), { status: "already_suspended", transactionHash: null });
 });
 
-test("listing verifier refuses stale versions, hashes, agents, and non-listed services", async () => {
+test("a version the provider has since replaced is refused as superseded, never as a retryable mismatch", async () => {
+  const adapter = createViemAgonListingVerifier({
+    enabled: true,
+    registryAddress: registry,
+    verifierAddress: verifier,
+    client: { async readContract(input) { return input.functionName === "verificationScopeSupported" ? true : listing({ version: 4n }); }, async waitForTransactionReceipt() { throw new Error("not expected"); } },
+    wallet: { async writeContract() { throw new Error("not expected"); } },
+  });
+  await assert.rejects(() => adapter.verify(request), (error: unknown) => error instanceof AgonListingVerificationError && error.code === "superseded");
+});
+
+test("listing verifier refuses stale hashes, agents, and non-listed services", async () => {
   for (const value of [
-    listing({ version: 4n }),
     listing({ manifestHash: `0x${"55".repeat(32)}` }),
     listing({ agentId: 99n }),
     listing({ status: 1 }),

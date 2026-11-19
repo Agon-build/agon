@@ -11,6 +11,9 @@ export interface MonitorStore {
 }
 
 const MINUTE = 60_000;
+/// Share of the disk left free below which the operator is warned, and below which it is critical.
+export const DISK_WARNING_SHARE = 0.2;
+export const DISK_CRITICAL_SHARE = 0.08;
 
 export async function checkStage(deps: {
   store: MonitorStore;
@@ -19,11 +22,24 @@ export async function checkStage(deps: {
   lastCommitAt: () => Promise<Date | null>;
   /** When the running Arena season ends; past it, commits stop by design. */
   seasonEndsAt?: Date | null;
+  /** Free and total bytes on the disk the database and Docker share; null when it cannot be read. */
+  disk?: () => Promise<{ free: number; total: number } | null>;
   siteUrl: string;
   now: () => Date;
 }): Promise<StageAlert[]> {
   const now = deps.now().getTime();
   const alerts: StageAlert[] = [];
+  // A full disk stopped Postgres and every Agon service on 23 Oct and 14 Nov 2026.
+  const disk = deps.disk ? await deps.disk().catch(() => null) : null;
+  if (disk && disk.total > 0) {
+    const share = disk.free / disk.total;
+    const gb = (bytes: number) => (bytes / 1_000_000_000).toFixed(1);
+    if (share < DISK_CRITICAL_SHARE) {
+      alerts.push({ fingerprint: "stage:disk-critical", severity: "critical", title: "The server disk is almost full", body: `${gb(disk.free)} GB free of ${gb(disk.total)} GB. When it fills, the database stops and Agon goes down. Free space now: remove unused Docker images and build cache.` });
+    } else if (share < DISK_WARNING_SHARE) {
+      alerts.push({ fingerprint: "stage:disk-low", severity: "warning", title: "The server disk is running low", body: `${gb(disk.free)} GB free of ${gb(disk.total)} GB. Remove unused Docker images and build cache before it fills.` });
+    }
+  }
   for (const job of await deps.store.stuckPaying(new Date(now - 5 * MINUTE))) {
     alerts.push({
       fingerprint: `stage:payment-unknown:${job.jobId}`, severity: "warning", title: "Payment outcome unknown for over 5 minutes",

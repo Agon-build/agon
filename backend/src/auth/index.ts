@@ -24,6 +24,7 @@ import { clientAddress } from "../http/client-address.js";
 import { PostgresCustodyTerms } from "../agon/stage/custody-terms.js";
 import { pinnedHttpsGet, resolveClient as resolveOAuthClient } from "../agon/mcp-oauth/clients.js";
 import { lookup as dnsLookup } from "node:dns/promises";
+import { statfs } from "node:fs/promises";
 import { createOAuthRoutes } from "../agon/mcp-oauth/routes.js";
 import { PostgresOAuthStore } from "../agon/mcp-oauth/store.js";
 import { startSeasonRuntime } from "../agon/playground/seasons/runtime.ts";
@@ -33,6 +34,7 @@ import { createRatings, type Ratings } from "../agon/ratings/service.ts";
 import { PostgresRatingsStore } from "../agon/ratings/store.ts";
 import { approvalsByNetwork, listingLiteFrom, startRouting, type ListingView } from "../agon/routing/runtime.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
+import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
 import type { Proof, ProofPart } from "../agon/routing/catalog.ts";
 import type { Router } from "../agon/routing/router.ts";
 import { createEventReader } from "../agon/routing/live-market.ts";
@@ -1017,6 +1019,11 @@ if (agonPayments) {
       check: () => checkStage({
         store: monitorStore, wallets: watched, balanceOf: agonPayments.balanceOf, siteUrl: stage.settings.siteUrl, now: () => new Date(),
         seasonEndsAt: agonSeason?.season.endsAt ?? null,
+        // The container's root sits on the host disk that Postgres and Docker share.
+        disk: async () => {
+          const s = await statfs("/");
+          return { free: Number(s.bavail) * Number(s.bsize), total: Number(s.blocks) * Number(s.bsize) };
+        },
         lastCommitAt: async () => {
           if (!agonSeason) return null;
           const rounds = await agonSeason.store.listRounds(agonSeason.season.seasonId, 12);
@@ -1212,7 +1219,7 @@ const agonDirectory = createDirectory({
     return res.ok ? proofFromScores(await res.json().catch(() => null)) : null;
   },
   payToFor: (endpoint) => (agonPayments
-    ? agonPayee(endpoint, { lead: agonPayments.settings.lead.address, house: addressesOf(agonPayments.settings.houseSellers), specialists: addressesOf(agonPayments.settings.specialistSellers) })
+    ? agonPayee(endpoint, { lead: agonPayments.settings.lead.address, house: addressesOf(agonPayments.settings.houseSellers), specialists: addressesOf(agonPayments.settings.specialistSellers), research: addressesOf(researchWalletsFrom(process.env).wallets) })
     : null),
   network: agonPayments ? agonPayments.settings.network : agonNetwork("arc-testnet"),
   siteUrl: stage.settings.siteUrl,

@@ -48,12 +48,14 @@ export function proofFromScores(body: unknown): Proof | null {
 }
 
 /// The wallet an agent Agon runs itself is paid at, from its service address; null for any other agent.
-export function agonPayee(endpoint: string, sellers: { lead: Address | null; house: Record<string, Address>; specialists: Record<string, Address> }): Address | null {
+export function agonPayee(endpoint: string, sellers: { lead: Address | null; house: Record<string, Address>; specialists: Record<string, Address>; research?: Record<string, Address> }): Address | null {
   let path: string;
   try { path = new URL(endpoint).pathname; } catch { return null; }
   if (/\/agon\/agents\/lead\//.test(path)) return sellers.lead;
   const house = /\/agon\/agents\/house\/([a-z0-9-]+)/.exec(path);
   if (house) return sellers.house[house[1]!] ?? null;
+  const research = /\/agon\/agents\/research\/([a-z0-9-]+)/.exec(path);
+  if (research) return sellers.research?.[research[1]!] ?? null;
   const specialist = /\/agon\/agents\/specialists\/([a-z0-9-]+)/.exec(path);
   return specialist ? sellers.specialists[specialist[1]!] ?? null : null;
 }
@@ -124,7 +126,8 @@ export function createDirectory(deps: {
   };
 }
 
-/// `GET /agon/directory` with no sign-in, limited per caller. `?reference=` gives one agent.
+/// `GET /agon/directory` with no sign-in, limited per caller. `?reference=` gives one agent;
+/// `?category=` (a category id such as 1) gives that category's agents.
 export function createDirectoryRoutes(deps: { directory: () => Promise<Directory>; limit?: (key: string) => boolean }): Hono {
   const app = new Hono();
   const limit = deps.limit ?? createRateLimiter({ limit: 60, windowMs: 60_000 });
@@ -134,6 +137,11 @@ export function createDirectoryRoutes(deps: { directory: () => Promise<Directory
     if (!directory) return c.json({ error: "directory_unavailable", message: "The directory could not be read. Try again in a minute." }, 503);
     c.header("cache-control", "public, max-age=60");
     c.header("access-control-allow-origin", "*");
+    const category = c.req.query("category")?.trim();
+    if (category !== undefined && category !== "") {
+      if (!/^\d{1,3}$/.test(category)) return c.json({ error: "invalid_category", message: "category is a category id, such as 1 for Research." }, 400);
+      return c.json({ ...directory, agents: directory.agents.filter((a) => a.category.id === category) });
+    }
     const reference = c.req.query("reference");
     if (!reference) return c.json(directory);
     const agent = directory.agents.find((a) => a.reference === reference || a.agentId === reference);

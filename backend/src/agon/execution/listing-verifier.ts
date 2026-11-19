@@ -59,7 +59,8 @@ export type AgonListingVerifierReadiness = {
 };
 
 export class AgonListingVerificationError extends Error {
-  readonly code: "disabled" | "scope_mismatch" | "reverted" | "unknown_outcome" | "postcondition_failed";
+  /// superseded: the provider has published a newer version, so this version can never be written again.
+  readonly code: "disabled" | "scope_mismatch" | "superseded" | "reverted" | "unknown_outcome" | "postcondition_failed";
   readonly transactionHash: `0x${string}` | null;
 
   constructor(code: AgonListingVerificationError["code"], message: string, transactionHash: `0x${string}` | null = null) {
@@ -114,7 +115,7 @@ function listingSnapshot(value: unknown): ListingSnapshot {
 function assertExactScope(actual: ListingSnapshot, expected: { listingId: bigint; agentId: bigint; version: bigint; manifestHash: `0x${string}` }): void {
   if (actual.listingId !== expected.listingId) throw new AgonListingVerificationError("scope_mismatch", "ServiceRegistry listing id changed before verification");
   if (actual.agentId !== expected.agentId) throw new AgonListingVerificationError("scope_mismatch", "ServiceRegistry agent changed before verification");
-  if (actual.version !== expected.version) throw new AgonListingVerificationError("scope_mismatch", "ServiceRegistry version changed before verification");
+  if (actual.version !== expected.version) throw new AgonListingVerificationError("superseded", "ServiceRegistry version changed before verification");
   if (actual.manifestHash !== expected.manifestHash) throw new AgonListingVerificationError("scope_mismatch", "ServiceRegistry manifest changed before verification");
   if (actual.status !== 0) throw new AgonListingVerificationError("scope_mismatch", "ServiceRegistry listing is no longer listed");
 }
