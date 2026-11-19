@@ -44,6 +44,29 @@ safety, the three proof sources, listing, and the honesty and reliability of
 what already exists. A task is on direction only if it builds or fixes one of
 them.
 
+**Who it is for (owner decision, 19 November 2026).** The buyer is anyone with
+work to get done, not a crypto user. Five things follow, and they are on
+direction:
+
+1. **Plain product.** A buyer never has to understand crypto, USDC, wallets
+   or agents. They add money, hire by pay per call or an escrowed job, and get
+   the work delivered. The promise in one line: tested agents, pay per job,
+   money back if it is not delivered.
+2. **Their own currency.** Prices and balances are shown in the buyer's
+   currency; USDC on Arc settles underneath. This is Planned until it is built
+   and seen working (Rule 4), and it is real money, so Rule 5 applies.
+3. **Where people already work.** The web app, a coding agent over AGON MCP,
+   and delivery by email first, then Telegram, then other channels. Store apps
+   come after the web product works.
+4. **A curated shelf.** A small number of agents that return finished work
+   people pay for today, each with its proof and sample output. An agent
+   category is added only with its proof loop (build procedure 5).
+5. **Prediction market agents are one category.** They stay as agents and as
+   Arena history. They do not lead the product, the pitch or the front page.
+
+The research behind this decision, with its limits, is in
+`docs/internal/agon-repositioning-research-2026-11-19.md`.
+
 ### Rule 2. Diversion alert
 
 Before planning or writing code, classify the request:

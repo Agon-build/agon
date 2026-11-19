@@ -195,6 +195,16 @@ const envSchema = z.object({
   // LLM spend; when exceeded, runners stop calling Anthropic mid-round and
   // surface a clear error.
   ANTHROPIC_API_KEY: z.string().optional(),
+  // The Anthropic API with no stored key (Workload Identity Federation). When
+  // the rule and the organization are both set, the server trades a note signed
+  // by AWS for its instance role for a pass that lasts minutes, and the key
+  // above is not used. Ids come from the Claude Console; none is a secret.
+  // ANTHROPIC_STS_REGION defaults to AWS_REGION, then us-east-1.
+  ANTHROPIC_FEDERATION_RULE_ID: z.string().optional(),
+  ANTHROPIC_ORGANIZATION_ID: z.string().optional(),
+  ANTHROPIC_WORKSPACE_ID: z.string().optional(),
+  ANTHROPIC_SERVICE_ACCOUNT_ID: z.string().optional(),
+  ANTHROPIC_STS_REGION: z.string().optional(),
   // The Bedrock model that answers a claude-* call when the Anthropic API cannot
   // (no credit, an outage, no key). A Bedrock inference profile id; AWS
   // credentials come from the default chain (the EC2 instance role in
@@ -651,6 +661,10 @@ function loadEnv() {
   if (secretProblems.length > 0) {
     throw new Error(`Refusing to start with unsafe production secrets:\n  ${secretProblems.join("\n  ")}`);
   }
+  // Half the pair would silently fall back to the key, so it stops the start.
+  if (Boolean(parsed.data.ANTHROPIC_FEDERATION_RULE_ID?.trim()) !== Boolean(parsed.data.ANTHROPIC_ORGANIZATION_ID?.trim())) {
+    throw new Error("Invalid backend environment:\n  ANTHROPIC_FEDERATION_RULE_ID and ANTHROPIC_ORGANIZATION_ID must be set together");
+  }
   return parsed.data;
 }
 
@@ -885,6 +899,15 @@ export const config = {
   },
   llm: {
     anthropicApiKey: env.ANTHROPIC_API_KEY,
+    // Set as a pair to call the Anthropic API with a short pass in place of the key.
+    anthropicPass: {
+      ruleId: env.ANTHROPIC_FEDERATION_RULE_ID?.trim() || undefined,
+      organizationId: env.ANTHROPIC_ORGANIZATION_ID?.trim() || undefined,
+      workspaceId: env.ANTHROPIC_WORKSPACE_ID?.trim() || undefined,
+      serviceAccountId: env.ANTHROPIC_SERVICE_ACCOUNT_ID?.trim() || undefined,
+      stsRegion: env.ANTHROPIC_STS_REGION?.trim() || undefined,
+      awsRegion: process.env.AWS_REGION?.trim() || undefined,
+    },
     // Answers a claude-* call on Bedrock when the Anthropic API cannot. Empty: no backup.
     bedrockBackupModel: env.LLM_BEDROCK_BACKUP_MODEL.trim(),
     openrouterApiKey: env.OPENROUTER_API_KEY?.trim() || undefined,

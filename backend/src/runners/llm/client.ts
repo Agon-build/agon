@@ -6,6 +6,7 @@ import { query } from "../../db/pool.js";
 import { bedrockSender, callBedrock, modelFamily, type BedrockSend } from "./bedrock.js";
 import { createBreakerSet } from "./breaker.js";
 import { bedrockBackupFor, withBackup } from "./backup.js";
+import { anthropicAuthFrom, passFetch, passKeeper, stsNote } from "./anthropic-pass.js";
 
 /// Thin Anthropic SDK wrapper used by every real-LLM runner. Centralizes:
 /// - lazy client construction (so a missing API key is detectable),
@@ -65,8 +66,11 @@ function normalizeAnthropicModel(model: string): string {
 
 let cachedAnthropic: Anthropic | null = null;
 
+/// A pass when the federation pair is set, else the key, else null.
+const anthropicAuth = () => anthropicAuthFrom({ ...config.llm.anthropicPass, apiKey: config.llm.anthropicApiKey });
+
 export function llmConfigured(): boolean {
-  return Boolean(config.llm.anthropicApiKey || config.llm.openrouterApiKey);
+  return Boolean(anthropicAuth() || config.llm.openrouterApiKey);
 }
 
 /// OpenRouter call for the non-Anthropic tier models (llama, gpt). One
@@ -118,18 +122,27 @@ async function callOpenRouter(params: CallParams): Promise<CallResult> {
 }
 
 /// The Anthropic API client for bare claude-* ids. Built once and cached.
-/// Throws when ANTHROPIC_API_KEY is unset, so the Bedrock backup (see backup.ts)
-/// takes the call instead.
+/// With the federation pair set it carries a short pass and no key (see
+/// anthropic-pass.ts); otherwise it uses ANTHROPIC_API_KEY. Throws when neither
+/// is set, so the Bedrock backup (see backup.ts) takes the call instead.
 function getAnthropic(): Anthropic {
   if (cachedAnthropic) return cachedAnthropic;
-  if (!config.llm.anthropicApiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+  const auth = anthropicAuth();
+  if (!auth) throw new Error("ANTHROPIC_API_KEY is not set");
   // Bound every call so a hung provider can't hold a runner for the SDK's
   // 10-minute default. 60s per call, 2 retries, both env-tunable. Combined with
   // the coordinator's per-run watchdog this keeps one stuck agent from stalling
   // a whole settlement.
   const timeout = Number(process.env.LLM_TIMEOUT_MS ?? "60000");
   const maxRetries = Number(process.env.LLM_MAX_RETRIES ?? "2");
-  cachedAnthropic = new Anthropic({ apiKey: config.llm.anthropicApiKey, timeout, maxRetries });
+  if (auth.kind === "pass") {
+    // The SDK wants some credential before it sends; passFetch replaces the
+    // header with the live pass on every request, and no key leaves the server.
+    const keeper = passKeeper(auth.settings, { note: stsNote(auth.region) });
+    cachedAnthropic = new Anthropic({ apiKey: null, authToken: "pass", fetch: passFetch(keeper) as never, timeout, maxRetries });
+  } else {
+    cachedAnthropic = new Anthropic({ apiKey: auth.apiKey, timeout, maxRetries });
+  }
   return cachedAnthropic;
 }
 
