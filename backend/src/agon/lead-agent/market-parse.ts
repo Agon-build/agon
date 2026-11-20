@@ -91,7 +91,12 @@ const SYNONYMS: Record<string, string> = {
   beat: "win", beats: "win", defeat: "win", defeats: "win", wins: "win", winner: "win",
   // Polymarket names the party and asks who will control a chamber: "Will the Democratic Party control the Senate?".
   democrat: "democratic", democrats: "democratic", control: "win", controls: "win", keep: "win", keeps: "win",
+  // Polymarket says increase and decrease where people say raise, hike, lower and cut (2026-11-20, Fed markets).
+  raise: "increase", raises: "increase", raised: "increase", hike: "increase", hikes: "increase", increases: "increase", increased: "increase",
+  cut: "decrease", cuts: "decrease", lower: "decrease", lowers: "decrease", reduce: "decrease", reduces: "decrease", decreases: "decrease", decreased: "decrease",
 };
+/// A direction the question asks about. A market that does not name the same one answers something else.
+const DIRECTIONS = ["increase", "decrease"];
 /// Short names spelled the way Polymarket titles its markets. Applied before splitting into words.
 const ALIASES: [RegExp, string][] = [
   [/\breal (chance|odds|probability)\b/g, "$1"],
@@ -170,6 +175,8 @@ function scoreMarket(m: MarketCandidate, want: string[], rank: number, matchup: 
   if (!combined && COMBINED.test(m.question)) score = 0;
   // "Will Arsenal win the league?" is not answered by "Will Arsenal finish in the top 4?".
   if (want.includes("win") && !inMarket.has("win")) score = 0;
+  // "Will the Fed raise rates?" is not answered by "no change" or by a cut (2026-11-20, job 5b584a01).
+  if (DIRECTIONS.some((d) => want.includes(d) && !inMarket.has(d))) score = 0;
   if (specific.size > 0 && ![...specific].some((t) => inMarket.has(t))) score = 0;
   if (score >= 2 && m.yesPriceBps !== null) score += 0.5;
   const inTitle = new Set(tokens(m.eventTitle ?? "").map(stem));

@@ -183,3 +183,40 @@ test("a market in the event the person named wins over one that only repeats its
   assert.equal(matchMarket([dissent, hold], ask, now).market?.question, hold.question);
   assert.equal(matchMarket([hold, dissent], ask, now).market?.question, hold.question);
 });
+
+// 2026-11-20 production hire (job 5b584a01): "Will the Fed raise rates in December?" was answered with the
+// "no change" market of the "Fed Decision in December?" event, and its 3% Yes was shown as the chance of a
+// raise. Polymarket says increase, decrease and cut where people say raise, hike, lower and cut; a question that
+// names a direction is only answered by a market that names the same one.
+const fedEvent = "Fed Decision in December?";
+const fed = (n: string, question: string, yesPriceBps: number) => ({ conditionId: `0x${n.repeat(64)}` as `0x${string}`, question, slug: "", endDate: "2026-12-09T23:59:00Z", yesPriceBps, eventTitle: fedEvent });
+const fedMarkets = [
+  fed("1", "Will the Fed decrease interest rates by 50+ bps after the December 2026 meeting?", 15),
+  fed("2", "Will the Fed decrease interest rates by 25 bps after the December 2026 meeting?", 25),
+  fed("3", "Will there be no change in Fed interest rates after the December 2026 meeting?", 320),
+  fed("4", "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?", 9250),
+  fed("5", "Will the Fed increase interest rates by 50+ bps after the December 2026 meeting?", 445),
+  { conditionId: `0x${"6".repeat(64)}` as `0x${string}`, question: "Fed rate cut by December 2026 meeting?", slug: "", endDate: "2026-12-09T23:59:00Z", yesPriceBps: 45, eventTitle: "Fed rate cut by...?" },
+];
+
+test("a question that asks for a raise is answered by a raise market, never by no change or a cut", () => {
+  for (const ask of ["Will the Fed raise rates in December?", "Will the Fed hike rates in December?", "Fed rate increase in December?"]) {
+    assert.equal(matchMarket(fedMarkets, ask, now).market?.question, "Will the Fed increase interest rates by 25 bps after the December 2026 meeting?", ask);
+  }
+});
+
+test("a question that asks for a cut is answered by a cut market", () => {
+  for (const ask of ["Will the Fed cut rates in December?", "Will the Fed lower rates in December?"]) {
+    const picked = matchMarket(fedMarkets, ask, now).market?.question ?? "";
+    assert.match(picked, /decrease|cut/, ask);
+  }
+});
+
+test("with no market in the asked direction there is no match, not a market about something else", () => {
+  const withoutRaise = fedMarkets.filter((m) => !/increase/.test(m.question));
+  assert.equal(matchMarket(withoutRaise, "Will the Fed raise rates in December?", now).market, null);
+});
+
+test("a question with no direction still finds the decision event", () => {
+  assert.ok(matchMarket(fedMarkets, "Check the Fed decision in December", now).market);
+});
