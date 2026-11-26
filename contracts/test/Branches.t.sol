@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
+import { DeployHelper } from "./utils/DeployHelper.sol";
 
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
 import { AgonServiceRegistryV2 } from "../src/AgonServiceRegistryV2.sol";
@@ -17,7 +18,7 @@ import { InvariantIdentity } from "./invariant/EscrowHandler.sol";
 /// @notice Every revert and edge branch of the escrow that no other test reaches, one operand of a
 ///         compound condition per test where it has several. Added for Task 9 (branch coverage
 ///         and mutation testing).
-contract EscrowBranchesTest is Test {
+contract EscrowBranchesTest is Test, DeployHelper {
     InvariantIdentity internal identity;
     AgonProfileRegistry internal profiles;
     AgonServiceRegistryV2 internal services;
@@ -83,21 +84,21 @@ contract EscrowBranchesTest is Test {
         address u = address(usdc);
         address s = address(services);
         vm.expectRevert(AgonJobEscrowV2.ZeroAddress.selector);
-        new AgonJobEscrowV2(address(0), u, s, resolver, treasury, 24, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(address(0), u, s, resolver, treasury, 24, 500)));
         vm.expectRevert(AgonJobEscrowV2.ZeroAddress.selector);
-        new AgonJobEscrowV2(admin, address(0), s, resolver, treasury, 24, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, address(0), s, resolver, treasury, 24, 500)));
         vm.expectRevert(AgonJobEscrowV2.ZeroAddress.selector);
-        new AgonJobEscrowV2(admin, u, address(0), resolver, treasury, 24, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, address(0), resolver, treasury, 24, 500)));
         vm.expectRevert(AgonJobEscrowV2.ZeroAddress.selector);
-        new AgonJobEscrowV2(admin, u, s, address(0), treasury, 24, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, s, address(0), treasury, 24, 500)));
         vm.expectRevert(AgonJobEscrowV2.ZeroAddress.selector);
-        new AgonJobEscrowV2(admin, u, s, resolver, address(0), 24, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, s, resolver, address(0), 24, 500)));
         vm.expectRevert(AgonJobEscrowV2.InvalidReviewHours.selector);
-        new AgonJobEscrowV2(admin, u, s, resolver, treasury, 0, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, s, resolver, treasury, 0, 500)));
         vm.expectRevert(AgonJobEscrowV2.InvalidReviewHours.selector);
-        new AgonJobEscrowV2(admin, u, s, resolver, treasury, 721, 500);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, s, resolver, treasury, 721, 500)));
         vm.expectRevert(AgonJobEscrowV2.FeeAboveMaximum.selector);
-        new AgonJobEscrowV2(admin, u, s, resolver, treasury, 24, 1001);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, u, s, resolver, treasury, 24, 1001)));
         AgonJobEscrowV2 edge = new AgonJobEscrowV2(admin, u, s, resolver, treasury, 720, 1000);
         assertEq(edge.defaultReviewHours(), 720);
         assertEq(edge.protocolFeeBps(), 1000);
@@ -455,7 +456,7 @@ contract EscrowBranchesTest is Test {
 }
 
 /// @notice Every revert and edge branch of the prize vault that no other test reaches.
-contract VaultBranchesTest is Test {
+contract VaultBranchesTest is Test, DeployHelper {
     AgonPrizeVault internal vault;
     MockUSDC internal usdc;
     address internal admin = makeAddr("admin");
@@ -496,11 +497,11 @@ contract VaultBranchesTest is Test {
 
     function test_constructor_refuses_each_zero_address() public {
         vm.expectRevert(AgonPrizeVault.ZeroAddress.selector);
-        new AgonPrizeVault(address(0), address(usdc), treasury);
+        this.deployOrRevert(abi.encodePacked(type(AgonPrizeVault).creationCode, abi.encode(address(0), address(usdc), treasury)));
         vm.expectRevert(AgonPrizeVault.ZeroAddress.selector);
-        new AgonPrizeVault(admin, address(0), treasury);
+        this.deployOrRevert(abi.encodePacked(type(AgonPrizeVault).creationCode, abi.encode(admin, address(0), treasury)));
         vm.expectRevert(AgonPrizeVault.ZeroAddress.selector);
-        new AgonPrizeVault(admin, address(usdc), address(0));
+        this.deployOrRevert(abi.encodePacked(type(AgonPrizeVault).creationCode, abi.encode(admin, address(usdc), address(0))));
     }
 
     function test_createPool_refusals_and_record() public {
@@ -812,7 +813,7 @@ contract RegistryBranchesTest is Test {
 }
 
 /// @notice Every revert and edge branch of the Arena that no other test reaches.
-contract ArenaBranchesTest is Test {
+contract ArenaBranchesTest is Test, DeployHelper {
     InvariantIdentity internal identity;
     AgonProfileRegistry internal profiles;
     AgonServiceRegistryV2 internal services;
@@ -849,15 +850,15 @@ contract ArenaBranchesTest is Test {
         address p = address(profiles);
         address s = address(services);
         vm.expectRevert(AgonArena.ZeroAddress.selector);
-        new AgonArena(address(0), p, s, validation);
+        this.deployOrRevert(abi.encodePacked(type(AgonArena).creationCode, abi.encode(address(0), p, s, validation)));
         vm.expectRevert(AgonArena.ZeroAddress.selector);
-        new AgonArena(admin, address(0), s, validation);
+        this.deployOrRevert(abi.encodePacked(type(AgonArena).creationCode, abi.encode(admin, address(0), s, validation)));
         vm.expectRevert(AgonArena.ZeroAddress.selector);
-        new AgonArena(admin, p, address(0), validation);
+        this.deployOrRevert(abi.encodePacked(type(AgonArena).creationCode, abi.encode(admin, p, address(0), validation)));
         vm.expectRevert(AgonArena.ZeroAddress.selector);
-        new AgonArena(admin, p, s, address(0));
+        this.deployOrRevert(abi.encodePacked(type(AgonArena).creationCode, abi.encode(admin, p, s, address(0))));
         vm.expectRevert(AgonArena.ZeroAddress.selector);
-        new AgonArenaV2(admin, p, s, validation, address(0));
+        this.deployOrRevert(abi.encodePacked(type(AgonArenaV2).creationCode, abi.encode(admin, p, s, validation, address(0))));
         AgonArenaV2 v2 = new AgonArenaV2(admin, p, s, validation, owner);
         assertTrue(v2.hasRole(v2.EVALUATOR_ROLE(), owner));
         assertTrue(v2.hasRole(v2.VERIFIER_ROLE(), admin));

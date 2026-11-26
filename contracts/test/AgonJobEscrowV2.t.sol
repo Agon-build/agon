@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
+import { DeployHelper } from "./utils/DeployHelper.sol";
 import { ERC721 } from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
@@ -17,7 +18,7 @@ contract AgonJobV2Identity is ERC721 {
     }
 }
 
-contract AgonJobEscrowV2Test is Test {
+contract AgonJobEscrowV2Test is Test, DeployHelper {
     AgonJobV2Identity internal identity;
     AgonProfileRegistry internal profiles;
     AgonServiceRegistryV2 internal services;
@@ -71,7 +72,7 @@ contract AgonJobEscrowV2Test is Test {
         assertEq(escrow.MAX_PROTOCOL_FEE_BPS(), 1000);
 
         vm.expectRevert(AgonJobEscrowV2.FeeAboveMaximum.selector);
-        new AgonJobEscrowV2(admin, address(usdc), address(services), resolver, treasury, 35, 1001);
+        this.deployOrRevert(abi.encodePacked(type(AgonJobEscrowV2).creationCode, abi.encode(admin, address(usdc), address(services), resolver, treasury, 35, 1001)));
     }
 
     function test_feeChangeRequiresAdminAndTimelock() public {

@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
+import { DeployHelper } from "./utils/DeployHelper.sol";
 import { ERC721 } from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
@@ -18,7 +19,7 @@ contract AuditFixesIdentity is ERC721 {
 }
 
 /// @notice Fixes for KNOWN_ISSUES PRE-01, PRE-03 and PRE-04.
-contract AuditFixesTest is Test {
+contract AuditFixesTest is Test, DeployHelper {
     AuditFixesIdentity internal identity;
     AgonProfileRegistry internal profiles;
     AgonServiceRegistryV2 internal services;
@@ -61,9 +62,9 @@ contract AuditFixesTest is Test {
     // PRE-04: the profile registry refuses zero addresses at deployment.
     function test_profile_registry_refuses_zero_addresses() public {
         vm.expectRevert(AgonProfileRegistry.ZeroAddress.selector);
-        new AgonProfileRegistry(address(0), address(identity));
+        this.deployOrRevert(abi.encodePacked(type(AgonProfileRegistry).creationCode, abi.encode(address(0), address(identity))));
         vm.expectRevert(AgonProfileRegistry.ZeroAddress.selector);
-        new AgonProfileRegistry(admin, address(0));
+        this.deployOrRevert(abi.encodePacked(type(AgonProfileRegistry).creationCode, abi.encode(admin, address(0))));
     }
 
     // PRE-03 (owner decision 2026-11-26): a handed-in evaluation waits for its score.

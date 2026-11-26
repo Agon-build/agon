@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
+import { DeployHelper } from "./utils/DeployHelper.sol";
 import { ERC721 } from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
 import { AgonServiceRegistryV2 } from "../src/AgonServiceRegistryV2.sol";
@@ -15,7 +16,7 @@ contract AgonServiceIdentityV2 is ERC721 {
     }
 }
 
-contract AgonServiceRegistryV2Test is Test {
+contract AgonServiceRegistryV2Test is Test, DeployHelper {
     AgonServiceIdentityV2 internal identity;
     AgonProfileRegistry internal profiles;
     AgonServiceRegistryV2 internal services;
@@ -49,9 +50,9 @@ contract AgonServiceRegistryV2Test is Test {
 
     function test_constructorRequiresEveryAuthorityAddress() public {
         vm.expectRevert(AgonServiceRegistryV2.InvalidAddress.selector);
-        new AgonServiceRegistryV2(address(0), address(profiles), admin);
+        this.deployOrRevert(abi.encodePacked(type(AgonServiceRegistryV2).creationCode, abi.encode(address(0), address(profiles), admin)));
         vm.expectRevert(AgonServiceRegistryV2.InvalidAddress.selector);
-        new AgonServiceRegistryV2(admin, address(profiles), address(0));
+        this.deployOrRevert(abi.encodePacked(type(AgonServiceRegistryV2).creationCode, abi.encode(admin, address(profiles), address(0))));
     }
 
     function test_verifiesOnlyTheExactCurrentVersionAndHash() public {
