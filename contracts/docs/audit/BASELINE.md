@@ -88,3 +88,44 @@ for the owner's approval.
   pool (owner decision D3, Task 5).
 - The provider cannot release a rejected job's refund early (owner decision
   D4, Task 5).
+
+## After Tasks 5 to 8 (2026-11-26)
+
+Same measurement, at the commit after `17e4f896` plus the Arc fork test.
+
+| | Baseline | Now |
+| --- | --- | --- |
+| `forge test` (Foundry v1.8.6) | 178 of 179 | 252 of 252 (each invariant contract counted once), fork tests skipped |
+| `forge coverage` | 3 extra failures | 252 of 252 |
+| Fuzz tests | none | 4 files, 1,000 runs each |
+| Invariant tests | none | 15 invariants, 512 runs (depth 200 escrow and vault, 50 registry) |
+
+Branch coverage now: AgonJobEscrowV2 66.1%, AgonPrizeVault 54.6%,
+AgonProfileRegistry 80.0%, AgonServiceRegistryV2 57.9%, AgonArena 57.1%,
+AgonSeasonCommits 100%. The 95 percent target is Task 9.
+
+### On Arc's own Foundry
+
+Arc Foundry `v0.8.0-4` (`circlefin/arc-foundry`, reports `forge 1.7.1-dev`,
+commit `3e95efae`), Linux x86_64 archive checked against its published
+SHA-256 `78330505af7dc0d2c9b55fc1aed00d9d063581bb57054949d31ef1c1b4bdbc5e`.
+
+- **`arc-forge test`: 264 passed, 1 suite skipped** (it counts each invariant
+  separately; the skipped suite is the fork test, which needs a fork).
+- **`arc-forge test --fork-url https://rpc.testnet.arc.io --match-path 'test/fork/*'`
+  with `ARC_TESTNET_RPC_URL` set: 3 of 3 passed**
+  (`test/fork/ArcBlocklist.fork.t.sol`), against Arc's real USDC at
+  `0x3600…0000` and its blocklist precompile at `0x1800…0001`:
+  - a normal USDC transfer works and a transfer to the seeded blocklisted
+    address `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` reverts with
+    "Blocked address";
+  - an escrow payout to that address as provider is credited (100 USDC),
+    the job settles as ProviderPaid and the treasury still gets its 5 USDC fee;
+    the blocked address cannot withdraw the credit while blocked;
+  - a prize claimed for that address is credited (60 USDC) and the other
+    winner is paid.
+- A fork opened inside the test with `vm.createSelectFork` does **not** get
+  Arc's precompiles: every USDC transfer then fails in `isBlocklisted` with a
+  stack underflow. The test therefore uses the `--fork-url` fork, as Arc's docs
+  show, and checks the chain id and a normal transfer first so it cannot pass
+  for the wrong reason.

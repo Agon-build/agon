@@ -14,6 +14,7 @@ import { InvariantIdentity } from "../invariant/EscrowHandler.sol";
 /// @dev Runs only when ARC_TESTNET_RPC_URL is set, and must run under Arc Foundry (`arc-forge`):
 ///      standard Foundry does not model Arc's USDC precompile, so the first check below fails there
 ///      on purpose rather than passing without testing anything.
+///      Run: `ARC_TESTNET_RPC_URL=<rpc> arc-forge test --fork-url <rpc> --match-path 'test/fork/*'`.
 ///      Facts from the Arc docs (read 2026-11-26): USDC ERC-20 interface at 0x3600..0000 with 6
 ///      decimals; the seeded blocklisted test address 0x7099..79C8 (mnemonic index 1 of the public
 ///      test mnemonic) reverts any value transfer to or from it at runtime.
@@ -39,7 +40,9 @@ contract ArcBlocklistForkTest is Test {
             vm.skip(true);
             return;
         }
-        vm.createSelectFork(rpc);
+        // Arc Foundry installs Arc's precompiles when the fork comes from `--fork-url`; a fork made
+        // inside the test does not get them. Use the command-line fork when there is one.
+        if (block.chainid != 5_042_002) vm.createSelectFork(rpc);
 
         identity = new InvariantIdentity();
         profiles = new AgonProfileRegistry(admin, address(identity));
@@ -65,7 +68,12 @@ contract ArcBlocklistForkTest is Test {
     /// The fork really applies Arc's rules: native balance shows as USDC, and the seeded address
     /// cannot receive it. If either fails, this is not running under Arc Foundry.
     function test_fork_models_arc_usdc_and_blocklist() public {
+        assertEq(block.chainid, 5_042_002);
         assertEq(USDC.balanceOf(buyer), 1000e6);
+        // A normal transfer must work, or the blocked one below would revert for the wrong reason.
+        vm.prank(buyer);
+        assertTrue(USDC.transfer(treasury, 1e6));
+        assertEq(USDC.balanceOf(treasury), 1e6);
         vm.prank(buyer);
         vm.expectRevert();
         USDC.transfer(BLOCKED, 1e6);
