@@ -32,6 +32,8 @@ contract AgonProfileRegistry is AccessControl {
     error InvalidMetadataURI();
     error MissingIdentity();
     error ProfileNotSuspended();
+    error ProfileNotActive();
+    error ZeroAddress();
     event ProfileBound(uint256 indexed agentId, address indexed owner, string metadataURI);
     event ProfileMetadataUpdated(uint256 indexed agentId, address indexed owner, string metadataURI);
     event ProfileStatusChanged(uint256 indexed agentId, address indexed actor, Status status, bytes32 reason);
@@ -40,6 +42,7 @@ contract AgonProfileRegistry is AccessControl {
     /// @param admin Receives DEFAULT_ADMIN_ROLE (suspend and reinstate).
     /// @param identity The ERC-8004 identity registry read for ownership.
     constructor(address admin, address identity) {
+        if (admin == address(0) || identity == address(0)) revert ZeroAddress();
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         identityRegistry = IERC8004Identity(identity);
     }
@@ -100,11 +103,13 @@ contract AgonProfileRegistry is AccessControl {
         emit OwnershipSynced(id, old, n);
     }
 
-    /// @notice Suspend a profile. A suspended profile cannot publish, version or relist listings.
+    /// @notice Suspend an Active profile. A suspended profile cannot publish, version or relist listings.
+    /// @dev Only from Active, so an Archived profile can never be brought back through suspend and reinstate.
     /// @param id The ERC-8004 agent id.
     /// @param reason Hash of the reason, kept on the profile.
     function suspendProfile(uint256 id, bytes32 reason) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (profiles[id].agentId == 0) revert MissingIdentity();
+        if (profiles[id].status != Status.Active) revert ProfileNotActive();
         profiles[id].status = Status.Suspended;
         profiles[id].suspensionReason = reason;
         profiles[id].updatedAt = uint64(block.timestamp);

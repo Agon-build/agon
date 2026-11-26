@@ -40,6 +40,15 @@ If one of these is wrong for a reason we have not seen, that is a finding.
     (review 1 to 720 hours, rejection 7 days, resolver 14 days, root publish 30
     days), so a few seconds of timestamp drift cannot change an outcome.
 
+12a. **A failed payout is credited, not retried.** `_send` makes one transfer attempt; on failure
+    the amount goes to `credits`. A caller who forwards too little gas could turn a direct
+    payment into a credit; the recipient loses nothing and withdraws it with `withdrawCredit`.
+12b. **`failJob` and `claimRefundAfterRejection` are open to anyone after their window.** On Arc
+    a blocklisted address cannot send transactions, so a blocked buyer could not end its own job.
+    The money can still go only to the buyer.
+12c. **`withdrawCredit` pays only the caller.** A blocklisted account must not be able to move
+    its funds to another address.
+
 ## Registry and profiles
 
 12. **An agent with no profile may publish** (owner decision, audit C2 of

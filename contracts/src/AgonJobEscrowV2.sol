@@ -89,6 +89,11 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     mapping(uint256 => uint256) private _pausedMarkAtCreate;
     uint256 private _pausedSecondsTotal;
     uint64 private _pausedSince;
+    /// @notice USDC owed to an address whose payout could not be sent (for example a blocklisted
+    ///         address on Arc). The job still settles; the owner withdraws it with withdrawCredit.
+    mapping(address => uint256) public credits;
+    /// @notice Sum of all credits. Part of what the contract must hold.
+    uint256 public totalCredits;
 
     event JobCreated(
         uint256 indexed jobId,
@@ -117,6 +122,9 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     event RejectionRefundClaimed(uint256 indexed jobId, address indexed buyer, uint256 total);
     event StaleDisputeExited(uint256 indexed jobId, address indexed caller, uint256 total);
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
+    event PayoutCredited(address indexed account, uint256 amount);
+    event CreditWithdrawn(address indexed account, uint256 amount);
+    event RejectionAccepted(uint256 indexed jobId, address indexed provider);
     event ProtocolFeeChangeScheduled(uint256 indexed oldFeeBps, uint256 indexed newFeeBps, uint64 effectiveAt);
     event ProtocolFeeChanged(uint256 indexed oldFeeBps, uint256 indexed newFeeBps);
     event ProtocolFeeChangeCancelled(uint256 indexed pendingFeeBps, uint64 effectiveAt);
@@ -148,6 +156,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     error RejectionWindowClosed();
     error ResolverWindowOpen();
     error ResolverWindowClosed();
+    error NoCredit();
 
     constructor(
         address admin,
@@ -330,11 +339,10 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     ///      completed, so the protocol earned nothing. Same payout as failJob.
     function claimRefundAfterRejection(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
-        if (msg.sender != job.buyer) revert NotBuyer();
         if (job.status != Status.Rejected) revert InvalidStatus();
         if (block.timestamp <= uint256(rejectedAt[jobId]) + REJECTION_WINDOW) revert RejectionWindowOpen();
         _refundBuyer(job);
-        emit RejectionRefundClaimed(jobId, msg.sender, job.amount + job.fee);
+        emit RejectionRefundClaimed(jobId, job.buyer, job.amount + job.fee);
     }
 
     /// @notice Exit for a dispute the resolver did not settle in RESOLVER_WINDOW.
@@ -364,10 +372,32 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
 
     function failJob(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
-        if (msg.sender != job.buyer) revert NotBuyer();
         if (job.status != Status.Created && job.status != Status.Accepted) revert InvalidStatus();
         if (block.timestamp <= effectiveAcceptanceDeadline(jobId)) revert AcceptanceWindowOpen();
         _refundBuyer(job);
+    }
+
+    /// @notice The provider agrees with a rejection and returns the buyer's money at once,
+    ///         instead of waiting out the rejection window.
+    /// @param jobId A Rejected job.
+    function acceptRejection(uint256 jobId) external nonReentrant {
+        Job storage job = _job(jobId);
+        if (msg.sender != job.provider) revert NotProvider();
+        if (job.status != Status.Rejected) revert InvalidStatus();
+        _refundBuyer(job);
+        emit RejectionAccepted(jobId, msg.sender);
+    }
+
+    /// @notice Withdraw USDC credited to the caller when a payout to it could not be sent.
+    /// @dev Pays only the caller, never another address, so a blocklisted account cannot move
+    ///      its funds elsewhere. Reverts while the caller still cannot receive USDC.
+    function withdrawCredit() external nonReentrant {
+        uint256 amount = credits[msg.sender];
+        if (amount == 0) revert NoCredit();
+        credits[msg.sender] = 0;
+        totalCredits -= amount;
+        usdc.safeTransfer(msg.sender, amount);
+        emit CreditWithdrawn(msg.sender, amount);
     }
 
     /// @notice Pausing stops the acceptance clock of every open job.
@@ -411,8 +441,8 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     function _payProvider(Job storage job) private {
         job.status = Status.Complete;
         job.settlement = Settlement.ProviderPaid;
-        usdc.safeTransfer(job.provider, job.amount);
-        if (job.fee != 0) usdc.safeTransfer(treasury, job.fee);
+        _send(job.provider, job.amount);
+        if (job.fee != 0) _send(treasury, job.fee);
         emit JobSettled(job.jobId, Settlement.ProviderPaid, job.provider, job.amount, job.fee);
     }
 
@@ -440,9 +470,21 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         job.status = Status.Failed;
         job.settlement = Settlement.BuyerRefunded;
         uint256 total = job.amount + job.fee;
-        usdc.safeTransfer(job.buyer, total);
+        _send(job.buyer, total);
         emit JobFailed(job.jobId, msg.sender, Settlement.BuyerRefunded);
         emit JobSettled(job.jobId, Settlement.BuyerRefunded, job.buyer, total, 0);
+    }
+
+    /// @dev Sends USDC, or credits it when the transfer fails (Arc reverts transfers to a
+    ///      blocklisted address), so one party can never freeze a settlement.
+    function _send(address to, uint256 amount) private {
+        (bool ok, bytes memory data) = address(usdc).call(abi.encodeCall(IERC20.transfer, (to, amount)));
+        if (ok && (data.length == 0 ? address(usdc).code.length != 0 : data.length >= 32 && abi.decode(data, (bool)))) {
+            return;
+        }
+        credits[to] += amount;
+        totalCredits += amount;
+        emit PayoutCredited(to, amount);
     }
 
     function _job(uint256 jobId) private view returns (Job storage job) {

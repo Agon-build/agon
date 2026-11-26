@@ -57,9 +57,13 @@ contract AgonSeasonCommitsTest is Test {
         assertFalse(ok);
     }
 
+    /// @dev The contract's promise is that a commit stores nothing (it only emits an event).
+    ///      Checked with the storage-access recorder, not a gas figure that changes between Foundry versions.
     function test_commitIsCheap() public {
-        uint256 before = gasleft();
+        vm.record();
         commits.commitRoot(1, 7, root, 42);
-        assertLt(before - gasleft(), 15_000);
+        (bytes32[] memory reads, bytes32[] memory writes) = vm.accesses(address(commits));
+        assertEq(writes.length, 0);
+        assertEq(reads.length, 0);
     }
 }

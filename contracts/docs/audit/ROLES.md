@@ -20,7 +20,7 @@ administers every role.
 | Actor | Function | Can | Cannot |
 | --- | --- | --- | --- |
 | Identity owner (`ownerOf(agentId)`) | `bindProfile`, `updateProfile`, `syncOwnership`, `archiveProfile` | Create, edit, re-sync, archive its own profile | Touch another agent's profile; un-archive |
-| `DEFAULT_ADMIN_ROLE` | `suspendProfile`, `reinstateProfile` | Suspend a profile with a reason; return a Suspended profile to Active | Edit metadata; move money (none held). See KNOWN_ISSUES PRE-01 on archived profiles |
+| `DEFAULT_ADMIN_ROLE` | `suspendProfile`, `reinstateProfile` | Suspend an Active profile with a reason; return a Suspended profile to Active | Edit metadata; touch an Archived profile; move money (none held) |
 
 ## AgonServiceRegistryV2
 
@@ -34,12 +34,13 @@ administers every role.
 
 | Actor | Function | Can | Cannot |
 | --- | --- | --- | --- |
-| Buyer (job creator) | `createJob`, `acceptSubmission`, `rejectSubmission`, `failJob`, `claimRefundAfterRejection`, `openDispute`, `exitStaleDispute` | Fund a job; accept or reject the delivery; take the refund once a window has passed | Take money before a window ends; act on another buyer's job |
-| Provider (`providerSnapshot` of the listing at creation) | `acceptJob`, `submitJob`, `openDispute`, `exitStaleDispute` | Accept and deliver inside the acceptance window; dispute a rejection | Be paid without delivering and the buyer's acceptance, or without the review window ending |
+| Buyer (job creator) | `createJob`, `acceptSubmission`, `rejectSubmission`, `openDispute`, `exitStaleDispute` | Fund a job; accept or reject the delivery; dispute | Take money before a window ends; act on another buyer's job |
+| Provider (`providerSnapshot` of the listing at creation) | `acceptJob`, `submitJob`, `openDispute`, `exitStaleDispute`, `acceptRejection` | Accept and deliver inside the acceptance window; dispute a rejection, or accept it and refund the buyer at once | Be paid without delivering and the buyer's acceptance, or without the review window ending |
 | `disputeResolver` (immutable) | `resolveDispute` | Pay the provider or refund the buyer on a Disputed job, within 14 days | Act on any job that is not Disputed; act after the resolver window |
 | `DEFAULT_ADMIN_ROLE` | `scheduleProtocolFeeChange`, `cancelProtocolFeeChange`, `setTreasury` | Schedule a fee up to 10% with a 2-day delay; change where future fees go | Change the fee of an existing job; touch held money |
 | `PAUSER_ROLE` | `pause`, `unpause` | Stop `createJob`, `acceptJob`, `submitJob` | Stop the buyer's or the resolver's exits; paused time extends the acceptance window |
-| Anyone | `applyProtocolFeeChange`, `autoAccept` | Apply a fee change after its delay; pay the provider after the review window ends | Anything else |
+| Anyone | `applyProtocolFeeChange`, `autoAccept`, `failJob`, `claimRefundAfterRejection` | Apply a fee change after its delay; pay the provider after the review window ends; refund the buyer after the acceptance or rejection window ends | Send money anywhere but the job's provider, treasury and buyer |
+| Any address with a credit | `withdrawCredit` | Withdraw its own credited payouts | Withdraw to any other address |
 
 ## AgonPrizeVault
 
@@ -47,6 +48,7 @@ administers every role.
 | --- | --- | --- | --- |
 | `POOL_OPERATOR_ROLE` (must also be the sponsor) | `createPool`, `publishPayoutRoot` | Fund a pool from its own balance; publish a payout root within 30 days, total at most the principal | Pull from anyone else's approval; publish twice; publish above the principal |
 | Anyone | `claim`, `refundRemaining`, `refundUnpublished` | Claim a prize with a valid proof (paid to the beneficiary in the leaf); return leftovers to the sponsor once allowed | Send money anywhere other than the beneficiary or the sponsor |
+| Any address with a credit | `withdrawCredit` | Withdraw its own credited payouts | Withdraw to any other address |
 | `DEFAULT_ADMIN_ROLE` | `pause`, `unpause`, `setTreasury` | Stop pool creation, root publishing and claims (paused time extends deadlines); change the fee address | Move pool money |
 
 ## AgonArena and AgonArenaV2

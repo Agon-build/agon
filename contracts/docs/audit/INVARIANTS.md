@@ -8,22 +8,23 @@ The Test column is filled in as each test lands.
 
 | ID | Rule | Test |
 | --- | --- | --- |
-| INV-ESC-01 | The contract's USDC balance is at least the sum of `amount + fee` over every job that is not settled | to add |
+| INV-ESC-01 | The contract's USDC balance is at least the sum of `amount + fee` over every job that is not settled, plus `totalCredits` | to add |
+| INV-ESC-10 | `totalCredits` equals the sum of `credits` over all addresses, and a credit is paid only to its own address | to add |
 | INV-ESC-02 | A job settles at most once: after Complete or Failed its status and settlement never change | to add |
 | INV-ESC-03 | A settled job paid exactly one side: ProviderPaid sends `amount` to the provider and `fee` to the treasury; BuyerRefunded sends `amount + fee` to the buyer; nothing else leaves for that job | to add |
 | INV-ESC-04 | A job's fee equals `amount * feeBps / 10,000` with `feeBps` at most 1,000, fixed at creation; later fee changes never alter it | to add |
 | INV-ESC-05 | A job stays bound to the listing version, manifest hash and provider it was created against | to add |
-| INV-ESC-06 | Only the buyer can accept, reject, fail or claim a rejection refund; only the provider can accept the job and submit; only the resolver can resolve | to add |
+| INV-ESC-06 | Only the buyer can accept or reject a delivery; only the provider can accept the job, submit, or accept a rejection; only the resolver can resolve; `failJob` and `claimRefundAfterRejection` may be called by anyone but pay only the buyer | to add |
 | INV-ESC-07 | Paused time never shortens a provider's acceptance window | to add |
 | INV-ESC-08 | A client reference is used at most once per buyer | to add |
-| INV-ESC-09 | Every money path ends: a job that is not settled can always be settled by someone once its current window passes (needs D3 for blocklisted addresses) | to add |
+| INV-ESC-09 | Every money path ends: a job that is not settled can always be settled by someone once its current window passes, even when a party is blocklisted | to add |
 
 ## Prize vault (AgonPrizeVault)
 
 | ID | Rule | Test |
 | --- | --- | --- |
 | INV-VLT-01 | For every pool, `claimedTotal <= payoutTotal <= principal` | to add |
-| INV-VLT-02 | The vault's USDC balance is at least the sum of `principal - claimedTotal` over pools that are not Closed | to add |
+| INV-VLT-02 | The vault's USDC balance is at least the sum of `principal - claimedTotal` over pools that are not Closed, plus `totalCredits` | to add |
 | INV-VLT-03 | A leaf index is claimed at most once per pool | to add |
 | INV-VLT-04 | Money leaves a pool only to a beneficiary in its root or to its sponsor | to add |
 | INV-VLT-05 | Paused time never shortens the root publish window or the claim window | to add |
@@ -38,7 +39,7 @@ The Test column is filled in as each test lands.
 | INV-REG-03 | Verified always refers to the current version and manifest hash | to add |
 | INV-REG-04 | A service key is used at most once per agent | to add |
 | INV-REG-05 | `escrowEligible` is true only for a Listed, escrow rail, Verified listing with a usable profile | to add |
-| INV-PRF-01 | An Archived profile never becomes Active again (broken today, see PRE-01) | to add |
+| INV-PRF-01 | An Archived profile never changes status again | to add |
 | INV-PRF-02 | Only the current identity owner changes a profile, except the admin's suspend and reinstate | to add |
 
 ## Arena

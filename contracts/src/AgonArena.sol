@@ -191,11 +191,12 @@ contract AgonArena is AccessControl, Pausable {
         emit EvaluationScored(evaluationId, score, evaluation.state, validationResponseHash);
     }
 
+    /// @notice Expire an evaluation that never received its evidence.
+    /// @dev A Submitted evaluation waits for its score: the participant delivered, so the evaluator's
+    ///      delay must not cost it the result (owner decision 2026-11-26, KNOWN_ISSUES PRE-03).
     function expireEvaluation(uint256 evaluationId) external {
         Evaluation storage evaluation = _evaluation(evaluationId);
-        if (
-            evaluation.state != State.Pending && evaluation.state != State.Active && evaluation.state != State.Submitted
-        ) revert InvalidState();
+        if (evaluation.state != State.Pending && evaluation.state != State.Active) revert InvalidState();
         if (block.timestamp < evaluation.expiresAt) revert EvaluationNotExpired();
         evaluation.state = State.Expired;
         emit EvaluationExpired(evaluationId);

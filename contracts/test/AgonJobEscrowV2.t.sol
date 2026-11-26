@@ -178,11 +178,9 @@ contract AgonJobEscrowV2Test is Test {
         uint256 before = usdc.balanceOf(buyer);
 
         vm.warp(block.timestamp + escrow.REJECTION_WINDOW() + 1);
+        // Anyone may trigger the refund once the window passes (D3: a blocked buyer cannot send
+        // transactions on Arc); the money only goes to the buyer.
         vm.prank(provider);
-        vm.expectRevert(AgonJobEscrowV2.NotBuyer.selector);
-        escrow.claimRefundAfterRejection(jobId);
-
-        vm.prank(buyer);
         escrow.claimRefundAfterRejection(jobId);
 
         AgonJobEscrowV2.Job memory job = escrow.getJob(jobId);

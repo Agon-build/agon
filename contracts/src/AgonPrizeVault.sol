@@ -59,6 +59,11 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
     mapping(bytes32 => uint256) private _pausedMarkAtPublish;
     uint256 private _pausedSecondsTotal;
     uint64 private _pausedSince;
+    /// @notice USDC owed to an address whose payout could not be sent (for example a blocklisted
+    ///         address on Arc). The claim or refund still completes; the owner withdraws it with withdrawCredit.
+    mapping(address => uint256) public credits;
+    /// @notice Sum of all credits. Part of what the vault must hold.
+    uint256 public totalCredits;
 
     event PoolFunded(
         bytes32 indexed poolKey,
@@ -75,6 +80,8 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
     event PoolRefunded(bytes32 indexed poolKey, address indexed sponsor, uint256 amount);
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
     event UnpublishedPoolRefunded(bytes32 indexed poolKey, address indexed sponsor, uint256 amount);
+    event PayoutCredited(address indexed account, uint256 amount);
+    event CreditWithdrawn(address indexed account, uint256 amount);
 
     error ZeroAddress();
     error ZeroAmount();
@@ -92,6 +99,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
     error SponsorMustBeCaller();
     error RootPublishWindowOpen();
     error RootPublishWindowClosed();
+    error NoCredit();
 
     constructor(address admin, address usdcAddress, address treasuryAddress) {
         if (admin == address(0) || usdcAddress == address(0) || treasuryAddress == address(0)) revert ZeroAddress();
@@ -175,7 +183,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         if (pool.claimedTotal + amount > pool.payoutTotal) revert PayoutExceedsPrincipal();
         _setClaimed(poolKey, index);
         pool.claimedTotal += amount;
-        usdc.safeTransfer(beneficiary, amount);
+        _send(beneficiary, amount);
         emit PrizeClaimed(poolKey, index, beneficiary, amount);
     }
 
@@ -189,7 +197,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         }
         uint256 remaining = pool.principal - pool.claimedTotal;
         pool.state = State.Closed;
-        if (remaining != 0) usdc.safeTransfer(pool.sponsor, remaining);
+        if (remaining != 0) _send(pool.sponsor, remaining);
         emit PoolRefunded(poolKey, pool.sponsor, remaining);
     }
 
@@ -202,8 +210,20 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         if (block.timestamp <= rootPublishDeadline(poolKey)) revert RootPublishWindowOpen();
         uint256 amount = pool.principal;
         pool.state = State.Closed;
-        usdc.safeTransfer(pool.sponsor, amount);
+        _send(pool.sponsor, amount);
         emit UnpublishedPoolRefunded(poolKey, pool.sponsor, amount);
+    }
+
+    /// @notice Withdraw USDC credited to the caller when a payout to it could not be sent.
+    /// @dev Pays only the caller, never another address, so a blocklisted account cannot move
+    ///      its funds elsewhere. Reverts while the caller still cannot receive USDC.
+    function withdrawCredit() external nonReentrant {
+        uint256 amount = credits[msg.sender];
+        if (amount == 0) revert NoCredit();
+        credits[msg.sender] = 0;
+        totalCredits -= amount;
+        usdc.safeTransfer(msg.sender, amount);
+        emit CreditWithdrawn(msg.sender, amount);
     }
 
     /// @notice Pausing stops the clock on root publication and claim windows.
@@ -246,6 +266,18 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
 
     function isClaimed(bytes32 poolKey, uint256 index) external view returns (bool) {
         return _isClaimed(poolKey, index);
+    }
+
+    /// @dev Sends USDC, or credits it when the transfer fails (Arc reverts transfers to a
+    ///      blocklisted address), so one party can never freeze a pool.
+    function _send(address to, uint256 amount) private {
+        (bool ok, bytes memory data) = address(usdc).call(abi.encodeCall(IERC20.transfer, (to, amount)));
+        if (ok && (data.length == 0 ? address(usdc).code.length != 0 : data.length >= 32 && abi.decode(data, (bool)))) {
+            return;
+        }
+        credits[to] += amount;
+        totalCredits += amount;
+        emit PayoutCredited(to, amount);
     }
 
     function _pool(bytes32 poolKey) private view returns (Pool storage pool) {

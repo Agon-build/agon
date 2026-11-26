@@ -23,13 +23,16 @@ Windows (all from the job's own fields):
 | Submitted | Complete (ProviderPaid) | `autoAccept` | anyone | after the review window | as above |
 | Submitted | Rejected | `rejectSubmission` | buyer | inside the review window; reason hash not zero | none yet |
 | Rejected | Disputed | `openDispute` | buyer or provider | inside the rejection window | none yet |
-| Rejected | Failed (BuyerRefunded) | `claimRefundAfterRejection` | buyer | after the rejection window | amount plus fee to buyer |
+| Rejected | Failed (BuyerRefunded) | `acceptRejection` | provider | any time while Rejected, also while paused | amount plus fee to buyer |
+| Rejected | Failed (BuyerRefunded) | `claimRefundAfterRejection` | anyone | after the rejection window | amount plus fee to buyer |
 | Disputed | Complete (ProviderPaid) | `resolveDispute(true)` | dispute resolver | inside the resolver window | amount to provider, fee to treasury |
 | Disputed | Failed (BuyerRefunded) | `resolveDispute(false)` | dispute resolver | inside the resolver window | amount plus fee to buyer |
 | Disputed | Failed (BuyerRefunded) | `exitStaleDispute` | buyer or provider | after the resolver window | amount plus fee to buyer |
-| Created or Accepted | Failed (BuyerRefunded) | `failJob` | buyer | after the acceptance window | amount plus fee to buyer |
+| Created or Accepted | Failed (BuyerRefunded) | `failJob` | anyone | after the acceptance window | amount plus fee to buyer |
 
-Complete and Failed are final. A job settles exactly once.
+Complete and Failed are final. A job settles exactly once. Any payout whose transfer fails (a blocklisted
+recipient on Arc) is credited to that address instead, and the move still happens; the address takes it
+later with `withdrawCredit`.
 
 ## AgonServiceRegistryV2: a listing
 
@@ -56,7 +59,7 @@ Complete and Failed are final. A job settles exactly once.
 | From | To | Function | Who | Condition |
 | --- | --- | --- | --- | --- |
 | (none) | Active | `bindProfile` | identity owner | not bound before; URI 1 to 2,048 bytes |
-| any | Suspended | `suspendProfile` | admin | profile exists (see PRE-01: also from Archived) |
+| Active | Suspended | `suspendProfile` | admin | |
 | Suspended | Active | `reinstateProfile` | admin | |
 | any | Archived | `archiveProfile` | identity owner | |
 
@@ -81,5 +84,5 @@ Complete and Failed are final. A job settles exactly once.
 | Pending | Active | `startEvaluation` | evaluator | not paused; before expiry |
 | Active | Submitted | `submitEvidence` | participant | not paused; before expiry; evidence root set |
 | Submitted | Verified or Rejected | `scoreEvaluation` | evaluator | not paused; score 0 to 100 (50 or more passes); response hash set |
-| Pending, Active or Submitted | Expired | `expireEvaluation` | anyone | at or after expiry |
+| Pending or Active | Expired | `expireEvaluation` | anyone | at or after expiry (a Submitted evaluation waits for its score) |
 | Verified or Rejected | Revoked | `revokeEvaluation` | verifier | reason hash set |
