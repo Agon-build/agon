@@ -7,7 +7,7 @@ import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.s
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-import { AgonServiceRegistry } from "./AgonServiceRegistry.sol";
+import { IAgonServiceRegistry } from "./interfaces/IAgonServiceRegistry.sol";
 
 /// @title AgonJobEscrowV2
 /// @notice AgonJobEscrow with governance-controlled, timelocked protocol fees.
@@ -68,7 +68,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     }
 
     IERC20 public immutable usdc;
-    AgonServiceRegistry public immutable serviceRegistry;
+    IAgonServiceRegistry public immutable serviceRegistry;
     address public immutable disputeResolver;
     address public treasury;
     uint64 public immutable defaultReviewHours;
@@ -166,7 +166,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(PAUSER_ROLE, admin);
         usdc = IERC20(usdcAddress);
-        serviceRegistry = AgonServiceRegistry(serviceRegistryAddress);
+        serviceRegistry = IAgonServiceRegistry(serviceRegistryAddress);
         disputeResolver = disputeResolverAddress;
         treasury = treasuryAddress;
         defaultReviewHours = defaultReviewHours_;
@@ -226,7 +226,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _validateReviewHours(reviewHours);
         if (jobByReference[msg.sender][clientReference] != 0) revert JobReferenceAlreadyUsed();
 
-        AgonServiceRegistry.Listing memory listing = serviceRegistry.getListing(listingId);
+        IAgonServiceRegistry.Listing memory listing = serviceRegistry.getListing(listingId);
         if (!serviceRegistry.escrowEligible(listingId)) revert ListingNotEscrowEligible();
         if (listing.providerSnapshot == address(0) || listing.manifestHash == bytes32(0) || listing.version == 0) {
             revert InvalidListingSnapshot();

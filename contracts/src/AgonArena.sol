@@ -5,7 +5,7 @@ import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol"
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 import { AgonProfileRegistry } from "./AgonProfileRegistry.sol";
-import { AgonServiceRegistry } from "./AgonServiceRegistry.sol";
+import { IAgonServiceRegistry } from "./interfaces/IAgonServiceRegistry.sol";
 
 /// @title AgonArena
 /// @notice Records scoped adversarial evaluations and their ERC-8004 validation
@@ -48,7 +48,7 @@ contract AgonArena is AccessControl, Pausable {
     }
 
     AgonProfileRegistry public immutable profiles;
-    AgonServiceRegistry public immutable services;
+    IAgonServiceRegistry public immutable services;
     address public immutable validationRegistry;
     uint256 private _nextEvaluationId = 1;
     mapping(uint256 => Evaluation) private _evaluations;
@@ -93,7 +93,7 @@ contract AgonArena is AccessControl, Pausable {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(VERIFIER_ROLE, admin);
         profiles = AgonProfileRegistry(profileRegistry);
-        services = AgonServiceRegistry(serviceRegistry);
+        services = IAgonServiceRegistry(serviceRegistry);
         validationRegistry = validationRegistryAddress;
     }
 
@@ -111,9 +111,9 @@ contract AgonArena is AccessControl, Pausable {
         ) revert ZeroHash();
         if (expiresAt <= block.timestamp) revert InvalidExpiry();
         if (evaluationByRequestHash[validationRequestHash] != 0) revert RequestAlreadyUsed();
-        AgonServiceRegistry.Listing memory listing = services.getListing(listingId);
+        IAgonServiceRegistry.Listing memory listing = services.getListing(listingId);
         if (
-            listing.status != AgonServiceRegistry.ListingStatus.Listed || listing.manifestHash == bytes32(0)
+            listing.status != IAgonServiceRegistry.ListingStatus.Listed || listing.manifestHash == bytes32(0)
                 || listing.version == 0
         ) revert ListingNotAvailable();
         address participant = profiles.currentOwner(listing.agentId);
