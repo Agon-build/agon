@@ -148,6 +148,6 @@ test("notices go to the bell and email once per step", async () => {
   await notify(order("delivered"), "delivered");
   assert.deepEqual(rows.map((r) => [r.eventKey, r.channel, r.operator]), [["shop:ord_1:delivered", "bell", BUYER], ["shop:ord_1:delivered", "email", BUYER]]);
   const m = notice(order("delivered"), "delivered", "https://agon.surf/");
-  assert.equal(m.href, "https://agon.surf/jobs/ord_1");
+  assert.equal(m.href, "https://agon.surf/shop/jobs/ord_1");
   assert.match(m.body, /\(Test money\. Nothing here is real yet\.\)$/);
 });

@@ -64,8 +64,11 @@ const SERVICE_NAMES: Record<ShopServiceKey, string> = {
   "test-service": "test order",
 };
 
-const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC", hour12: false });
-const when = (d: Date | null) => (d ? `${day.format(d)} UTC` : "soon");
+const parts = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC", hourCycle: "h23" });
+const pick = (d: Date, t: string) => parts.formatToParts(d).find((p) => p.type === t)?.value ?? "";
+/// "Sun 29 Nov 09:00 UTC"
+const stamp = (d: Date) => `${pick(d, "weekday")} ${pick(d, "day")} ${pick(d, "month")} ${pick(d, "hour")}:${pick(d, "minute")} UTC`;
+const when = (d: Date | null) => (d ? stamp(d) : "soon");
 
 export function priceText(o: Pick<ShopOrder, "localAmount" | "currency" | "priceUsdCents">): string {
   if (o.localAmount !== null && o.currency) return `${new Intl.NumberFormat("en-US").format(o.localAmount)} ${o.currency}`;
@@ -75,7 +78,7 @@ export function priceText(o: Pick<ShopOrder, "localAmount" | "currency" | "price
 /// The bell and email message for one step of an order.
 export function notice(o: ShopOrder, kind: NoticeKind, siteUrl: string): { title: string; body: string; href: string } {
   const name = SERVICE_NAMES[o.service];
-  const href = `${siteUrl.replace(/\/$/, "")}/jobs/${encodeURIComponent(o.id)}`;
+  const href = `${siteUrl.replace(/\/$/, "")}/shop/jobs/${encodeURIComponent(o.id)}`;
   const price = priceText(o);
   const text: Record<NoticeKind, [string, string]> = {
     received: [`Order received: ${name}`, `We have your order for ${price}. We will tell you when there is something to look at.`],
