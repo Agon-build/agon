@@ -89,6 +89,9 @@ contract AgonServiceRegistryV2 is AccessControl {
     event ListingStatusChanged(uint256 indexed listingId, address indexed providerSnapshot, ListingStatus status);
     event ListingVerificationChanged(uint256 indexed listingId, address indexed verifier, Verification verification);
 
+    /// @param admin Receives DEFAULT_ADMIN_ROLE.
+    /// @param profileRegistry The AgonProfileRegistry read for ownership and profile status.
+    /// @param verifier Receives VERIFIER_ROLE.
     constructor(address admin, address profileRegistry, address verifier) {
         if (admin == address(0) || profileRegistry == address(0) || verifier == address(0)) revert InvalidAddress();
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
@@ -102,6 +105,14 @@ contract AgonServiceRegistryV2 is AccessControl {
         _;
     }
 
+    /// @notice Publish a new listing at version 1, Listed and Unverified, paying out to the caller.
+    /// @param agentId The caller's ERC-8004 agent id.
+    /// @param serviceKey The agent's key for this service; usable once per agent.
+    /// @param manifestHash Hash of the service file.
+    /// @param uri Where the service file is published.
+    /// @param category Listing category, above 0.
+    /// @param rail x402 (per call) or Escrow.
+    /// @return id The new listing id.
     function publish(
         uint256 agentId,
         bytes32 serviceKey,
@@ -149,6 +160,12 @@ contract AgonServiceRegistryV2 is AccessControl {
         );
     }
 
+    /// @notice Publish the next version of a listing. Resets verification to Unverified and makes the
+    ///         caller the provider for jobs created from now on.
+    /// @param id The listing id.
+    /// @param hash Hash of the new service file.
+    /// @param uri Where the new service file is published.
+    /// @param rail x402 (per call) or Escrow.
     function publishVersion(uint256 id, bytes32 hash, string calldata uri, PaymentRail rail)
         external
         ownerOfListing(id)
@@ -182,10 +199,18 @@ contract AgonServiceRegistryV2 is AccessControl {
         revert ScopedVerificationRequired();
     }
 
+    /// @notice Lets readers detect version-scoped verification.
+    /// @return Always true.
     function verificationScopeSupported() external pure returns (bool) {
         return true;
     }
 
+    /// @notice Set the verification of one exact version and manifest hash.
+    /// @dev Reverts if the listing changed since the check ran; Pending and Verified need a Listed listing.
+    /// @param id The listing id.
+    /// @param expectedVersion The version that was checked.
+    /// @param expectedManifestHash The service file hash that was checked.
+    /// @param v The verification to record.
     function setVerificationForVersion(
         uint256 id,
         uint256 expectedVersion,
@@ -205,6 +230,9 @@ contract AgonServiceRegistryV2 is AccessControl {
         emit ListingVerificationChanged(id, msg.sender, v);
     }
 
+    /// @notice Whether escrowed jobs may be created against this listing.
+    /// @param id The listing id.
+    /// @return True when Listed, Escrow rail, Verified, and the profile is usable.
     function escrowEligible(uint256 id) public view returns (bool) {
         Listing storage l = listings[id];
         return l.listingId != 0 && l.paymentRail == PaymentRail.Escrow && l.verification == Verification.Verified
@@ -222,11 +250,18 @@ contract AgonServiceRegistryV2 is AccessControl {
         }
     }
 
+    /// @notice Read a listing. Reverts with ListingMissing when it does not exist.
+    /// @param id The listing id.
+    /// @return The listing.
     function getListing(uint256 id) external view returns (Listing memory) {
         if (listings[id].listingId == 0) revert ListingMissing();
         return listings[id];
     }
 
+    /// @notice Read one version of a listing.
+    /// @param id The listing id.
+    /// @param v The version number.
+    /// @return The version record.
     function getVersion(uint256 id, uint256 v) external view returns (Version memory) {
         if (listings[id].listingId == 0 || versions[id][v].version == 0) revert InvalidVersion();
         return versions[id][v];
