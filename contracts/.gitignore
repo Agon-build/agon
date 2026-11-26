@@ -2,7 +2,8 @@ cache/
 out/
 broadcast/
 .gas-snapshot
-docs/
+docs/*
+!docs/audit/
 
 # Secrets: never commit a real key file
 .env
