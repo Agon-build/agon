@@ -14,6 +14,8 @@ export type ShelfService = {
   priceUsdCents: number | null;
   deliveryTime: string;
   listingRef: string | null;
+  /** Where the sample (or the whole per call order) is paid and asked for. */
+  callUrl: string | null;
   orderable: boolean;
 };
 
@@ -29,16 +31,28 @@ const BASE: readonly Base[] = [
 
 export const SERVICE_KEYS: readonly ServiceKey[] = BASE.map((b) => b.key as ServiceKey);
 
-type Setting = { listingRef: string; priceUsdCents: number; samplePriceUsdCents: number | null };
+type Setting = { listingRef: string; callUrl: string; priceUsdCents: number; samplePriceUsdCents: number | null };
+
+function httpsUrl(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 function settingOf(raw: unknown): Setting | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.listingRef !== "string" || r.listingRef.trim() === "") return null;
+  const callUrl = httpsUrl(r.callUrl);
+  if (!callUrl) return null;
   if (!Number.isInteger(r.priceUsdCents) || (r.priceUsdCents as number) <= 0) return null;
   const sample = r.samplePriceUsdCents;
   if (sample !== undefined && sample !== null && (!Number.isInteger(sample) || (sample as number) < 0)) return null;
-  return { listingRef: r.listingRef.trim(), priceUsdCents: r.priceUsdCents as number, samplePriceUsdCents: (sample as number | null | undefined) ?? null };
+  return { listingRef: r.listingRef.trim(), callUrl, priceUsdCents: r.priceUsdCents as number, samplePriceUsdCents: (sample as number | null | undefined) ?? null };
 }
 
 /// AGON_SHOP_SERVICES is a JSON map of service key to its setting. Any fault in
@@ -69,6 +83,7 @@ function withSetting(base: Base, s: Setting | null): ShelfService {
     samplePriceUsdCents: s?.samplePriceUsdCents ?? null,
     priceUsdCents: s?.priceUsdCents ?? null,
     listingRef: s?.listingRef ?? null,
+    callUrl: s?.callUrl ?? null,
     orderable: s !== null,
   };
 }

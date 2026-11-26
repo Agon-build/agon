@@ -35,6 +35,7 @@ import { PostgresRatingsStore } from "../agon/ratings/store.ts";
 import { approvalsByNetwork, listingLiteFrom, startRouting, type ListingView } from "../agon/routing/runtime.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
 import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
+import { startShopRuntime } from "../agon/shop/runtime.ts";
 import type { Proof, ProofPart } from "../agon/routing/catalog.ts";
 import type { Router } from "../agon/routing/router.ts";
 import { createEventReader } from "../agon/routing/live-market.ts";
@@ -909,6 +910,9 @@ if (agonPayments) {
   app.route("/agon/agents/specialists", agonPayments.routes.specialists);
   app.route("/agon/agents/research", agonPayments.routes.research);
   if (agonPayments.routes.standin) app.route("/agon/standin", agonPayments.routes.standin);
+  // The business shelf (test money only); off unless AGON_SHOP=on.
+  const shopRuntime = startShopRuntime({ pool, env: process.env, siteUrl: stage.settings.siteUrl, network: agonPayments.settings.network, hire: agonPayments.hire, balanceOf: agonPayments.balanceOf, requireAuth });
+  if (shopRuntime) app.route("/agon/shop", shopRuntime.routes);
   // Each new owner costs a Circle wallet: at most 60 new wallets an hour across all channels and networks.
   const newWalletGate = createRateLimiter({ limit: 60, windowMs: 3_600_000 });
   const newWalletAllowed = () => newWalletGate("new-wallet");

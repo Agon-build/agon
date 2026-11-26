@@ -9,8 +9,8 @@ const T0 = new Date("2026-11-26T09:00:00Z");
 const BUYER = "0x00000000000000000000000000000000000000b1" as const;
 const ENV = {
   AGON_SHOP_SERVICES: JSON.stringify({
-    "brand-video": { listingRef: "agon:listing:41", priceUsdCents: 4900, samplePriceUsdCents: 150 },
-    "product-photos": { listingRef: "agon:listing:42", priceUsdCents: 200 },
+    "brand-video": { listingRef: "agon:listing:41", callUrl: "https://api.agon.surf/agon/agents/studio/brand-video", priceUsdCents: 4900, samplePriceUsdCents: 150 },
+    "product-photos": { listingRef: "agon:listing:42", callUrl: "https://api.agon.surf/agon/agents/studio/product-photos", priceUsdCents: 200 },
   }),
 };
 
@@ -28,8 +28,8 @@ async function setup(opts: { sample?: SamplePayer; createResult?: { escrowJobId:
     act: async (action, jobId, o) => { acts.push({ action, jobId, walletId: o.walletId, hash: o.hash }); return "done"; },
     read: async () => { throw new Error("not used"); },
   };
-  const paid: { listingRef: string; amountUsdCents: number }[] = [];
-  const sample: SamplePayer = opts.sample ?? (async (a) => { paid.push({ listingRef: a.listingRef, amountUsdCents: a.amountUsdCents }); return { jobId: `job${paid.length}` }; });
+  const paid: { listingRef: string; callUrl: string; amountUsdCents: number }[] = [];
+  const sample: SamplePayer = opts.sample ?? (async (a) => { paid.push({ listingRef: a.listingRef, callUrl: a.callUrl, amountUsdCents: a.amountUsdCents }); return { jobId: `job${paid.length}` }; });
   let n = 0;
   const shop = createShopService({ store, env: ENV, driver, paySample: sample, now: () => clock, newId: () => `ord_${++n}`, reviewHours: 72 });
   return { shop, store, creates, acts, paid, advance: (ms: number) => { clock = new Date(clock.getTime() + ms); } };
@@ -46,7 +46,7 @@ test("a sample order is priced in the buyer's currency and pays the sample price
   assert.equal(o.currency, "NGN");
   assert.equal(o.localAmount, 75460);
   assert.equal(o.sampleJobId, "job1");
-  assert.deepEqual(paid, [{ listingRef: "agon:listing:41", amountUsdCents: 150 }]);
+  assert.deepEqual(paid, [{ listingRef: "agon:listing:41", callUrl: "https://api.agon.surf/agon/agents/studio/brand-video", amountUsdCents: 150 }]);
 });
 
 test("a per call order is the whole order", async () => {
@@ -54,7 +54,7 @@ test("a per call order is the whole order", async () => {
   const o = await shop.orderSample("op:alice", "product-photos", { files: [{ name: "a.jpg", contentType: "image/jpeg", bytes: 1000 }] });
   assert.ok(!("refused" in o));
   assert.equal(o.state, "delivered");
-  assert.deepEqual(paid, [{ listingRef: "agon:listing:42", amountUsdCents: 200 }]);
+  assert.deepEqual(paid, [{ listingRef: "agon:listing:42", callUrl: "https://api.agon.surf/agon/agents/studio/product-photos", amountUsdCents: 200 }]);
 });
 
 test("a refused sample ends refunded with the reason", async () => {

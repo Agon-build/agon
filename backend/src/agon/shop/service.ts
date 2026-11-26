@@ -18,7 +18,7 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/png", "image/jpeg", "im
 const MAX_NOTE = 1000;
 
 export type Refusal = { refused: string };
-export type SamplePayer = (a: { ownerRef: string; listingRef: string; amountUsdCents: number; inputs: Record<string, unknown>; idempotencyKey: string }) => Promise<{ jobId: string } | Refusal>;
+export type SamplePayer = (a: { ownerRef: string; listingRef: string; callUrl: string; label: string; amountUsdCents: number; inputs: Record<string, unknown>; idempotencyKey: string }) => Promise<{ jobId: string } | Refusal>;
 
 export type ShopServiceDeps = {
   store: ShopStore;
@@ -78,7 +78,7 @@ export function createShopService(deps: ShopServiceDeps) {
   return {
     async orderSample(ownerRef: string, key: string, brief: Record<string, unknown>): Promise<ShopOrder | Refusal> {
       const service: ShelfService | null = shopServiceFor(key, deps.env);
-      if (!service || !service.orderable || service.priceUsdCents === null || service.listingRef === null) return { refused: "not_available" };
+      if (!service || !service.orderable || service.priceUsdCents === null || service.listingRef === null || service.callUrl === null) return { refused: "not_available" };
       const account = await store.getAccount(ownerRef);
       if (!account) return { refused: "no_account" };
       if (!account.country) return { refused: "no_country" };
@@ -100,7 +100,7 @@ export function createShopService(deps: ShopServiceDeps) {
       await store.createOrder(order);
       const pay = service.pay === "per-call" ? service.priceUsdCents : (service.samplePriceUsdCents ?? 0);
       if (pay === 0) return step(order, { type: "sample_paid" });
-      const paid = await deps.paySample({ ownerRef, listingRef: service.listingRef, amountUsdCents: pay, inputs: brief, idempotencyKey: `agon-shop:${id}:sample` });
+      const paid = await deps.paySample({ ownerRef, listingRef: service.listingRef, callUrl: service.callUrl, label: service.title, amountUsdCents: pay, inputs: brief, idempotencyKey: `agon-shop:${id}:sample` });
       if ("refused" in paid) {
         await step(order, { type: "sample_failed" });
         return paid;
