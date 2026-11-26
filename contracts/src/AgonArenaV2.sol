@@ -10,9 +10,9 @@ contract AgonArenaV2 is AgonArena {
         address admin,
         address profileRegistry,
         address serviceRegistryV2,
-        address validationRegistry,
+        address validationRegistryAddress,
         address evaluator
-    ) AgonArena(admin, profileRegistry, serviceRegistryV2, validationRegistry) {
+    ) AgonArena(admin, profileRegistry, serviceRegistryV2, validationRegistryAddress) {
         if (evaluator == address(0)) revert ZeroAddress();
         _grantRole(EVALUATOR_ROLE, evaluator);
     }
