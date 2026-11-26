@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 import { ERC721 } from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
-import { AgonServiceRegistry } from "../src/AgonServiceRegistry.sol";
+import { AgonServiceRegistryV2 } from "../src/AgonServiceRegistryV2.sol";
 import { AgonJobEscrowV2 } from "../src/AgonJobEscrowV2.sol";
 import { MockUSDC } from "./mocks/MockUSDC.sol";
 
@@ -20,7 +20,7 @@ contract AgonJobV2Identity is ERC721 {
 contract AgonJobEscrowV2Test is Test {
     AgonJobV2Identity internal identity;
     AgonProfileRegistry internal profiles;
-    AgonServiceRegistry internal services;
+    AgonServiceRegistryV2 internal services;
     AgonJobEscrowV2 internal escrow;
     MockUSDC internal usdc;
 
@@ -36,7 +36,7 @@ contract AgonJobEscrowV2Test is Test {
     function setUp() public {
         identity = new AgonJobV2Identity();
         profiles = new AgonProfileRegistry(admin, address(identity));
-        services = new AgonServiceRegistry(admin, address(profiles));
+        services = new AgonServiceRegistryV2(admin, address(profiles), admin);
         usdc = new MockUSDC();
         escrow = new AgonJobEscrowV2(admin, address(usdc), address(services), resolver, treasury, 35, 500);
 
@@ -50,11 +50,10 @@ contract AgonJobEscrowV2Test is Test {
             keccak256("manifest-v1"),
             "ipfs://manifest-v1",
             1,
-            AgonServiceRegistry.PaymentRail.Escrow
+            AgonServiceRegistryV2.PaymentRail.Escrow
         );
         vm.startPrank(admin);
-        services.grantRole(services.VERIFIER_ROLE(), admin);
-        services.setVerification(1, AgonServiceRegistry.Verification.Verified);
+        services.setVerificationForVersion(1, 1, keccak256("manifest-v1"), AgonServiceRegistryV2.Verification.Verified);
         vm.stopPrank();
 
         usdc.mint(buyer, 1000e6);
@@ -276,7 +275,8 @@ contract AgonJobEscrowV2Test is Test {
 
     // Audit C5 (2026-11-09): a pause ran the provider's clock down and let the buyer fail the job.
     function test_pauseDoesNotEatTheAcceptanceWindow() public {
-        uint256 start = block.timestamp;
+        uint256 start = 1_000_000; // absolute: coverage builds cache block.timestamp
+        vm.warp(start);
         uint256 jobId = _create(keccak256("paused-job"));
         uint256 deadline = escrow.getJob(jobId).acceptanceDeadline;
         assertEq(escrow.effectiveAcceptanceDeadline(jobId), deadline);
@@ -303,7 +303,8 @@ contract AgonJobEscrowV2Test is Test {
     }
 
     function test_buyerFailsJobOncePauseAdjustedWindowCloses() public {
-        uint256 start = block.timestamp;
+        uint256 start = 1_000_000; // absolute: coverage builds cache block.timestamp
+        vm.warp(start);
         uint256 jobId = _create(keccak256("late-job"));
         uint256 deadline = escrow.getJob(jobId).acceptanceDeadline;
         vm.prank(admin);

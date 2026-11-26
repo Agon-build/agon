@@ -274,6 +274,8 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _emitJobCreated(jobId, clientReference);
     }
 
+    /// @notice The provider takes a Created job. Only inside the acceptance window, and not while paused.
+    /// @param jobId The job.
     function acceptJob(uint256 jobId) external whenNotPaused {
         Job storage job = _job(jobId);
         if (msg.sender != job.provider) revert NotProvider();
@@ -283,6 +285,10 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         emit JobAccepted(jobId, msg.sender);
     }
 
+    /// @notice The provider delivers an Accepted job, inside the same acceptance window. Starts the buyer's
+    ///         review window of `reviewHours`.
+    /// @param jobId The job.
+    /// @param deliverableHash Hash of the delivery, not zero.
     function submitJob(uint256 jobId, bytes32 deliverableHash) external whenNotPaused {
         Job storage job = _job(jobId);
         if (msg.sender != job.provider) revert NotProvider();
@@ -296,6 +302,8 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         emit JobSubmitted(jobId, deliverableHash, job.reviewDeadline);
     }
 
+    /// @notice The buyer accepts the delivery inside the review window: amount to the provider, fee to the treasury.
+    /// @param jobId A Submitted job.
     function acceptSubmission(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
         if (msg.sender != job.buyer) revert NotBuyer();
@@ -304,6 +312,8 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _payProvider(job);
     }
 
+    /// @notice Anyone pays the provider once the review window has passed without a rejection.
+    /// @param jobId A Submitted job.
     function autoAccept(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
         if (job.status != Status.Submitted) revert InvalidStatus();
@@ -311,6 +321,10 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _payProvider(job);
     }
 
+    /// @notice The buyer rejects the delivery inside the review window. Starts the 7-day rejection window,
+    ///         in which either party may open a dispute or the provider may accept the rejection.
+    /// @param jobId A Submitted job.
+    /// @param reasonHash Hash of the buyer's reason, not zero.
     function rejectSubmission(uint256 jobId, bytes32 reasonHash) external {
         Job storage job = _job(jobId);
         if (msg.sender != job.buyer) revert NotBuyer();
@@ -325,7 +339,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     /// @notice Open a dispute on a rejected job. Must happen inside REJECTION_WINDOW.
     function openDispute(uint256 jobId, bytes32 reasonHash) external {
         Job storage job = _job(jobId);
-        if (msg.sender != job.provider && msg.sender != job.buyer) revert NotBuyer();
+        if (msg.sender != job.provider && msg.sender != job.buyer) revert NotParty();
         if (job.status != Status.Rejected) revert InvalidStatus();
         if (reasonHash == bytes32(0)) revert ZeroHash();
         if (block.timestamp > uint256(rejectedAt[jobId]) + REJECTION_WINDOW) revert RejectionWindowClosed();
@@ -370,6 +384,9 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         }
     }
 
+    /// @notice Refund the buyer, amount and fee, for a job not delivered inside its acceptance window.
+    /// @dev Anyone may call (Arc rejects transactions from a blocklisted buyer). Pays only the buyer.
+    /// @param jobId A Created or Accepted job.
     function failJob(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
         if (job.status != Status.Created && job.status != Status.Accepted) revert InvalidStatus();
@@ -406,6 +423,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         _pausedSince = uint64(block.timestamp);
     }
 
+    /// @notice Resume the provider side. The time spent paused is added to every open acceptance window.
     function unpause() external onlyRole(PAUSER_ROLE) {
         _unpause();
         _pausedSecondsTotal += block.timestamp - _pausedSince;
@@ -422,22 +440,31 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         return uint256(job.acceptanceDeadline) + pausedNow - _pausedMarkAtCreate[jobId];
     }
 
+    /// @notice Change where fees are paid. Applies to every later settlement, including open jobs.
+    /// @param newTreasury The new fee address, not zero.
     function setTreasury(address newTreasury) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newTreasury == address(0)) revert ZeroAddress();
         emit TreasuryUpdated(treasury, newTreasury);
         treasury = newTreasury;
     }
 
+    /// @notice Read a job. Reverts with JobMissing when it does not exist.
+    /// @param jobId The job.
+    /// @return The job.
     function getJob(uint256 jobId) external view returns (Job memory) {
         return _job(jobId);
     }
 
+    /// @notice USDC still held for a job: amount plus fee until it settles, then 0.
+    /// @param jobId The job.
+    /// @return The held amount.
     function escrowedAmount(uint256 jobId) external view returns (uint256) {
         Job memory job = _job(jobId);
         if (job.settlement != Settlement.None) return 0;
         return job.amount + job.fee;
     }
 
+    /// @dev Settles a job as ProviderPaid: amount to the provider, fee to the current treasury.
     function _payProvider(Job storage job) private {
         job.status = Status.Complete;
         job.settlement = Settlement.ProviderPaid;
@@ -446,6 +473,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         emit JobSettled(job.jobId, Settlement.ProviderPaid, job.provider, job.amount, job.fee);
     }
 
+    /// @dev Emits JobCreated from storage, kept apart from createJob to avoid stack-too-deep.
     function _emitJobCreated(uint256 jobId, bytes32 clientReference) private {
         Job storage job = _jobs[jobId];
         emit JobCreated(
@@ -466,6 +494,7 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         );
     }
 
+    /// @dev Settles a job as BuyerRefunded: amount plus fee to the buyer.
     function _refundBuyer(Job storage job) private {
         job.status = Status.Failed;
         job.settlement = Settlement.BuyerRefunded;
@@ -487,15 +516,18 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         emit PayoutCredited(to, amount);
     }
 
+    /// @dev The job in storage, or JobMissing.
     function _job(uint256 jobId) private view returns (Job storage job) {
         job = _jobs[jobId];
         if (job.jobId == 0) revert JobMissing();
     }
 
+    /// @dev Review hours must be 1 to 720.
     function _validateReviewHours(uint64 reviewHours) private pure {
         if (reviewHours < MIN_REVIEW_HOURS || reviewHours > MAX_REVIEW_HOURS) revert InvalidReviewHours();
     }
 
+    /// @dev The protocol fee must be at most MAX_PROTOCOL_FEE_BPS (10%).
     function _validateProtocolFee(uint16 feeBps) private pure {
         if (feeBps > MAX_PROTOCOL_FEE_BPS) revert FeeAboveMaximum();
     }

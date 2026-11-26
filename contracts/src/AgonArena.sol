@@ -97,6 +97,15 @@ contract AgonArena is AccessControl, Pausable {
         validationRegistry = validationRegistryAddress;
     }
 
+    /// @notice Request an evaluation of a Listed listing's current version. Only the identity owner of the
+    ///         listing's agent may ask, and each request hash is used once.
+    /// @param validationRequestHash The ERC-8004 validation request hash, unique.
+    /// @param listingId The listing to evaluate.
+    /// @param capabilityHash Hash of the capability under test.
+    /// @param evaluatorVersionHash Hash of the evaluator version.
+    /// @param taskCommitment Commitment to the hidden task.
+    /// @param expiresAt When an evaluation without evidence may be expired, in the future.
+    /// @return evaluationId The new evaluation id.
     function requestEvaluation(
         bytes32 validationRequestHash,
         uint256 listingId,
@@ -156,6 +165,8 @@ contract AgonArena is AccessControl, Pausable {
         );
     }
 
+    /// @notice The evaluator starts a Pending evaluation before it expires.
+    /// @param evaluationId The evaluation.
     function startEvaluation(uint256 evaluationId) external onlyRole(EVALUATOR_ROLE) whenNotPaused {
         Evaluation storage evaluation = _evaluation(evaluationId);
         if (evaluation.state != State.Pending) revert InvalidState();
@@ -164,6 +175,9 @@ contract AgonArena is AccessControl, Pausable {
         emit EvaluationStarted(evaluationId, msg.sender);
     }
 
+    /// @notice The participant submits evidence for an Active evaluation before it expires.
+    /// @param evaluationId The evaluation.
+    /// @param evidenceRoot Root of the evidence, not zero.
     function submitEvidence(uint256 evaluationId, bytes32 evidenceRoot) external whenNotPaused {
         Evaluation storage evaluation = _evaluation(evaluationId);
         if (msg.sender != evaluation.participant) revert WrongParticipant();
@@ -176,6 +190,10 @@ contract AgonArena is AccessControl, Pausable {
         emit EvidenceSubmitted(evaluationId, evidenceRoot, evaluation.submittedAt);
     }
 
+    /// @notice The evaluator scores a Submitted evaluation once: 50 or more is Verified, less is Rejected.
+    /// @param evaluationId The evaluation.
+    /// @param score 0 to 100.
+    /// @param validationResponseHash The ERC-8004 validation response hash, not zero.
     function scoreEvaluation(uint256 evaluationId, uint8 score, bytes32 validationResponseHash)
         external
         onlyRole(EVALUATOR_ROLE)
@@ -202,6 +220,9 @@ contract AgonArena is AccessControl, Pausable {
         emit EvaluationExpired(evaluationId);
     }
 
+    /// @notice The verifier revokes a scored evaluation.
+    /// @param evaluationId A Verified or Rejected evaluation.
+    /// @param reasonHash Hash of the reason, not zero.
     function revokeEvaluation(uint256 evaluationId, bytes32 reasonHash) external onlyRole(VERIFIER_ROLE) {
         if (reasonHash == bytes32(0)) revert ZeroHash();
         Evaluation storage evaluation = _evaluation(evaluationId);
@@ -210,18 +231,24 @@ contract AgonArena is AccessControl, Pausable {
         emit EvaluationRevoked(evaluationId, msg.sender, reasonHash);
     }
 
+    /// @notice Stop requests, starts, evidence and scores. Expiry times are not extended (KNOWN_ISSUES PRE-03).
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _pause();
     }
 
+    /// @notice Resume the Arena.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
     }
 
+    /// @notice Read an evaluation. Reverts with EvaluationMissing when it does not exist.
+    /// @param evaluationId The evaluation.
+    /// @return The evaluation.
     function getEvaluation(uint256 evaluationId) external view returns (Evaluation memory) {
         return _evaluation(evaluationId);
     }
 
+    /// @dev The evaluation in storage, or EvaluationMissing.
     function _evaluation(uint256 evaluationId) private view returns (Evaluation storage evaluation) {
         evaluation = _evaluations[evaluationId];
         if (evaluation.evaluationId == 0) revert EvaluationMissing();

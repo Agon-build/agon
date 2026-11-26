@@ -147,8 +147,9 @@ contract AgonPrizeVaultTest is Test {
     }
 
     function test_pauseExtendsRootPublishWindow() public {
+        uint256 start = 1_000_000;
+        vm.warp(start);
         _fund();
-        uint256 start = block.timestamp;
         vm.warp(start + 20 days);
         vm.prank(admin);
         vault.pause();
@@ -168,7 +169,8 @@ contract AgonPrizeVaultTest is Test {
         _fund();
         bytes32 aliceLeaf = _leaf(0, alice, 600e6);
         bytes32 bobLeaf = _leaf(1, bob, 300e6);
-        uint256 start = block.timestamp;
+        uint256 start = 1_000_000; // absolute: coverage builds cache block.timestamp
+        vm.warp(start);
         uint64 deadline = uint64(start + 7 days);
         vm.prank(admin);
         vault.publishPayoutRoot(POOL, _root(aliceLeaf, bobLeaf), 900e6, deadline);
@@ -205,7 +207,8 @@ contract AgonPrizeVaultTest is Test {
     // Audit C4 (2026-11-09): leftover principal waited for the operator.
     function test_anyoneReturnsLeftoverToSponsorAfterClaimDeadline() public {
         _fund();
-        uint256 start = block.timestamp;
+        uint256 start = 1_000_000; // absolute: coverage builds cache block.timestamp
+        vm.warp(start);
         vm.prank(admin);
         vault.publishPayoutRoot(POOL, keccak256("root"), 900e6, uint64(start + 7 days));
 

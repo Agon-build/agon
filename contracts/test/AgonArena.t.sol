@@ -5,7 +5,7 @@ import { Test } from "forge-std/Test.sol";
 import { ERC721 } from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
-import { AgonServiceRegistry } from "../src/AgonServiceRegistry.sol";
+import { AgonServiceRegistryV2 } from "../src/AgonServiceRegistryV2.sol";
 import { AgonArena } from "../src/AgonArena.sol";
 
 contract AgonArenaIdentity is ERC721 {
@@ -19,7 +19,7 @@ contract AgonArenaIdentity is ERC721 {
 contract AgonArenaTest is Test {
     AgonArenaIdentity internal identity;
     AgonProfileRegistry internal profiles;
-    AgonServiceRegistry internal services;
+    AgonServiceRegistryV2 internal services;
     AgonArena internal arena;
 
     address internal admin = makeAddr("admin");
@@ -36,7 +36,7 @@ contract AgonArenaTest is Test {
     function setUp() public {
         identity = new AgonArenaIdentity();
         profiles = new AgonProfileRegistry(admin, address(identity));
-        services = new AgonServiceRegistry(admin, address(profiles));
+        services = new AgonServiceRegistryV2(admin, address(profiles), admin);
         arena = new AgonArena(admin, address(profiles), address(services), validationRegistry);
         identity.mint(provider, 42);
         vm.prank(provider);
@@ -48,11 +48,10 @@ contract AgonArenaTest is Test {
             keccak256("manifest-v1"),
             "ipfs://manifest-v1",
             3,
-            AgonServiceRegistry.PaymentRail.X402
+            AgonServiceRegistryV2.PaymentRail.X402
         );
         vm.startPrank(admin);
-        services.grantRole(services.VERIFIER_ROLE(), admin);
-        services.setVerification(1, AgonServiceRegistry.Verification.Verified);
+        services.setVerificationForVersion(1, 1, keccak256("manifest-v1"), AgonServiceRegistryV2.Verification.Verified);
         arena.grantRole(arena.EVALUATOR_ROLE(), admin);
         vm.stopPrank();
     }
@@ -136,7 +135,7 @@ contract AgonArenaTest is Test {
         uint256 id = _request();
         bytes32 newManifest = keccak256("manifest-v2");
         vm.prank(provider);
-        services.publishVersion(1, newManifest, "ipfs://manifest-v2", AgonServiceRegistry.PaymentRail.X402);
+        services.publishVersion(1, newManifest, "ipfs://manifest-v2", AgonServiceRegistryV2.PaymentRail.X402);
         AgonArena.Evaluation memory evaluation = arena.getEvaluation(id);
         assertEq(evaluation.listingVersion, 1);
         assertEq(evaluation.manifestHash, keccak256("manifest-v1"));

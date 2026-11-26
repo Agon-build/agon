@@ -148,6 +148,11 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         emit PoolFunded(poolKey, kind, sourceId, sponsor, principal, fee);
     }
 
+    /// @notice Publish the Merkle root of a Funded pool's payouts, within 30 days of funding plus paused time.
+    /// @param poolKey The pool.
+    /// @param payoutRoot Root over leaves keccak256(keccak256(abi.encode(index, beneficiary, amount))).
+    /// @param payoutTotal Sum of the leaves, above 0 and at most the principal.
+    /// @param claimDeadline Last moment to claim, in the future.
     function publishPayoutRoot(bytes32 poolKey, bytes32 payoutRoot, uint256 payoutTotal, uint64 claimDeadline)
         external
         onlyRole(POOL_OPERATOR_ROLE)
@@ -167,6 +172,12 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         emit PayoutRootPublished(poolKey, payoutRoot, payoutTotal, claimDeadline);
     }
 
+    /// @notice Pay one leaf of a published root to its beneficiary. Anyone may submit it; each index once.
+    /// @param poolKey The pool.
+    /// @param index The leaf index.
+    /// @param beneficiary The address in the leaf, which is paid.
+    /// @param amount The amount in the leaf.
+    /// @param proof Merkle proof for the leaf.
     function claim(bytes32 poolKey, uint256 index, address beneficiary, uint256 amount, bytes32[] calldata proof)
         external
         whenNotPaused
@@ -192,7 +203,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
     function refundRemaining(bytes32 poolKey) external nonReentrant {
         Pool storage pool = _pool(poolKey);
         if (pool.state != State.RootPublished) revert InvalidState();
-        if (pool.claimedTotal != pool.payoutTotal && block.timestamp < effectiveClaimDeadline(poolKey)) {
+        if (pool.claimedTotal != pool.payoutTotal && block.timestamp <= effectiveClaimDeadline(poolKey)) {
             revert RefundWindowOpen();
         }
         uint256 remaining = pool.principal - pool.claimedTotal;
@@ -232,6 +243,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         _pausedSince = uint64(block.timestamp);
     }
 
+    /// @notice Resume the vault. The time spent paused extends root publish and claim deadlines.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
         _pausedSecondsTotal += block.timestamp - _pausedSince;
@@ -254,16 +266,25 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         return uint256(pool.claimDeadline) + _pausedSecondsNow() - _pausedMarkAtPublish[poolKey];
     }
 
+    /// @notice Change where pool fees are paid. Applies to pools funded after the change.
+    /// @param newTreasury The new fee address, not zero.
     function setTreasury(address newTreasury) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newTreasury == address(0)) revert ZeroAddress();
         emit TreasuryUpdated(treasury, newTreasury);
         treasury = newTreasury;
     }
 
+    /// @notice Read a pool. Reverts with PoolMissing when it does not exist.
+    /// @param poolKey The pool.
+    /// @return The pool.
     function getPool(bytes32 poolKey) external view returns (Pool memory) {
         return _pool(poolKey);
     }
 
+    /// @notice Whether a leaf index of a pool has been claimed.
+    /// @param poolKey The pool.
+    /// @param index The leaf index.
+    /// @return True once claimed.
     function isClaimed(bytes32 poolKey, uint256 index) external view returns (bool) {
         return _isClaimed(poolKey, index);
     }
@@ -280,20 +301,24 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         emit PayoutCredited(to, amount);
     }
 
+    /// @dev The pool in storage, or PoolMissing.
     function _pool(bytes32 poolKey) private view returns (Pool storage pool) {
         pool = _pools[poolKey];
         if (pool.poolKey == bytes32(0)) revert PoolMissing();
     }
 
+    /// @dev Total paused seconds so far, including a pause still running.
     function _pausedSecondsNow() private view returns (uint256) {
         if (paused()) return _pausedSecondsTotal + (block.timestamp - _pausedSince);
         return _pausedSecondsTotal;
     }
 
+    /// @dev Reads the claimed bit of a leaf index (256 indexes per word).
     function _isClaimed(bytes32 poolKey, uint256 index) private view returns (bool) {
         return (_claimedBitmap[poolKey][index / 256] & (uint256(1) << (index % 256))) != 0;
     }
 
+    /// @dev Sets the claimed bit of a leaf index.
     function _setClaimed(bytes32 poolKey, uint256 index) private {
         _claimedBitmap[poolKey][index / 256] |= uint256(1) << (index % 256);
     }
