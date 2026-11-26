@@ -2769,3 +2769,80 @@ create table if not exists agon_arena_answers (
   check ((outcome = 'void') = (score is null))
 );
 create index if not exists agon_arena_answers_day_idx on agon_arena_answers(created_at);
+
+-- ---------------------------------------------------------------------------
+-- Shop (business shelf, plan 1). Prices are kept in US cents; the currency
+-- columns only record what the buyer was shown when the order was priced.
+create table if not exists agon_shop_accounts (
+  owner_ref       text primary key,
+  email           text not null,
+  wallet_id       text not null,
+  wallet_address  text not null check (wallet_address ~ '^0x[0-9a-fA-F]{40}$'),
+  country         text check (country is null or country in ('NG', 'KE', 'GH')),
+  created_at      timestamptz not null default now()
+);
+
+create table if not exists agon_shop_rates (
+  currency  text not null,
+  per_usd   numeric not null check (per_usd > 0),
+  read_at   timestamptz not null,
+  primary key (currency, read_at)
+);
+
+create table if not exists agon_shop_grants (
+  id              text primary key,
+  owner_ref       text not null,
+  email           text not null,
+  wallet_address  text not null,
+  ip_range        text not null,
+  kind            text not null check (kind in ('first', 'daily')),
+  amount          numeric(30, 0) not null check (amount > 0),
+  circle_tx_id    text not null,
+  created_at      timestamptz not null default now()
+);
+create unique index if not exists agon_shop_grants_first_email on agon_shop_grants(lower(email)) where kind = 'first';
+create unique index if not exists agon_shop_grants_first_wallet on agon_shop_grants(lower(wallet_address)) where kind = 'first';
+create index if not exists agon_shop_grants_day_idx on agon_shop_grants(created_at);
+
+create table if not exists agon_shop_orders (
+  id                 text primary key,
+  owner_ref          text not null,
+  service            text not null,
+  pay                text not null check (pay in ('per-call', 'escrow')),
+  brief              jsonb not null,
+  state              text not null,
+  price_usd_cents    integer not null check (price_usd_cents > 0),
+  sample_usd_cents   integer check (sample_usd_cents is null or sample_usd_cents >= 0),
+  currency           text,
+  per_usd            numeric,
+  rate_read_at       timestamptz,
+  local_amount       numeric,
+  sample_job_id      text,
+  escrow_job_id      numeric(78, 0),
+  client_reference   text not null unique,
+  revisions          integer not null default 0,
+  check_failures     integer not null default 0,
+  deliverable_hash   text,
+  accept_deadline    timestamptz,
+  review_deadline    timestamptz,
+  reminded_at        timestamptz,
+  change_note        text check (change_note is null or char_length(change_note) <= 1000),
+  refund_due_at      timestamptz,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists agon_shop_orders_owner_idx on agon_shop_orders(owner_ref, created_at desc);
+create index if not exists agon_shop_orders_open_idx on agon_shop_orders(state, updated_at)
+  where state not in ('accepted', 'refunded', 'not_paid');
+
+create table if not exists agon_shop_order_files (
+  id           text primary key,
+  order_id     text not null references agon_shop_orders(id),
+  kind         text not null check (kind in ('input', 'sample', 'result')),
+  storage_key  text not null,
+  sha256       text not null check (sha256 ~ '^[0-9a-f]{64}$'),
+  bytes        integer not null check (bytes >= 0),
+  expires_at   timestamptz,
+  created_at   timestamptz not null default now()
+);
+create index if not exists agon_shop_order_files_order_idx on agon_shop_order_files(order_id);
