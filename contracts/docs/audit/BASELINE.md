@@ -129,3 +129,21 @@ SHA-256 `78330505af7dc0d2c9b55fc1aed00d9d063581bb57054949d31ef1c1b4bdbc5e`.
   stack underflow. The test therefore uses the `--fork-url` fork, as Arc's docs
   show, and checks the chain id and a normal transfer first so it cannot pass
   for the wrong reason.
+
+## After Task 9 (2026-11-27)
+
+Measured on node-services with Foundry v1.8.6, in a throwaway folder.
+
+| | After Tasks 5 to 8 | Now |
+| --- | --- | --- |
+| `forge test` | 252 of 252 | 342 passed, 1 skipped (the Arc fork test, which needs a fork) |
+| Branch coverage | 55% to 80% | 95% to 100%; the one AgonArenaV2 branch is tested but not attributed by the tool (`STATIC_ANALYSIS.md`) |
+| Slither | 96 raw results, not triaged | every result triaged; one fixed (S-08), the rest false positive or accepted with reasons |
+| Mutation testing | not run | every survivor killed by a test or shown equivalent (26 equivalent, listed) |
+
+Two test-suite faults were found and fixed on the way: a constructor revert
+expected with `vm.expectRevert` ended the whole test in Foundry 1.8 (six tests
+had skipped their later checks), and `forge test --fail-fast` exits 0 after a
+failure, which made every mutant look uncaught. Both are described in
+`STATIC_ANALYSIS.md`, "Tooling notes for reviewers".
+

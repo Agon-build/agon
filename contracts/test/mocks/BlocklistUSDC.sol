@@ -24,7 +24,7 @@ contract BlocklistUSDC is ERC20 {
         blocked[account] = isBlocked;
     }
 
-    function _update(address from, address to, uint256 value) internal override {
+    function _update(address from, address to, uint256 value) internal virtual override {
         if (from != address(0) && blocked[from]) revert Blocklisted(from);
         if (to != address(0) && blocked[to]) revert Blocklisted(to);
         super._update(from, to, value);

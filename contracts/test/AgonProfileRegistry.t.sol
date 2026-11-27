@@ -184,4 +184,83 @@ contract AgonProfileRegistryTest is Test {
         vm.expectRevert(AgonProfileRegistry.MissingIdentity.selector);
         profiles.reinstateProfile(7);
     }
+
+    // Mutation testing (2026-11-26): these pin what the earlier tests left unchecked.
+    // Times start past 2^32 so a 32-bit timestamp cast would show.
+    uint64 internal constant T0 = uint64(1) << 32;
+
+    function test_currentOwner_isZeroForIdZeroEvenWhenTheRegistryHasIt() public {
+        identity.mint(provider, 0);
+        assertEq(identity.ownerOf(0), provider);
+        assertEq(profiles.currentOwner(0), address(0));
+    }
+
+    function test_metadataUri_acceptsExactly2048Bytes() public {
+        identity.mint(provider, 42);
+        string memory atLimit = new string(2048);
+        vm.startPrank(provider);
+        profiles.bindProfile(42, atLimit);
+        profiles.updateProfile(42, atLimit);
+        vm.expectRevert(AgonProfileRegistry.InvalidMetadataURI.selector);
+        profiles.updateProfile(42, new string(2049));
+        vm.expectRevert(AgonProfileRegistry.InvalidMetadataURI.selector);
+        profiles.updateProfile(42, "");
+        vm.stopPrank();
+        assertEq(bytes(profiles.getProfile(42).metadataURI).length, 2048);
+    }
+
+    function test_bindProfile_recordsOwnerAndTimes() public {
+        identity.mint(provider, 42);
+        vm.warp(T0 + 1_000);
+        vm.prank(provider);
+        profiles.bindProfile(42, "ipfs://v1");
+        AgonProfileRegistry.Profile memory p = profiles.getProfile(42);
+        assertEq(p.agentId, 42);
+        assertEq(p.ownerSnapshot, provider);
+        assertEq(p.createdAt, T0 + 1_000);
+        assertEq(p.updatedAt, T0 + 1_000);
+        assertEq(p.suspensionReason, bytes32(0));
+        assertEq(uint8(p.status), uint8(AgonProfileRegistry.Status.Active));
+    }
+
+    function test_everyWrite_stampsUpdatedAt_andKeepsCreatedAt() public {
+        identity.mint(provider, 42);
+        vm.warp(T0 + 1_000);
+        vm.prank(provider);
+        profiles.bindProfile(42, "ipfs://v1");
+
+        vm.prank(provider);
+        identity.transferFrom(provider, buyer, 42);
+        vm.warp(T0 + 2_000);
+        vm.prank(buyer);
+        profiles.updateProfile(42, "ipfs://v2");
+        AgonProfileRegistry.Profile memory p = profiles.getProfile(42);
+        assertEq(p.updatedAt, T0 + 2_000);
+        assertEq(p.ownerSnapshot, buyer);
+        assertEq(p.metadataURI, "ipfs://v2");
+
+        vm.warp(T0 + 3_000);
+        vm.prank(buyer);
+        profiles.syncOwnership(42);
+        assertEq(profiles.getProfile(42).updatedAt, T0 + 3_000);
+
+        vm.warp(T0 + 4_000);
+        vm.prank(admin);
+        profiles.suspendProfile(42, keccak256("r"));
+        assertEq(profiles.getProfile(42).updatedAt, T0 + 4_000);
+
+        vm.warp(T0 + 5_000);
+        vm.prank(admin);
+        profiles.reinstateProfile(42);
+        p = profiles.getProfile(42);
+        assertEq(p.updatedAt, T0 + 5_000);
+        assertEq(p.suspensionReason, bytes32(0));
+
+        vm.warp(T0 + 6_000);
+        vm.prank(buyer);
+        profiles.archiveProfile(42);
+        p = profiles.getProfile(42);
+        assertEq(p.updatedAt, T0 + 6_000);
+        assertEq(p.createdAt, T0 + 1_000);
+    }
 }
