@@ -33,6 +33,7 @@ removing repeats, these are the distinct results on our code:
 | S-10 | Info | `pragma` | 0.8.24 in our files, `^0.8.20` in OpenZeppelin | **Accepted.** Everything compiles with exactly 0.8.24 (`foundry.toml`). |
 | S-11 | Info | `solc-version` | `^0.8.20` "contains known severe issues" | **Accepted after review.** We compile with 0.8.24, which has seven known bugs. None applies: see below. |
 | S-12 | Info | `dead-code`, `assembly`, `low-level-calls`, `naming-convention` inside OpenZeppelin | `lib/openzeppelin-contracts` (v5.0.2) | **Out of scope.** Dependency code, unchanged from the tagged OpenZeppelin release. |
+| S-13 | Info | `missing-inheritance` | `AgonServiceRegistryV2` should inherit `IAgonServiceRegistry` | **Accepted.** The registry declares its own structs and enums; the interface mirrors them so the escrow and Arena can read the registry without importing it. Inheriting would mean moving every type into the interface. `RegistryInterface.t.sol` checks that a read through the interface returns exactly what the registry stores. Found only when Slither runs on the whole repository (`slither .`); the per-file runs above did not compile the two together. |
 
 ### Known bugs of solc 0.8.24
 

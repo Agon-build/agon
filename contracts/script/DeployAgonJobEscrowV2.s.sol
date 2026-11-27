@@ -7,7 +7,7 @@ import { IAccessControl } from "@openzeppelin/contracts/access/IAccessControl.so
 
 import { AgonJobEscrowV2 } from "../src/AgonJobEscrowV2.sol";
 import { AgonProfileRegistry } from "../src/AgonProfileRegistry.sol";
-import { AgonServiceRegistry } from "../src/AgonServiceRegistry.sol";
+import { AgonServiceRegistryV2 } from "../src/AgonServiceRegistryV2.sol";
 import { AgonRoleHandoff } from "./AgonRoleHandoff.sol";
 
 /// @notice Deploys the separately versioned escrow with an initial 5% fee.
@@ -69,7 +69,7 @@ contract DeployAgonJobEscrowV2 is Script, AgonRoleHandoff {
         _requireCode(cfg.usdc, "USDC");
         require(AgonProfileRegistry(cfg.profileRegistry).hasRole(bytes32(0), cfg.admin), "admin is not foundation admin");
         require(
-            address(AgonServiceRegistry(cfg.serviceRegistry).profiles()) == cfg.profileRegistry,
+            address(AgonServiceRegistryV2(cfg.serviceRegistry).profiles()) == cfg.profileRegistry,
             "service registry is not pinned to profile registry"
         );
 

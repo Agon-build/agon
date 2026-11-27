@@ -5,18 +5,19 @@ fix means a new deployment and a move of the app to the new address.
 
 ## Scripts (in `script/`)
 
-| Script | Deploys |
-| --- | --- |
-| `DeployAgonFoundation.s.sol` | `AgonProfileRegistry` and the V1 `AgonServiceRegistry` (out of scope) |
-| `DeployAgonServiceRegistryV2.s.sol` | `AgonServiceRegistryV2` and `AgonArenaV2` |
-| `DeployAgonJobEscrowV2.s.sol` | `AgonJobEscrowV2` |
-| `DeployAgonProtocol.s.sol` | `AgonPrizeVault`, plus the out-of-scope V1 `AgonArena`, V1 `AgonJobEscrow` and `AgonSyndicateRegistry` |
-| `DeployAgonSeasonCommits.s.sol` | `AgonSeasonCommits` |
-| `AgonRoleHandoff.sol` | The shared admin handoff each script uses |
+| Script | Deploys | In the scope repo |
+| --- | --- | --- |
+| `DeployAgonProfileRegistry.s.sol` | `AgonProfileRegistry` alone | yes |
+| `DeployAgonServiceRegistryV2.s.sol` | `AgonServiceRegistryV2` and `AgonArenaV2` | yes |
+| `DeployAgonJobEscrowV2.s.sol` | `AgonJobEscrowV2` (checks the V2 registry it is given) | yes |
+| `DeployAgonPrizeVault.s.sol` | `AgonPrizeVault` alone | yes |
+| `DeployAgonSeasonCommits.s.sol` | `AgonSeasonCommits` | yes |
+| `AgonRoleHandoff.sol` | The shared admin handoff each script uses | yes |
+| `DeployAgonFoundation.s.sol` | `AgonProfileRegistry` and the V1 `AgonServiceRegistry` | no (V1 registry out of scope) |
+| `DeployAgonProtocol.s.sol` | `AgonPrizeVault`, plus the V1 `AgonArena`, V1 `AgonJobEscrow` and `AgonSyndicateRegistry` | no |
 
-The scope repo (Task 3) carries scripts that deploy only in-scope contracts:
-the profile registry alone, and the prize vault alone, split out of the two
-scripts above.
+`test/ScopeDeploy.t.sol` checks that every in-scope script sets the admin it
+is given and leaves the deployer with no role.
 
 ## Settings
 
