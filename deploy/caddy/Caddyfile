@@ -156,3 +156,16 @@ near.mysplits.xyz {
 	}
 	reverse_proxy splits-api:3930
 }
+
+# video-agent (MCP server that lets agents watch and listen to video, compose
+# project `video-agent` in ~/video-agent). Same arrangement as Kova and Splits
+# above: its container joins this project's default network under the alias
+# video-agent-mcp and borrows this Caddy as ingress, so its site block belongs
+# in this tracked file. flush_interval -1 keeps MCP's streamed (SSE) responses
+# unbuffered; WebSocket upgrades for the browser-extension relay (/ext/ws) pass
+# through reverse_proxy unchanged.
+video-agent.kingizie.tech {
+	reverse_proxy video-agent-mcp:8765 {
+		flush_interval -1
+	}
+}
