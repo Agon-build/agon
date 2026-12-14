@@ -147,3 +147,34 @@ had skipped their later checks), and `forge test --fail-fast` exits 0 after a
 failure, which made every mutant look uncaught. Both are described in
 `STATIC_ANALYSIS.md`, "Tooling notes for reviewers".
 
+## Freeze for Olympix (2026-12-14)
+
+Measured on node-services with Foundry v1.8.6, on the tree of
+`Agon-build/agon-contracts` commit `8392c0ec24781580c21fc5548edd0d3d61d647de`
+(after the Arc Studio fixes). The contract hashes on the server matched the
+"after" column of `OLYMPIX_SUBMISSION.md`.
+
+| Check | Result |
+| --- | --- |
+| `forge build` | passes |
+| `forge test` (unit, fuzz at 1,000 runs, invariants at 512 runs) | 261 passed, 0 failed, 1 skipped (the Arc fork test, which needs `ARC_TESTNET_RPC_URL` and Arc Foundry) |
+| `forge coverage --ir-minimum`, unit and fuzz | branches 100% in every contract except `AgonProfileRegistry` at 95% (19/20; the missed branch is exercised, see `STATIC_ANALYSIS.md`) |
+| Slither 0.11.3, whole repository | 38 results, all triaged in `STATIC_ANALYSIS.md` (S-01 to S-13) and `OLYMPIX_SUBMISSION.md` (F-06 to F-13) |
+| Zero-fee mutant in `AgonPrizeVault.createPool` | caught by `test_zeroFeePool_doesNotPayTheTreasury` |
+| The app repository's full contracts suite (`arcrun/contracts`) | 376 passed, 0 failed, 1 skipped |
+
+Line and branch coverage per contract:
+
+| Contract | Lines | Branches |
+| --- | --- | --- |
+| AgonArena | 97.30% (72/74) | 100% (21/21) |
+| AgonArenaV2 | 100% (3/3) | 100% (1/1) |
+| AgonJobEscrowV2 | 98.98% (195/197) | 100% (58/58) |
+| AgonPrizeVault | 98.18% (108/110) | 100% (33/33) |
+| AgonProfileRegistry | 100% (59/59) | 95% (19/20) |
+| AgonSeasonCommits | 100% (4/4) | 100% (2/2) |
+| AgonServiceRegistryV2 | 100% (70/70) | 100% (19/19) |
+
+Open before Olympix: F-02, F-03, F-05, F-14 and F-15 (owner decisions, see
+`KNOWN_ISSUES.md`). Answers to Olympix go in `RESPONSES.md`.
+
