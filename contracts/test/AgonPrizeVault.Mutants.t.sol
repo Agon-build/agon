@@ -138,10 +138,13 @@ contract AgonPrizeVaultMutantsTest is Test {
 
     function test_zeroFeePool_doesNotPayTheTreasury() public {
         usdc.setBlocked(treasury, true);
+        vm.recordLogs();
         vm.prank(admin);
         vault.createPool(keccak256("pool 2"), AgonPrizeVault.PoolKind.Arena, 2, admin, PRINCIPAL, 0);
+        _assertNoPayoutCredited(vm.getRecordedLogs());
         assertEq(vault.getPool(keccak256("pool 2")).fee, 0);
         assertEq(usdc.balanceOf(treasury), 0);
+        assertEq(vault.credits(treasury), 0);
     }
 
     function test_fullyClaimedPool_refundSendsNothing() public {

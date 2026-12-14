@@ -27,7 +27,7 @@ Windows (all from the job's own fields):
 | Rejected | Failed (BuyerRefunded) | `claimRefundAfterRejection` | anyone | after the rejection window | amount plus fee to buyer |
 | Disputed | Complete (ProviderPaid) | `resolveDispute(true)` | dispute resolver | inside the resolver window | amount to provider, fee to treasury |
 | Disputed | Failed (BuyerRefunded) | `resolveDispute(false)` | dispute resolver | inside the resolver window | amount plus fee to buyer |
-| Disputed | Failed (BuyerRefunded) | `exitStaleDispute` | buyer or provider | after the resolver window | amount plus fee to buyer |
+| Disputed | Failed (BuyerRefunded) | `exitStaleDispute` | anyone | after the resolver window | amount plus fee to buyer |
 | Created or Accepted | Failed (BuyerRefunded) | `failJob` | anyone | after the acceptance window | amount plus fee to buyer |
 
 Complete and Failed are final. A job settles exactly once. Any payout whose transfer fails (a blocklisted
@@ -70,7 +70,7 @@ later with `withdrawCredit`.
 
 | From | To | Function | Who | Condition | Money |
 | --- | --- | --- | --- | --- | --- |
-| (none) | Funded | `createPool` | pool operator who is the sponsor | not paused; key unused; principal above 0; fee at most 10% | sponsor pays principal plus fee; fee to treasury |
+| (none) | Funded | `createPool` | pool operator who is the sponsor | not paused; key unused; principal above 0; fee at most 10% | sponsor pays principal plus fee; fee to treasury, or credited to it if the transfer fails |
 | Funded | RootPublished | `publishPayoutRoot` | pool operator | not paused; inside 30 days (plus paused time); payout total at most principal; claim deadline in the future | |
 | RootPublished | RootPublished | `claim` | anyone | not paused; before the claim deadline (plus paused time); valid leaf and proof; index unclaimed; claimed total stays at most payout total | amount to beneficiary |
 | RootPublished | Closed | `refundRemaining` | anyone | every payout claimed, or the claim deadline passed | principal minus claimed to sponsor |

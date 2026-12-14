@@ -303,8 +303,9 @@ contract EscrowBranchesTest is Test, DeployHelper {
         vm.prank(provider);
         vm.expectRevert(AgonJobEscrowV2.InvalidStatus.selector);
         escrow.acceptRejection(id);
+        // F-01: exitStaleDispute is open to anyone, so a stranger hits the status check, not NotParty.
         vm.prank(stranger());
-        vm.expectRevert(AgonJobEscrowV2.NotParty.selector);
+        vm.expectRevert(AgonJobEscrowV2.InvalidStatus.selector);
         escrow.exitStaleDispute(id);
     }
 

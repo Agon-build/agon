@@ -120,7 +120,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         address sponsor,
         uint256 principal,
         uint16 feeBps
-    ) external onlyRole(POOL_OPERATOR_ROLE) whenNotPaused {
+    ) external onlyRole(POOL_OPERATOR_ROLE) whenNotPaused nonReentrant {
         if (poolKey == bytes32(0)) revert ZeroHash();
         if (sponsor == address(0)) revert ZeroAddress();
         if (sponsor != msg.sender) revert SponsorMustBeCaller();
@@ -144,7 +144,7 @@ contract AgonPrizeVault is AccessControl, Pausable, ReentrancyGuard {
         fundedAt[poolKey] = uint64(block.timestamp);
         _pausedMarkAtFunding[poolKey] = _pausedSecondsNow();
         usdc.safeTransferFrom(sponsor, address(this), principal + fee);
-        if (fee != 0) usdc.safeTransfer(treasury, fee);
+        if (fee != 0) _send(treasury, fee);
         emit PoolFunded(poolKey, kind, sourceId, sponsor, principal, fee);
     }
 

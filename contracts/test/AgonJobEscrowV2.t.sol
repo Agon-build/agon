@@ -232,11 +232,8 @@ contract AgonJobEscrowV2Test is Test, DeployHelper {
         escrow.exitStaleDispute(jobA);
 
         vm.warp(block.timestamp + 1);
+        // F-01: anyone may end a stale dispute; the money still goes only to the buyer.
         vm.prank(makeAddr("stranger"));
-        vm.expectRevert(AgonJobEscrowV2.NotParty.selector);
-        escrow.exitStaleDispute(jobA);
-
-        vm.prank(buyer);
         escrow.exitStaleDispute(jobA);
         vm.prank(provider);
         escrow.exitStaleDispute(jobB);

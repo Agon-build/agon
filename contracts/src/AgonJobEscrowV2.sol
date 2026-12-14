@@ -209,7 +209,9 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
         emit ProtocolFeeChanged(oldFeeBps, newFeeBps);
     }
 
-    /// @notice Cancel an unapplied fee update before it becomes effective.
+    /// @notice Cancel a scheduled fee update that has not been applied yet.
+    /// @dev The admin can cancel at any time until applyProtocolFeeChange runs, including after the
+    ///      timelock has elapsed.
     function cancelProtocolFeeChange() external onlyRole(DEFAULT_ADMIN_ROLE) {
         uint64 effectiveAt = pendingProtocolFeeEffectiveAt;
         if (effectiveAt == 0) revert NoPendingFeeChange();
@@ -360,11 +362,11 @@ contract AgonJobEscrowV2 is AccessControl, Pausable, ReentrancyGuard {
     }
 
     /// @notice Exit for a dispute the resolver did not settle in RESOLVER_WINDOW.
-    /// @dev Either party may call. The buyer gets amount plus fee back, since
-    ///      no ruling ever found the work acceptable.
+    /// @dev Anyone may call (Arc rejects transactions from a blocklisted buyer, and the provider has no reason
+    ///      to end the dispute). Pays only the buyer: amount plus fee back, since no ruling ever found the
+    ///      work acceptable.
     function exitStaleDispute(uint256 jobId) external nonReentrant {
         Job storage job = _job(jobId);
-        if (msg.sender != job.buyer && msg.sender != job.provider) revert NotParty();
         if (job.status != Status.Disputed) revert InvalidStatus();
         if (block.timestamp <= uint256(disputedAt[jobId]) + RESOLVER_WINDOW) revert ResolverWindowOpen();
         _refundBuyer(job);

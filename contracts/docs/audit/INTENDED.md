@@ -43,9 +43,13 @@ If one of these is wrong for a reason we have not seen, that is a finding.
 12a. **A failed payout is credited, not retried.** `_send` makes one transfer attempt; on failure
     the amount goes to `credits`. A caller who forwards too little gas could turn a direct
     payment into a credit; the recipient loses nothing and withdraws it with `withdrawCredit`.
-12b. **`failJob` and `claimRefundAfterRejection` are open to anyone after their window.** On Arc
-    a blocklisted address cannot send transactions, so a blocked buyer could not end its own job.
-    The money can still go only to the buyer.
+12b. **`failJob`, `claimRefundAfterRejection` and `exitStaleDispute` are open to anyone after
+    their window.** On Arc a blocklisted address cannot send transactions, so a blocked buyer could
+    not end its own job. The money can still go only to the buyer. `exitStaleDispute` joined this
+    list after the Arc Studio review (F-01 in `OLYMPIX_SUBMISSION.md`).
+12d. **A pool's fee is credited when the treasury cannot receive it.** `createPool` sends the fee
+    through `_send`, like every other payout, so a blocklisted treasury cannot stop pools being
+    funded; the treasury withdraws the credit with `withdrawCredit` (F-04).
 12c. **`withdrawCredit` pays only the caller.** A blocklisted account must not be able to move
     its funds to another address.
 
