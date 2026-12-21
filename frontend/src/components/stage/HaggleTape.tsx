@@ -6,22 +6,22 @@ export function HaggleTape({ steps, seller }: { steps: BargainStep[]; seller: st
   const rows = haggleRows(steps, seller);
   const summary = haggleSummary(steps);
   return (
-    <section aria-labelledby="haggle-heading" className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[color:var(--hairline-strong)] pb-3">
-        <h3 id="haggle-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">The price talk</h3>
-        {summary ? <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink">{summary.percentOff}% under the ask</span> : null}
+    <section aria-labelledby="haggle-heading" className="rounded-[20px] bg-[color:var(--r2-soft)] px-5 pb-2 pt-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="haggle-heading" className="text-[17px] font-semibold leading-[24px] text-ink">The price talk</h3>
+        {summary ? <span className="r2-num text-[13px] font-semibold text-[color:var(--r2-ok)]">{summary.percentOff}% under the ask</span> : null}
       </div>
-      <p className="mt-3 text-sm leading-6 text-ink-2">Agon's lead agent bargains with the forecaster before paying it. This comes out of the agents' budget, not your price.</p>
-      <ol className="mt-3 divide-y divide-[color:var(--hairline)] border-b border-[color:var(--hairline)]">
+      <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Agon's lead agent bargains with the forecaster before paying it. This comes out of the agents' budget, not your price.</p>
+      <ol className="mt-2 divide-y divide-[color:var(--r2-edge)]">
         {rows.map((row) => (
           <li
             key={row.key}
-            className={`stage-print grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-3 ${row.side === "deal" ? "border-t-2 border-accent" : ""}`}
+            className="stage-print grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 py-3"
           >
-            <span className={`min-w-0 break-words text-sm ${row.side === "deal" ? "font-mono text-[11px] uppercase tracking-[0.14em] text-accent" : row.side === "agon" ? "text-ink" : "text-ink-2"}`}>{row.label}</span>
+            <span className={`min-w-0 break-words text-[15px] leading-[22px] ${row.side === "deal" ? "font-semibold text-ink" : row.side === "agon" ? "text-ink" : "text-[color:var(--r2-muted)]"}`}>{row.label}</span>
             {row.amount ? (
-              <span className={`font-mono tabular-nums text-ink ${row.side === "deal" ? "text-2xl" : "text-base"}`}>
-                {row.amount} <span className="text-[11px] text-ink-3">USDC</span>
+              <span className={`r2-num text-ink ${row.side === "deal" ? "text-[19px] font-bold" : "text-[15px] font-medium"}`}>
+                {row.amount} <span className="text-[13px] font-medium text-[color:var(--r2-muted)]">USDC</span>
               </span>
             ) : <span />}
           </li>

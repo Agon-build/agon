@@ -1,7 +1,8 @@
 import { answerView, type AnswerView, type ComparisonAnswerView, type ForecastAnswerView, type ImageAnswerView, type PricesAnswerView, type RulesAnswerView, type ScoutAnswerView, type WatchAnswerView } from "@/lib/agon/route-view";
 import type { LiveView } from "@/lib/agon/stage-types";
+import { unitFor } from "@/lib/agon/explore-r2";
 import { failureText } from "@/lib/agon/stage-copy";
-import { isTerminal, ledgerRows, moneyFlow, workingNotice } from "@/lib/agon/stage-view";
+import { isTerminal, ledgerRows, workingNotice } from "@/lib/agon/stage-view";
 import { HaggleTape } from "./HaggleTape";
 import { LedgerTape } from "./LedgerTape";
 import { MoneyFlow } from "./MoneyFlow";
@@ -263,18 +264,18 @@ function AnswerWarning({ warning }: { warning: NonNullable<LiveView["warning"]> 
   );
 }
 
-/// One job, shown the same way in the app, the receipt and the approval page.
-export function RunView({ live }: { live: LiveView }) {
-  const flow = moneyFlow(live.receipt);
+/// One job, shown the same way in the app, the receipt and the approval page. The receipt lists the
+/// payments itself and is one column, so it leaves the payments panel out.
+export function RunView({ live, receipt = false }: { live: LiveView; receipt?: boolean }) {
   const forecaster = live.receipt?.children[0]?.label ?? live.answer?.forecaster.name ?? "Forecaster";
   const routed = !live.answer && live.phase === "answered" ? answerView(live.result) : null;
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
+    <div className={`grid gap-6 ${receipt ? "" : "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"}`}>
       <div className="grid min-w-0 content-start gap-6">
         {live.warning ? <AnswerWarning warning={live.warning} /> : null}
         {live.answer ? <ProbabilityDuel answer={live.answer} /> : null}
         {routed ? <RoutedAnswer view={routed} /> : null}
-        {live.phase === "refunded" ? <Notice tone="attention" eyebrow="Refunded" title="No answer this time" body={`${failureText(live.failure)} Your payment was refunded; the refund transaction is in the money flow.`} /> : null}
+        {live.phase === "refunded" ? <Notice tone="attention" eyebrow="Refunded" title="No answer this time" body={`${failureText(live.failure)} Your payment was refunded; the refund is listed under Payments.`} /> : null}
         {live.phase === "failed" ? <Notice tone="error" eyebrow="Not delivered" title="The job did not finish" body={failureText(live.failure)} /> : null}
         {live.phase === "quoted" ? <Notice tone="attention" eyebrow="Nothing was charged" title="This quote was not paid" body="Nothing was charged. Ask again for a fresh price." /> : null}
         {!isTerminal(live.phase) ? (
@@ -283,7 +284,7 @@ export function RunView({ live }: { live: LiveView }) {
         {live.haggle.length > 0 ? <HaggleTape steps={live.haggle} seller={forecaster} /> : null}
       </div>
       <div className="grid min-w-0 content-start gap-6">
-        <MoneyFlow flow={flow} />
+        {receipt ? null : <MoneyFlow receipt={live.receipt} unit={unitFor(live.network)} />}
         {/* A job with no steps to show (a direct hire) does not need an empty steps panel once it is done. */}
         {live.events.length > 0 || !isTerminal(live.phase) ? <LedgerTape rows={ledgerRows(live.events, live.startedAt)} working={!isTerminal(live.phase)} /> : null}
       </div>

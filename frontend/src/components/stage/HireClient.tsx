@@ -25,9 +25,10 @@ import { presentListing } from "@/lib/agon/catalog";
 import { getListing, inspectManifest } from "@/lib/agon/client";
 import { canAfford } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
-import { amount, clarifyFor, unitFor } from "@/lib/agon/explore-r2";
+import { clarifyFor, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
+import { receiptRowText } from "@/lib/agon/receipt-r2";
 import { hireLabel, hireStateText, isTerminal } from "@/lib/agon/stage-view";
 
 type Quote = Extract<AskResponse, { ok: true }>;
@@ -247,7 +248,10 @@ export function HireClient() {
     ...(mode.kind === "run" ? { mainnet: mode.mainnet || live?.network === "Arc" } : {}),
   });
   // Back goes one step: payment to the agent card, the agent card to the choices, else Home.
+  // Locked while a request is in flight: its reply sets the next screen, so leaving would pull the person back.
+  const backLocked = (mode.kind === "run" && mode.paying) || ("busy" in mode && mode.busy);
   const goBack = () => {
+    if (backLocked) return;
     if (mode.kind === "quote" && mode.back) return setMode({ ...mode.back, busy: false });
     if (mode.kind === "routed" && mode.choices) return setMode(mode.choices);
     if (mode.kind === "refused" && mode.back) return setMode(mode.back.choices ?? { ...mode.back, busy: false });
@@ -267,7 +271,7 @@ export function HireClient() {
         {/* R2 top bar (frames pay 41:2015, pending 41:2115, result 41:2169): Back, and which money this is. */}
         {!start || agentRef ? (
           <div className="flex min-h-11 items-center justify-between gap-3">
-            <button type="button" onClick={goBack} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
+            <button type="button" onClick={goBack} disabled={backLocked} aria-label="Back" className="disabled:cursor-not-allowed disabled:text-[color:var(--r2-on-action-disabled)] -ml-2 grid size-11 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
               <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 12H6M11.5 6 5.5 12l6 6" /></svg>
             </button>
             <span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{onMainnet ? "Real money" : "Test money"}</span>
@@ -386,11 +390,11 @@ export function HireClient() {
             {live && live.phase === "answered" && !live.preview ? <RatePanel jobId={live.jobId} agent={live.receipt?.label ?? null} /> : null}
             {live ? (
               <div className="mx-auto mt-6 max-w-[640px]">
-                <R2Row href={`/r/${live.jobId}`} icon={<ReceiptIcon />} tone="ok" title="View receipt" detail={live.receipt?.price ? `Paid ${amount(live.receipt.price) ?? live.receipt.price} ${unitFor(live.network)}` : "Every payment for this job"} />
+                <R2Row href={`/r/${live.jobId}`} icon={<ReceiptIcon />} tone="ok" title="View receipt" detail={receiptRowText(live.receipt, unitFor(live.network))} />
                 {live.phase === "answered" && !live.preview ? <R2Row href="#rate" icon={<PenIcon />} tone="action" title="Rate this answer" detail="Share how useful it was" /> : null}
                 {!isTerminal(live.phase) ? <p className="mt-4 text-[15px] leading-[22px] text-ink">You can leave this page. Open My work to check again.</p> : null}
                 <div className="mt-6 grid gap-2">
-                  <R2Button onClick={reset}>Ask something else <Arrow /></R2Button>
+                  <R2Button onClick={reset} disabled={mode.paying}>Ask something else <Arrow /></R2Button>
                   <R2Button variant="text" href="/work">Go to My work</R2Button>
                 </div>
               </div>

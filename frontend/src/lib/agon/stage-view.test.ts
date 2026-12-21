@@ -52,10 +52,10 @@ test("the money flow names where the hired service comes from", () => {
 
 test("the working notice names the hired service on a routed job and the lead agent on a Lead job", () => {
   assert.deepEqual(workingNotice("paying", receipt), { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." });
-  assert.deepEqual(workingNotice("working", { ...receipt, source: "lead" }), { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears in the payment panel as it lands." });
+  assert.deepEqual(workingNotice("working", { ...receipt, source: "lead" }), { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears under Payments as it lands." });
   const circle: ReceiptNode = { ...receipt, label: "LoneStarOracle", source: "circle", children: [] };
   assert.deepEqual(workingNotice("paying", circle), { title: "Paying LoneStarOracle", body: "Your payment is settling on Arc. LoneStarOracle starts the moment it lands." });
-  assert.deepEqual(workingNotice("working", circle), { title: "LoneStarOracle is working", body: "Your request is with LoneStarOracle. The answer appears here when it arrives, and the payment is in the payment panel." });
+  assert.deepEqual(workingNotice("working", circle), { title: "LoneStarOracle is working", body: "Your request is with LoneStarOracle. The answer appears here when it arrives, and the payment is listed under Payments." });
   assert.equal(workingNotice("working", null).title, "Agents at work");
 });
 
@@ -141,6 +141,8 @@ test("the payments table lists every payment with who paid whom", () => {
     ["Forecast", "Agon Lead Agent", "Atlas (house)", "0.17424", "settled"],
   ]);
   assert.deepEqual(flattenPayments(null), []);
+  const fee = flattenPayments({ ...receipt, payments: [{ kind: "fee", amount: "0.01", payer: "0xuser", payee: "0xagon", status: "pending", txUrl: null, detail: "Agon routing fee, on tab" }], children: [] });
+  assert.deepEqual(fee.map((r) => [r.what, r.from, r.to, r.amount, r.statusLabel]), [["Agon fee", "You", "Agon", "0.01", "Not sent yet"]]);
 });
 
 test("an agent page finds its Season 1 row through its ERC-8004 id", () => {

@@ -58,12 +58,12 @@ export function workingNotice(phase: "paying" | "working", receipt: ReceiptNode 
   if (!receipt || (receipt.source ?? "lead") === "lead") {
     return phase === "paying"
       ? { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." }
-      : { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears in the payment panel as it lands." };
+      : { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears under Payments as it lands." };
   }
   const name = receipt.label;
   return phase === "paying"
     ? { title: `Paying ${name}`, body: `Your payment is settling on Arc. ${name} starts the moment it lands.` }
-    : { title: `${name} is working`, body: `Your request is with ${name}. The answer appears here when it arrives, and the payment is in the payment panel.` };
+    : { title: `${name} is working`, body: `Your request is with ${name}. The answer appears here when it arrives, and the payment is listed under Payments.` };
 }
 
 export function ledgerRows(events: StageEvent[], startedAt: string | null): LedgerRow[] {
@@ -156,15 +156,18 @@ export function beatsMarketText(row: LeaderboardRow): string {
   return `${row.meanSkill >= 0 ? "Beat" : "Behind"} the market by ${by} over ${row.forecastsResolved} forecasts`;
 }
 
-export function flattenPayments(receipt: ReceiptNode | null): { key: string; what: string; from: string; to: string; amount: string; status: FlowStatus; txUrl: string | null }[] {
+export function flattenPayments(receipt: ReceiptNode | null): { key: string; what: string; from: string; to: string; amount: string; status: FlowStatus; txUrl: string | null; statusLabel?: string }[] {
   if (!receipt) return [];
-  const rows: { key: string; what: string; from: string; to: string; amount: string; status: FlowStatus; txUrl: string | null }[] = [];
+  const rows: { key: string; what: string; from: string; to: string; amount: string; status: FlowStatus; txUrl: string | null; statusLabel?: string }[] = [];
   receipt.payments.forEach((p, i) => {
     const key = `${receipt.jobId}-${i}`;
     if (p.kind === "hire") rows.push({ key, what: "Hire", from: receipt.buyer === "you" ? "You" : receipt.buyer, to: receipt.label, amount: p.amount, status: status(p.status), txUrl: p.txUrl });
     else if (p.kind === "data") {
       const [what, seller] = (p.detail ?? "Data").split(" from ");
       rows.push({ key, what: capital(what ?? "Data"), from: receipt.label, to: seller ?? "Data seller", amount: p.amount, status: status(p.status), txUrl: p.txUrl });
+    } else if (p.kind === "fee") {
+      // Small fees wait on the wallet's tab and go out together, so a pending fee is owed, not confirming.
+      rows.push({ key, what: "Agon fee", from: "You", to: "Agon", amount: p.amount, status: status(p.status), txUrl: p.txUrl, ...(status(p.status) === "pending" ? { statusLabel: "Not sent yet" } : {}) });
     } else if (p.kind === "refund") rows.push({ key, what: "Refund", from: receipt.label, to: "You", amount: p.amount, status: status(p.status), txUrl: p.txUrl });
   });
   for (const child of receipt.children) {

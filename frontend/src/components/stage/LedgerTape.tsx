@@ -4,22 +4,22 @@ import { KindMark } from "./StatusMark";
 
 export function LedgerTape({ rows, working }: { rows: LedgerRow[]; working: boolean }) {
   return (
-    <section aria-labelledby="ledger-heading" className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-6">
-      <div className="flex items-baseline justify-between border-b border-[color:var(--hairline-strong)] pb-3">
-        <h3 id="ledger-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">What the agents did</h3>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{rows.length} {rows.length === 1 ? "step" : "steps"}</span>
+    <section aria-labelledby="ledger-heading" className="rounded-[20px] bg-[color:var(--r2-soft)] px-5 pb-3 pt-5">
+      <div className="flex items-baseline justify-between gap-4">
+        <h3 id="ledger-heading" className="text-[17px] font-semibold leading-[24px] text-ink">What the agents did</h3>
+        {rows.length > 0 ? <span className="r2-num text-[13px] text-[color:var(--r2-muted)]">{rows.length} {rows.length === 1 ? "step" : "steps"}</span> : null}
       </div>
       {rows.length === 0 ? (
-        <p className="py-6 text-sm text-ink-3">{working ? "Waiting for the first step." : "No steps recorded."}</p>
+        <p className="py-4 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">{working ? "Waiting for the first step." : "No steps recorded."}</p>
       ) : (
-        <ol aria-live="polite" className="divide-y divide-[color:var(--hairline)]">
+        <ol aria-live="polite" className="mt-1 divide-y divide-[color:var(--r2-edge)]">
           {rows.map((row) => (
-            <li key={row.key} className="stage-print grid grid-cols-[3.75rem_0.75rem_minmax(0,1fr)] items-baseline gap-3 py-3">
-              <span className="font-mono text-[11px] tabular-nums text-ink-3">{row.offset}</span>
+            <li key={row.key} className="stage-print flex items-start gap-3 py-3">
               <KindMark kind={row.kind} />
-              <p className="text-sm leading-6 text-ink">
-                {moneySegments(row.text).map((s, i) => (s.money ? <span key={i} className="whitespace-nowrap font-mono text-[13px]">{s.text}</span> : <span key={i}>{s.text}</span>))}
+              <p className="min-w-0 flex-1 break-words text-[15px] leading-[22px] text-ink">
+                {moneySegments(row.text).map((s, i) => (s.money ? <span key={i} className="r2-num whitespace-nowrap font-medium">{s.text}</span> : <span key={i}>{s.text}</span>))}
               </p>
+              <span className="r2-num shrink-0 text-[13px] leading-[22px] text-[color:var(--r2-muted)]">{row.offset}</span>
             </li>
           ))}
         </ol>

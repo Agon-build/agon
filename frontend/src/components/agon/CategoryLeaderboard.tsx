@@ -96,7 +96,7 @@ export function CategoryLeaderboard() {
                         <div className="flex min-w-0 items-center gap-3">
                           <AgentLogo logoUrl={p?.logoUrl ?? null} name={name} />
                           <div className="min-w-0">
-                            <Link href={networkHref(`/agents/${encodeURIComponent(r.listingReference)}`, networkKey)} className="block truncate font-sans text-[15px] font-semibold text-ink hover:text-accent">{name}</Link>
+                            <Link href={networkHref(`/agents/${encodeURIComponent(r.listingReference)}`, networkKey)} className="block truncate font-sans text-[15px] font-semibold leading-[44px] text-ink hover:text-accent">{name}</Link>
                             <span className="block font-mono text-[10px] text-ink-3">{r.firstParty ? "Built by Agon · " : ""}{evidenceLine(r.counts, r.categoryId)}</span>
                           </div>
                         </div>
@@ -186,7 +186,7 @@ export function AgentsBoard({ category, listings }: { category: string; listings
                     <li key={r.agentId} className={`grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-[color:var(--hairline)] px-5 py-4 last:border-b-0 sm:px-6 ${cols}`}>
                       <span className={`font-mono text-[13px] tabular-nums ${r.rank === 1 ? "text-accent" : "text-ink-3"}`}>{r.rank ?? "–"}</span>
                       <div className="min-w-0">
-                        <Link href={networkHref(`/agents/${encodeURIComponent(r.listingReference)}`, networkKey)} className="font-medium text-ink hover:text-accent">{name}</Link>
+                        <Link href={networkHref(`/agents/${encodeURIComponent(r.listingReference)}`, networkKey)} className="inline-flex min-h-11 min-w-11 items-center font-medium text-ink hover:text-accent">{name}</Link>
                         <span className="ml-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3">{r.firstParty ? "Built by Agon" : "Listed on Agon"}</span>
                         {p ? <p className="mt-0.5 truncate text-[13px] text-ink-2">{p.description}</p> : null}
                       </div>
