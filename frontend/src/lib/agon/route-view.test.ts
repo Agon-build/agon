@@ -210,3 +210,14 @@ test("a Scout answer on a market between two named sides shows both prices by na
   assert.deepEqual(view.metrics.slice(0, 2), [{ label: "Heat price", value: "76.5%" }, { label: "Jazz price", value: "23.5%" }]);
   assert.ok(!view.metrics.some((m) => m.label === "Yes price"));
 });
+
+test("Quote compare's answer reads as a comparison with each offer's total", () => {
+  const view = answerView({ agent: "Ledger", answer: "Ada costs NGN 1,000 less.", basis: "For 100 boxes, including delivery", currency: "NGN", quantity: 100, cheapest: ["Ada"], difference: "NGN 1,000",
+    offers: [{ seller: "Kola", total: "NGN 48,000", breakdown: "NGN 450 x 100 and NGN 3,000 delivery" }, { seller: "Ada", total: "NGN 47,000", breakdown: "NGN 470 x 100 with free delivery" }], assumptions: [], answeredAt: "2026-12-21T10:00:00Z" });
+  assert.equal(view?.kind, "comparison");
+  if (view?.kind === "comparison") {
+    assert.equal(view.answer, "Ada costs NGN 1,000 less.");
+    assert.deepEqual(view.offers.map((o) => o.seller), ["Kola", "Ada"]);
+  }
+  assert.equal(answerView({ answer: "x", basis: "y", cheapest: [], offers: [{ seller: "A", total: "1" }] })?.kind, "rows", "one offer is not a comparison");
+});

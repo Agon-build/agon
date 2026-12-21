@@ -55,7 +55,9 @@ export type ForecastAnswerView = { kind: "forecast"; answer: StageAnswer; source
 export type ImageAnswerView = { kind: "image"; src: string; caption: string | null };
 export type PricesAnswerView = { kind: "prices"; prices: { label: string; value: string }[]; readLine: string | null };
 export type WatchAnswerView = { kind: "watch"; markets: { question: string; url: string }[]; until: string; watchPath: string };
-export type AnswerView = { kind: "text"; text: string } | { kind: "rows"; rows: { label: string; value: string }[] } | RulesAnswerView | WatchAnswerView | ScoutAnswerView | ForecastAnswerView | ImageAnswerView | PricesAnswerView;
+/// Quote compare's answer (backend agents/business/quotes.ts): which offer costs less, with each total.
+export type ComparisonAnswerView = { kind: "comparison"; agent: string | null; answer: string; basis: string; offers: { seller: string; total: string; breakdown: string }[]; assumptions: string[] };
+export type AnswerView = { kind: "text"; text: string } | { kind: "rows"; rows: { label: string; value: string }[] } | RulesAnswerView | WatchAnswerView | ScoutAnswerView | ForecastAnswerView | ImageAnswerView | PricesAnswerView | ComparisonAnswerView;
 
 /// A Resolution Watch purchase: the markets watched, until when, and its status link.
 function watchView(r: Record<string, unknown>): WatchAnswerView | null {
@@ -252,6 +254,14 @@ function pricesView(r: Record<string, unknown>): PricesAnswerView | { kind: "tex
   return { kind: "prices", prices: rows.map(({ label, value }) => ({ label, value })), readLine: at ? `Read at ${new Date(at * 1000).toISOString().slice(11, 19)} UTC` : null };
 }
 
+function comparisonView(r: Record<string, unknown>): ComparisonAnswerView | null {
+  if (!str(r.answer) || !str(r.basis) || !Array.isArray(r.offers) || !Array.isArray(r.cheapest)) return null;
+  const offers = (r.offers as Record<string, unknown>[]).flatMap((o) => (str(o?.seller) && str(o?.total) ? [{ seller: str(o.seller).slice(0, 60), total: str(o.total).slice(0, 40), breakdown: str(o.breakdown).slice(0, 120) }] : []));
+  if (offers.length < 2) return null;
+  const assumptions = (Array.isArray(r.assumptions) ? r.assumptions : []).filter((a): a is string => typeof a === "string" && a.trim() !== "").map((a) => a.slice(0, 200));
+  return { kind: "comparison", agent: str(r.agent) || null, answer: str(r.answer).slice(0, 200), basis: str(r.basis).slice(0, 120), offers, assumptions };
+}
+
 /// What a routed service returned, readable: text as text, a flat object as rows, a file by type and size.
 export function answerView(result: unknown): AnswerView | null {
   if (result === null || result === undefined) return null;
@@ -268,7 +278,7 @@ export function answerView(result: unknown): AnswerView | null {
   if (rules) return rules;
   const watch = watchView(result as Record<string, unknown>);
   if (watch) return watch;
-  const made = scoutView(result as Record<string, unknown>) ?? forecastView(result as Record<string, unknown>) ?? imageView(result as Record<string, unknown>) ?? pricesView(result as Record<string, unknown>);
+  const made = comparisonView(result as Record<string, unknown>) ?? scoutView(result as Record<string, unknown>) ?? forecastView(result as Record<string, unknown>) ?? imageView(result as Record<string, unknown>) ?? pricesView(result as Record<string, unknown>);
   if (made) return made;
   return { kind: "rows", rows: inputRows(result as Record<string, unknown>) };
 }

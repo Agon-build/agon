@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { agentView, amount, categoryRows, choiceDetail, compareView, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
+import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
 import type { HireCategory, RoutePick } from "./stage-types.ts";
 import type { ScoreRow, TestRun } from "./scores-api.ts";
 
@@ -81,4 +81,12 @@ test("the choice screen leads with the best proven agent and keeps the rest grou
   const onlyOutside = compareView({ ranked: [], fresh: [], outside: groups.outside }, { reference: "Index", why: "x" });
   assert.equal(onlyOutside.lead?.why, "Lowest price. Agon hasn't tested it");
   assert.equal(compareView({ ranked: [], fresh: [], outside: [] }, null).empty, true);
+});
+
+test("a missing currency or quantity becomes one more detail; other refusals do not", () => {
+  assert.deepEqual(clarifyFor("needs_currency")?.field, "currency");
+  assert.deepEqual(clarifyFor("needs_quantity")?.field, "quantity");
+  assert.equal(clarifyFor("mixed_currencies"), null);
+  const hire = readFileSync(new URL("../../components/stage/HireClient.tsx", import.meta.url), "utf8");
+  assert.match(hire, /clarifyFor\(quote\.code\)/, "a quote refusal that needs a detail asks for it on the route card");
 });

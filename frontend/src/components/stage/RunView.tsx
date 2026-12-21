@@ -1,4 +1,4 @@
-import { answerView, type AnswerView, type ForecastAnswerView, type ImageAnswerView, type PricesAnswerView, type RulesAnswerView, type ScoutAnswerView, type WatchAnswerView } from "@/lib/agon/route-view";
+import { answerView, type AnswerView, type ComparisonAnswerView, type ForecastAnswerView, type ImageAnswerView, type PricesAnswerView, type RulesAnswerView, type ScoutAnswerView, type WatchAnswerView } from "@/lib/agon/route-view";
 import type { LiveView } from "@/lib/agon/stage-types";
 import { failureText } from "@/lib/agon/stage-copy";
 import { isTerminal, ledgerRows, moneyFlow, workingNotice } from "@/lib/agon/stage-view";
@@ -187,7 +187,34 @@ function PricesAnswer({ view }: { view: PricesAnswerView }) {
   );
 }
 
+/// R2 key "result" (frame 41:2169): which offer costs less, then each offer's total and how it adds up.
+function ComparisonAnswer({ view }: { view: ComparisonAnswerView }) {
+  return (
+    <section aria-labelledby="answer-heading" className="stage-print rounded-[20px] p-5" style={{ background: "var(--r2-ok-surface)" }}>
+      <h2 id="answer-heading" className="text-[22px] font-bold leading-[28px] text-[color:var(--r2-ok)]">{view.answer}</h2>
+      <p className="mt-2 text-[15px] leading-[22px] text-ink">{view.basis}</p>
+      <ul className="mt-4 border-t border-[color:var(--r2-edge)] pt-2">
+        {view.offers.map((o) => (
+          <li key={o.seller} className="py-2.5">
+            <p className="flex items-baseline justify-between gap-4">
+              <span className="break-words text-[17px] font-bold text-ink">{o.seller}</span>
+              <span className="r2-num text-right text-[17px] font-bold text-ink">{o.total}</span>
+            </p>
+            {o.breakdown ? <p className="mt-0.5 break-words text-[14px] leading-[20px] text-ink">{o.breakdown}</p> : null}
+          </li>
+        ))}
+      </ul>
+      {view.assumptions.length > 0 ? (
+        <ul className="mt-3 grid gap-1 border-t border-[color:var(--r2-edge)] pt-3">
+          {view.assumptions.map((a) => <li key={a} className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{a}</li>)}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function RoutedAnswer({ view }: { view: AnswerView }) {
+  if (view.kind === "comparison") return <ComparisonAnswer view={view} />;
   if (view.kind === "rules") return <RulesAnswer view={view} />;
   if (view.kind === "watch") return <WatchAnswer view={view} />;
   if (view.kind === "scout") return <ScoutAnswer view={view} />;

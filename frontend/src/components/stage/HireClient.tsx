@@ -27,6 +27,7 @@ import { presentListing } from "@/lib/agon/catalog";
 import { getListing, inspectManifest } from "@/lib/agon/client";
 import { canAfford } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
+import { clarifyFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { hireLabel, hireStateText, phaseStep } from "@/lib/agon/stage-view";
@@ -142,6 +143,8 @@ export function HireClient() {
       const quote = await quoteRoute(r.routeId, r.pick.reference, Object.keys(r.answers).length > 0 ? r.answers : undefined);
       if (quote.ok) setMode({ kind: "quote", question: r.question, quote });
       else if (quote.code === "missing_input") setMode({ ...r, missing: quote.missing ?? [], prompt: quote.question ?? null });
+      // A refusal one detail fixes (Quote compare's currency or quantity) asks for it here; nothing was charged.
+      else if (quote.code && clarifyFor(quote.code)) setMode({ ...r, missing: [clarifyFor(quote.code)!.field], prompt: clarifyFor(quote.code)!.question });
       else setMode({ kind: "refused", question: r.question, maxPrice: null, code: quote.code, amount: quote.amount, network: quote.network, back: r });
     } catch (e) {
       const code = e instanceof StageApiError ? e.code : "network_unavailable";

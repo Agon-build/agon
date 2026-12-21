@@ -125,3 +125,13 @@ export function runRow(r: TestRun): { title: string; detail: string; value: stri
   const when = new Date(r.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return { title: task, detail: `${r.source === "agon_check" ? "Agon check" : "Public run"}  ·  ${when}${r.passed ? "" : "  ·  Did not pass"}`, value: `${Math.round(r.score)} / 100` };
 }
+
+/// A refusal that one more detail fixes (Quote compare's currency and quantity): the input to ask
+/// for and the question, shown on the "One more detail" card. Nothing was charged.
+const CLARIFY: Record<string, { field: string; question: string }> = {
+  needs_currency: { field: "currency", question: "Which currency are the prices in? Use a three-letter code, such as NGN." },
+  needs_quantity: { field: "quantity", question: "How many items are you buying?" },
+};
+export function clarifyFor(code: string): { field: string; question: string } | null {
+  return CLARIFY[code] ?? null;
+}
