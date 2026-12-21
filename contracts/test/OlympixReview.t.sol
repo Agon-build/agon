@@ -173,13 +173,20 @@ contract OlympixReviewTest is Test {
         uint256 id = _disputed();
         vm.warp(block.timestamp + escrow.RESOLVER_WINDOW() + 1);
         uint256 buyerBefore = usdc.balanceOf(buyer);
+        // The caller may already hold test money (the fuzzer can pick the admin); it must gain nothing.
+        uint256 callerBefore = usdc.balanceOf(caller);
 
         vm.prank(caller);
         escrow.exitStaleDispute(id);
 
         assertEq(usdc.balanceOf(buyer), buyerBefore + AMOUNT + FEE);
-        assertEq(usdc.balanceOf(caller), 0);
+        assertEq(usdc.balanceOf(caller), callerBefore);
         assertEq(usdc.balanceOf(address(escrow)), 0);
+    }
+
+    /// CI found this one: the admin starts with test money, so the caller's balance is checked for change, not for zero.
+    function test_F01_callerWithMoneyEndsStaleDisputeAndGainsNothing() public {
+        testFuzz_F01_anyCallerRefundsOnlyTheBuyer(admin);
     }
 
     // ------------------------------------------------------------------ F-02 request hash squatting (OPEN)
