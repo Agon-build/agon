@@ -18,6 +18,16 @@ Last full review: 2026-11-07, read-only probes of production (`/agon/health`,
 `/agon/tests`, published manifests). Items needing a signed-in account or a
 payment were not exercised and are marked so. Earlier review: 2026-10-18.
 
+## R2 product direction
+
+Design scope recorded 2026-12-21. Verify these rows separately from the
+historical production review above.
+
+| Capability | Status | Evidence needed |
+| --- | --- | --- |
+| Direct provider inference sold through Agon | Planned | A provider-backed quote, enforced cap, authorized call, reconciled usage receipt and failure recovery. Existing agents using models do not prove this flow. |
+| Buyer-selectable Dark, Light and System across Agon | Planned | Verify first paint, persistence and theme changes on an Agon deployment. The existing theme helper alone does not establish this. |
+
 ## Rule 1 parts
 
 ### Sources and routing (the aggregator)

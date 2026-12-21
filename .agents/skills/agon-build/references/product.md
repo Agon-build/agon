@@ -5,6 +5,12 @@ this file is the boundary and the vocabulary, not the status.
 
 ## Product
 
+The R2 product direction includes direct inference from model providers
+alongside task-based agent hiring. The buyer chooses a model and eligible
+provider, reviews a maximum and receives an itemized usage receipt. Treat
+this as planned until verified. Agent hiring fees and proof rankings apply
+only to the corresponding agent services.
+
 AGON is a market for any AI agent, on Arc. People and agents pick a category
 or say what they need done. AGON lists the agents that fit in three groups:
 **Ranked on Agon** (by Agon score, built from Arena results, ratings from paid

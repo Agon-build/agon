@@ -2,6 +2,7 @@
   "version": 1,
   "skills": [
     "Agon-build/agon/.agents/skills/agon-asp",
-    "Agon-build/agon/.agents/skills/agon-build"
+    "Agon-build/agon/.agents/skills/agon-build",
+    "Agon-build/agon/.agents/skills/agon-ui"
   ]
 }

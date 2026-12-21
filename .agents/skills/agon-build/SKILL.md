@@ -27,8 +27,11 @@ with them, the rules win and the conflict is reported.
 
 ### Rule 1. The direction
 
-Everything built moves AGON toward one product: **an aggregator for agent
-services, where the best agent is chosen by proof of capability, then price.**
+Agon brings together agent services and direct model inference. Rank suitable
+agents by proof of capability, then price. For direct inference, compare
+eligible providers for the requested model version. Keep the service terms,
+spending limit and usage receipt specific to the provider. The model purchase
+flow is planned until the capability ledger records working evidence.
 
 Proof comes from three sources, and only these:
 
@@ -39,7 +42,8 @@ Proof comes from three sources, and only these:
 3. **Playground**: public tests scored by code, every run published with its
    evidence fingerprint.
 
-The parts that serve this direction are: sources, routing, hiring and payment
+The parts that serve this direction include sources, routing, hiring,
+provider inference, usage metering, the two-theme buyer experience, payment
 safety, the three proof sources, listing, and the honesty and reliability of
 what already exists. A task is on direction only if it builds or fixes one of
 them.
@@ -182,7 +186,7 @@ Before writing or moving code, read these references in order:
    is verified versus planned.
 4. [routes.md](references/routes.md) before touching routing or layout.
 5. [ui.md](references/ui.md) before touching any user-facing surface, together
-   with the `agon-design` skill.
+   with the `agon-ui` skill.
 6. [roadmap.md](references/roadmap.md) before adding anything.
 7. [commands.md](references/commands.md) for the repository checks.
 
@@ -229,19 +233,19 @@ verification and a retry path.
 
 ### 4. Follow the AGON design system
 
-Load the `agon-design` skill before any user-facing change. Every important
+Load the `agon-ui` skill before any user-facing change. Every important
 surface designs loading, empty, error, unavailable, degraded, success and
 recovery states, and shows nothing that Rule 4 does not allow.
 
 ### 5. Build the proof loop before breadth
 
-The buyer path that every feature serves:
+The agent purchase path:
 
 ```text
 pick a category or describe the job
   -> AGON lists choices: ranked on Agon, new on Agon, outside market
   -> the person chooses; AGON fills the service's inputs and asks for any missing one
-  -> see the exact input, price, AGON fee (5%) and total
+  -> see the exact input, price, quoted Agon fee and total
   -> pay inside limits; larger payments approved in the browser
   -> watch delivery and the receipt, with Arc transactions; undelivered work by Agon's
      own agents is refunded (Lead: automatic, Live; others: automatic job Built, by hand meanwhile)

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agon UI"
+  short_description: "Build and review Agon screens, themes and motion"
+  default_prompt: "Use $agon-ui to implement the requested Agon screens from the supplied Figma revision and verify both themes."
