@@ -27,6 +27,12 @@ const REASONS: Readonly<Record<string, string>> = {
   invalid_size: "The size was not an amount in dollars.",
   unknown_side: "The side named is not one of that market's two outcomes.",
   unsupported_question: "That agent cannot answer that question.",
+  not_enough_offers: "Fewer than two offers were sent to compare.",
+  unreadable_offers: "The prices in the offers could not be read.",
+  needs_currency: "The currency of the prices was not given.",
+  mixed_currencies: "The offers were in different currencies.",
+  needs_quantity: "The quantity being bought was not given.",
+  price_too_precise: "A price had more than four decimal places.",
   payment_expired_unused: "The payment was never collected.",
 };
 

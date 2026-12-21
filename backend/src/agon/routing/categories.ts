@@ -28,7 +28,8 @@ export const HIRE_CATEGORIES: readonly HireCategory[] = [
   { id: "social", label: "News and social", kinds: ["social"], agonCategories: ["1"], circleCategories: ["SOCIAL_INTELLIGENCE"], circleWords: null },
   { id: "creative", label: "Images and creative", kinds: ["content"], agonCategories: ["6"], circleCategories: ["INFERENCE"], circleWords: /image|video|\bart\b|design|logo/i },
   { id: "developer", label: "Developer tools and infrastructure", kinds: ["infrastructure"], agonCategories: ["7"], circleCategories: ["INFRASTRUCTURE", "INFERENCE"], circleWords: null },
-  { id: "business", label: "Business and office tools", kinds: ["business"], agonCategories: ["1"], circleCategories: ["DATA_ENRICHMENT", "COMMUNICATION"], circleWords: null },
+  // Agon category 9 holds everyday business agents such as Quote compare.
+  { id: "business", label: "Business and office tools", kinds: ["business"], agonCategories: ["1", "9"], circleCategories: ["DATA_ENRICHMENT", "COMMUNICATION"], circleWords: null },
 ];
 
 const BY_ID = new Map(HIRE_CATEGORIES.map((c) => [c.id, c]));

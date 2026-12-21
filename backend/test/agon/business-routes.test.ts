@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { privateKeyToAccount } from "viem/accounts";
+import type { Address } from "viem";
+
+import { createReadQuotes } from "../../src/agon/agents/business/quotes.ts";
+import { BUSINESS_AGENTS, businessWalletsFrom, createBusinessRoutes } from "../../src/agon/agents/business/routes.ts";
+import { agonNetwork } from "../../src/agon/network.ts";
+import { buyExact } from "../../src/agon/payments/exact-buyer.ts";
+import { MemoryPaymentsStore } from "./payments-memory-store.ts";
+import { BUYER_KEY, fakeSettler, localSigner, show } from "./x402-test-helpers.ts";
+
+const buyer = privateKeyToAccount(BUYER_KEY);
+const network = agonNetwork("arc-testnet");
+const json = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const OFFERS = "Kola: N450 per box, N3,000 delivery. Ada: N470 per box, free delivery. I need 100 boxes.";
+const READING = '{"item":"boxes","quantity":100,"currency":"NGN","offers":[{"seller":"Kola","unitPrice":"450","quantity":null,"delivery":"3000","total":null,"currency":"NGN"},{"seller":"Ada","unitPrice":"470","quantity":null,"delivery":"0","total":null,"currency":"NGN"}]}';
+
+function setup(reply: string | null = READING) {
+  const store = new MemoryPaymentsStore();
+  const settler = fakeSettler();
+  const modelCalls: string[] = [];
+  const app = createBusinessRoutes({
+    network, store,
+    sellers: { quotes: { payTo: `0x${"c3".repeat(20)}` as Address, settle: settler.settle } },
+    readQuotes: createReadQuotes(async (p) => { modelCalls.push(p.userPrompt); if (reply === null) throw new Error("model down"); return { text: reply }; }, "test-model"),
+    callModel: async () => ({ text: "{}" }),
+  });
+  const fetchImpl = ((url: string, init?: RequestInit) => app.request(url, init)) as typeof fetch;
+  const buy = (body: unknown) => buyExact({ url: "http://api.test/quotes", init: json(body), network, maxAmount: BUSINESS_AGENTS.quotes.price, signerFor: () => localSigner(buyer), fetchImpl });
+  const ask = async (key: string, body: unknown) => { const res = await app.request(`http://api.test/${key}`, json(body)); return { status: res.status, body: (await res.json().catch(() => null)) as { error?: string; message?: string } | null }; };
+  return { buy, ask, settler, modelCalls };
+}
+
+test("a paid comparison returns the answer, worked out from one reading of the offers", async () => {
+  const s = setup();
+  const out = await s.buy({ offers: OFFERS });
+  assert.ok(out.ok, show(out));
+  const data = out.data as { agent: string; answer: string; basis: string; offers: { seller: string; total: string }[] };
+  assert.equal(data.agent, "Quote compare");
+  assert.equal(data.answer, "Ada costs NGN 1,000 less.");
+  assert.equal(data.basis, "For 100 boxes, including delivery");
+  assert.deepEqual(data.offers.map((o) => o.total), ["NGN 48,000", "NGN 47,000"]);
+  assert.equal(s.settler.calls.length, 1);
+  assert.equal(s.modelCalls.length, 1, "the unpaid check and the paid answer share one reading");
+});
+
+test("offers that cannot be compared are refused before payment, and nothing is settled", async () => {
+  const s = setup('{"item":null,"quantity":null,"currency":null,"offers":[{"seller":"Kola","unitPrice":"450","quantity":null,"delivery":null,"total":null,"currency":null},{"seller":"Ada","unitPrice":"470","quantity":null,"delivery":"0","total":null,"currency":null}]}');
+  const unpaid = await s.ask("quotes", { offers: OFFERS });
+  assert.equal(unpaid.status, 422);
+  assert.equal(unpaid.body?.error, "needs_currency");
+  const withCurrency = await s.ask("quotes", { offers: OFFERS, currency: "NGN" });
+  assert.equal(withCurrency.body?.error, "needs_quantity");
+  const paid = await s.buy({ offers: OFFERS });
+  assert.ok(!paid.ok);
+  assert.equal(s.settler.calls.length, 0);
+});
+
+test("a complete request is answered 402 with the price before any payment", async () => {
+  const s = setup();
+  const res = await s.ask("quotes", { offers: OFFERS, currency: "NGN", quantity: 100 });
+  assert.equal(res.status, 402);
+  assert.equal(s.settler.calls.length, 0);
+});
+
+test("a model that is down is a temporary refusal with nothing charged, and is read again next time", async () => {
+  const s = setup(null);
+  const res = await s.ask("quotes", { offers: OFFERS });
+  assert.equal(res.status, 503);
+  assert.equal(res.body?.error, "source_unavailable");
+  await s.ask("quotes", { offers: OFFERS });
+  assert.equal(s.modelCalls.length, 2);
+});
+
+test("a malformed request and an unknown agent are refused", async () => {
+  const s = setup();
+  assert.equal((await s.ask("quotes", { offers: "too short" })).status, 400);
+  assert.equal((await s.ask("quotes", { offers: OFFERS, currency: "naira" })).status, 400);
+  assert.equal((await s.ask("quotes", { offers: OFFERS, extra: true })).status, 400);
+  assert.equal((await s.ask("invoices", { offers: OFFERS })).status, 404);
+  assert.equal(s.modelCalls.length, 0);
+});
+
+test("the wallet setting takes only known agents", () => {
+  assert.deepEqual(businessWalletsFrom({}).wallets, {});
+  const good = businessWalletsFrom({ AGON_BUSINESS_WALLETS: JSON.stringify({ quotes: { walletId: "w1", address: `0x${"AB".repeat(20)}` } }) });
+  assert.equal(good.problem, null);
+  assert.equal(good.wallets.quotes?.address, `0x${"ab".repeat(20)}`);
+  assert.match(businessWalletsFrom({ AGON_BUSINESS_WALLETS: JSON.stringify({ writer: { walletId: "w", address: `0x${"ab".repeat(20)}` } }) }).problem ?? "", /AGON_BUSINESS_WALLETS/);
+  assert.match(businessWalletsFrom({ AGON_BUSINESS_WALLETS: "nope" }).problem ?? "", /AGON_BUSINESS_WALLETS/);
+});

@@ -34,6 +34,7 @@ import { createRatings, type Ratings } from "../agon/ratings/service.ts";
 import { PostgresRatingsStore } from "../agon/ratings/store.ts";
 import { approvalsByNetwork, listingLiteFrom, startRouting, type ListingView } from "../agon/routing/runtime.ts";
 import { HIDDEN_AGENT_REFUSAL, visibilityFrom } from "../agon/visibility.ts";
+import { businessWalletsFrom } from "../agon/agents/business/routes.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
 import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
 import { startShopRuntime } from "../agon/shop/runtime.ts";
@@ -919,6 +920,7 @@ if (agonPayments) {
   app.route("/agon/agents/house", agonPayments.routes.house);
   app.route("/agon/agents/specialists", agonPayments.routes.specialists);
   app.route("/agon/agents/research", agonPayments.routes.research);
+  app.route("/agon/agents/business", agonPayments.routes.business);
   if (agonPayments.routes.standin) app.route("/agon/standin", agonPayments.routes.standin);
   // The business shelf (test money only); off unless AGON_SHOP=on.
   const shopRuntime = startShopRuntime({ pool, env: process.env, siteUrl: stage.settings.siteUrl, network: agonPayments.settings.network, hire: agonPayments.hire, balanceOf: agonPayments.balanceOf, requireAuth });
@@ -1242,7 +1244,7 @@ const agonDirectory = createDirectory({
     return res.ok ? proofFromScores(await res.json().catch(() => null)) : null;
   },
   payToFor: (endpoint) => (agonPayments
-    ? agonPayee(endpoint, { lead: agonPayments.settings.lead.address, house: addressesOf(agonPayments.settings.houseSellers), specialists: addressesOf(agonPayments.settings.specialistSellers), research: addressesOf(researchWalletsFrom(process.env).wallets) })
+    ? agonPayee(endpoint, { lead: agonPayments.settings.lead.address, house: addressesOf(agonPayments.settings.houseSellers), specialists: addressesOf(agonPayments.settings.specialistSellers), research: addressesOf(researchWalletsFrom(process.env).wallets), business: addressesOf(businessWalletsFrom(process.env).wallets) })
     : null),
   network: agonPayments ? agonPayments.settings.network : agonNetwork("arc-testnet"),
   siteUrl: stage.settings.siteUrl,

@@ -11,6 +11,8 @@ import { createHouseSellerRoutes } from "../playground/seasons/house-seller.ts";
 import { createMarketLookup } from "../agents/market-lookup.ts";
 import { createPolymarket } from "../polymarket/index.ts";
 import { createSpecialistRoutes } from "../agents/routes.ts";
+import { createReadQuotes } from "../agents/business/quotes.ts";
+import { BUSINESS_MODEL, businessWalletsFrom, createBusinessRoutes } from "../agents/business/routes.ts";
 import { createReadQuestion } from "../agents/research/lookup.ts";
 import { RESEARCH_MODEL, createResearchRoutes, researchWalletsFrom } from "../agents/research/routes.ts";
 import { createEvidenceSearch } from "../playground/seasons/evidence.ts";
@@ -86,7 +88,7 @@ export type PaymentsRuntime = {
   settings: PaymentSettings;
   store: PostgresPaymentsStore;
   hire: HireService;
-  routes: { payments: Hono; house: Hono; specialists: Hono; research: Hono; standin: Hono | null };
+  routes: { payments: Hono; house: Hono; specialists: Hono; research: Hono; business: Hono; standin: Hono | null };
   balanceOf(address: Address): Promise<bigint | null>;
 };
 
@@ -184,6 +186,9 @@ export function startPaymentsRuntime(input: {
     const research = researchWalletsFrom(input.env ?? process.env);
     if (research.problem) log(`research agents off: ${research.problem}`);
     const researchPolymarket = createPolymarket();
+    // The business agents (Quote compare first) sell finished everyday work per call. With no wallets set they sell nothing.
+    const business = businessWalletsFrom(input.env ?? process.env);
+    if (business.problem) log(`business agents off: ${business.problem}`);
     const routes = {
       payments: createPaymentRoutes({
         store, network, log, off: () => s.off.all || s.off.lead,
@@ -228,6 +233,12 @@ export function startPaymentsRuntime(input: {
             return { slug: found.market.slug, question: found.market.question, endDate: found.market.endAt, outcomes: found.market.outcomes.map((o) => o.label), yesNo: found.market.yesNo };
           },
         },
+        callModel: async (p) => ({ text: (await callModel({ model: p.model, systemPrompt: p.system, userPrompt: p.prompt, maxTokens: p.maxTokens, temperature: 0.2 })).text }),
+      }) as unknown as Hono,
+      business: createBusinessRoutes({
+        network, store,
+        sellers: Object.fromEntries(Object.entries(business.wallets).map(([key, w]) => [key, { payTo: w.address, settle: settler(w) }])),
+        readQuotes: createReadQuotes(async (p) => ({ text: (await callModel(p)).text }), BUSINESS_MODEL),
         callModel: async (p) => ({ text: (await callModel({ model: p.model, systemPrompt: p.system, userPrompt: p.prompt, maxTokens: p.maxTokens, temperature: 0.2 })).text }),
       }) as unknown as Hono,
       standin: s.standin ? (createStandinRoutes({ network, payTo: s.standin.address, settle: settler(s.standin), claimNonce }) as unknown as Hono) : null,

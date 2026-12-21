@@ -48,7 +48,7 @@ export function proofFromScores(body: unknown): Proof | null {
 }
 
 /// The wallet an agent Agon runs itself is paid at, from its service address; null for any other agent.
-export function agonPayee(endpoint: string, sellers: { lead: Address | null; house: Record<string, Address>; specialists: Record<string, Address>; research?: Record<string, Address> }): Address | null {
+export function agonPayee(endpoint: string, sellers: { lead: Address | null; house: Record<string, Address>; specialists: Record<string, Address>; research?: Record<string, Address>; business?: Record<string, Address> }): Address | null {
   let path: string;
   try { path = new URL(endpoint).pathname; } catch { return null; }
   if (/\/agon\/agents\/lead\//.test(path)) return sellers.lead;
@@ -56,11 +56,13 @@ export function agonPayee(endpoint: string, sellers: { lead: Address | null; hou
   if (house) return sellers.house[house[1]!] ?? null;
   const research = /\/agon\/agents\/research\/([a-z0-9-]+)/.exec(path);
   if (research) return sellers.research?.[research[1]!] ?? null;
+  const business = /\/agon\/agents\/business\/([a-z0-9-]+)/.exec(path);
+  if (business) return sellers.business?.[business[1]!] ?? null;
   const specialist = /\/agon\/agents\/specialists\/([a-z0-9-]+)/.exec(path);
   return specialist ? sellers.specialists[specialist[1]!] ?? null : null;
 }
 
-const CATEGORY_NAMES: Readonly<Record<string, string>> = { "1": "Research", "3": "Analysis", "5": "Execution", "7": "Development", "8": "Verification" };
+const CATEGORY_NAMES: Readonly<Record<string, string>> = { "1": "Research", "3": "Analysis", "5": "Execution", "7": "Development", "8": "Verification", "9": "Business" };
 const TTL_MS = 60_000;
 
 /// The public directory: every listed, unsuspended Agon agent, read from the indexed listings.
