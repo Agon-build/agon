@@ -1,69 +1,98 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-import { TagButton } from "@/components/redesign/TagButton";
-import { ShopNote, ShopShell } from "@/components/shop/ShopShell";
+import { ShopFrame, ShopLoading } from "@/components/r2/ShopFrame";
+import { Arrow, R2Button, R2Notice } from "@/components/r2/ui";
 import { useAuth } from "@/hooks/useAuth";
-import { getShelf, startShop } from "@/lib/agon/shop-api";
+import { getMe, getShelf, setCountry, startShop } from "@/lib/agon/shop-api";
 import { SHOP_COPY, shopErrorText } from "@/lib/agon/shop-copy";
+import { currencyName } from "@/lib/agon/shop-r2";
 import type { ShopCountry } from "@/lib/agon/shop-shelf";
 import { StageApiError } from "@/lib/agon/stage";
 
-export default function StartPage() {
+/// R2 key "setup": the buyer picks the country whose money prices are shown in.
+function Start() {
   const router = useRouter();
+  const params = useSearchParams();
+  const after = params.get("then") === "balance" ? "/shop/balance" : "/shop";
   const { me, loading } = useAuth();
   const [countries, setCountries] = useState<ShopCountry[] | null>(null);
-  const [pick, setPick] = useState<string>("");
+  const [hasAccount, setHasAccount] = useState(false);
+  const [pick, setPick] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login?returnTo=%2Fshop%2Fstart");
   }, [loading, me, router]);
   useEffect(() => {
-    getShelf(null).then((s) => setCountries(s.countries)).catch((e: StageApiError) => setMessage({ tone: "err", text: e.status === 404 ? SHOP_COPY.closed : shopErrorText(e.serverMessage, e.code) }));
-  }, []);
+    if (!me) return;
+    (async () => {
+      try {
+        const [shelf, mine] = await Promise.all([getShelf(null), getMe().catch(() => null)]);
+        setCountries(shelf.countries);
+        setHasAccount(Boolean(mine?.account));
+        setPick(mine?.country ?? shelf.countries[0]?.code ?? "");
+      } catch (err) {
+        const e = err as StageApiError;
+        setMessage({ tone: "error", text: e.status === 404 ? SHOP_COPY.closed : shopErrorText(e.serverMessage, e.code) });
+      }
+    })();
+  }, [me]);
 
   async function go() {
     if (!pick) return;
     setBusy(true);
     setMessage(null);
     try {
+      if (hasAccount) {
+        await setCountry(pick);
+        router.push(after);
+        return;
+      }
       const r = await startShop(pick);
       if (r.grant.message && !r.grant.sent) {
         setMessage({ tone: "ok", text: r.grant.message });
-        setTimeout(() => router.push("/shop"), 2500);
+        setTimeout(() => router.push(after), 2500);
       } else {
-        router.push("/shop");
+        router.push(after);
       }
     } catch (err) {
       const e = err as StageApiError;
-      setMessage({ tone: "err", text: shopErrorText(e.serverMessage, e.code) });
+      setMessage({ tone: "error", text: shopErrorText(e.serverMessage, e.code) });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <ShopShell title={SHOP_COPY.startTitle} lead={SHOP_COPY.startLead}>
-      <div className="flex max-w-[420px] flex-col gap-5">
-        <label className="flex flex-col gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">{SHOP_COPY.country}</span>
-          <select
-            className="min-h-11 border border-[color:var(--hairline-strong)] bg-canvas px-3 text-[16px] text-ink"
-            value={pick}
-            onChange={(e) => setPick(e.target.value)}
-            disabled={!countries || busy}
-          >
-            <option value="">{countries ? "Choose" : SHOP_COPY.loading}</option>
-            {(countries ?? []).map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
-          </select>
-        </label>
-        <div><TagButton onClick={() => void go()} disabled={!pick || busy}>{busy ? SHOP_COPY.loading : SHOP_COPY.startButton}</TagButton></div>
-        {message ? <ShopNote tone={message.tone}>{message.text}</ShopNote> : null}
+    <ShopFrame title="Choose your country" subtitle="Prices use your preferred display currency." back={{ href: after, label: "Back" }}>
+      {!countries && !message ? <ShopLoading /> : null}
+      {countries ? (
+        <fieldset className="mt-8">
+          <legend className="sr-only">Country</legend>
+          <div className="grid gap-3">
+            {countries.map((c) => (
+              <label key={c.code} className={`r2-press block cursor-pointer rounded-[20px] p-5 focus-within:ring-2 focus-within:ring-[color:var(--r2-action-focus)] ${pick === c.code ? "bg-[color:var(--r2-soft)] ring-1 ring-[color:var(--r2-stroke)]" : "border border-[color:var(--r2-edge)]"}`}>
+                <input type="radio" name="country" value={c.code} checked={pick === c.code} onChange={() => setPick(c.code)} className="sr-only" />
+                <span className="block text-[16px] font-semibold leading-[22px] text-ink">{c.name}  ·  {c.currency}</span>
+                <span className="mt-2 block text-[15px] leading-[22px] text-ink">Your balance will be shown in {currencyName(c.currency)} when the rate is available.</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+      {message ? <div className="mt-4"><R2Notice tone={message.tone} title={message.tone === "ok" ? "Your country is set" : "That did not work"} role={message.tone === "error" ? "alert" : "status"}>{message.text}</R2Notice></div> : null}
+      <div className="mt-10 grid gap-2">
+        <R2Button onClick={() => void go()} disabled={!pick || !countries} busy={busy}>{busy ? "Saving" : "Continue"} <Arrow /></R2Button>
+        <R2Button variant="text" href={after}>Back</R2Button>
       </div>
-    </ShopShell>
+    </ShopFrame>
   );
+}
+
+export default function StartPage() {
+  return <Suspense fallback={null}><Start /></Suspense>;
 }
