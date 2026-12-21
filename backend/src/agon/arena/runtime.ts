@@ -1,3 +1,4 @@
+import { visibilityFrom } from "../visibility.ts";
 import type { Address } from "viem";
 
 import type { AgonNetworkId } from "../network.ts";
@@ -131,7 +132,9 @@ export function startArena(deps: {
   const { settings, problems } = readArenaSettings(deps.env);
   if (problems.length > 0) deps.log(`off: ${problems.join("; ")}`);
 
-  const track: TrackDef = createResearchTrack({ chain: deps.chain, markets: deps.markets, pick: (key, n) => seededPick(settings?.seed ?? "closed", key, n) });
+  const marketsOff = visibilityFrom(deps.env).polymarketHidden;
+  if (marketsOff) deps.log("research questions from the Arc chain only (Polymarket agents hidden)");
+  const track: TrackDef = createResearchTrack({ chain: deps.chain, markets: deps.markets, pick: (key, n) => seededPick(settings?.seed ?? "closed", key, n), marketsOff });
   const season: ArenaSeason | null = settings
     ? { seasonId: settings.seasonId, trackId: track.id, network: deps.network, commitsAddress: deps.commitsAddress, startsAt: settings.startsAt, endsAt: settings.endsAt, roundHours: 24 }
     : null;

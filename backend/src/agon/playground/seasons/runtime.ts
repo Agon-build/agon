@@ -1,3 +1,4 @@
+import { visibilityFrom } from "../../visibility.ts";
 import { createPublicClient, fallback, http, type Hex } from "viem";
 
 import { pool } from "../../../db/pool.js";
@@ -80,7 +81,11 @@ export function startSeasonRuntime(env: Record<string, string | undefined> = pro
       newSalt,
       commitsOff: () => env.AGON_SEASON_COMMITS_OFF === "true",
     };
-    void seasonScheduleLoop(worker, { seasons, intervalMs: s.tickMs }).catch((error) =>
+    // The forecast season runs on Polymarket markets: while those agents are hidden no
+    // round opens. The season's record, standings and commit wallet stay (the Arena uses them).
+    const forecastsPaused = visibilityFrom(env).polymarketHidden;
+    if (forecastsPaused) log("forecast rounds paused while Polymarket agents are hidden");
+    else void seasonScheduleLoop(worker, { seasons, intervalMs: s.tickMs }).catch((error) =>
       console.error(`[season] loop stopped: ${(error as Error).message}`),
     );
     const now = activeSeason(seasons, new Date());
