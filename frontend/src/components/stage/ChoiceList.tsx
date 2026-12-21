@@ -1,20 +1,19 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 
-import { bestChoice, groupHeading, proofLines } from "@/lib/agon/choice-view";
-import { moneyLine } from "@/lib/agon/hire-layout";
-import { CHOICES_COPY, RECENTLY_FAILED_MARK } from "@/lib/agon/stage-copy";
-import type { ChoiceGroup, ChoiceGroups, HireCategory, HireCategoryId, RoutePick, RouteSourceStatus } from "@/lib/agon/stage-types";
+import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { FoldedFan } from "@/components/r2/HomeChoices";
+import { Arrow, IconTile, R2Button, R2Notice } from "@/components/r2/ui";
+import { amount, choiceDetail, compareView, isOutside, unitFor } from "@/lib/agon/explore-r2";
+import { bestChoice } from "@/lib/agon/choice-view";
+import { CHOICES_COPY } from "@/lib/agon/stage-copy";
+import type { ChoiceGroups, HireCategory, HireCategoryId, RoutePick, RouteSourceStatus } from "@/lib/agon/stage-types";
 
 const SHOWN = 3;
-const GROUP_NOTE: Record<ChoiceGroup, string> = {
-  ranked: "scored by Arena, Playground and ratings",
-  new: "hireable, no score yet",
-  outside: "from Circle's Agent Marketplace, not ranked",
-};
 
-/// The person's choices for one request: Agon agents ranked by proof, new Agon agents,
-/// then outside services, which Agon never ranks. Choosing one goes on to its exact price.
+/// R2 key "compare" (frame 41:1699): the best proven agent leads, then other ranked agents,
+/// new agents and outside services. Choosing one goes on to its exact price; nothing is paid here.
 export function ChoiceList({ category, categories, groups, sources, busy, selected = null, onChoose, onCategory, onCancel }: {
   category: HireCategoryId;
   categories: HireCategory[];
@@ -27,114 +26,106 @@ export function ChoiceList({ category, categories, groups, sources, busy, select
   onCancel: () => void;
 }) {
   const circleDown = sources.some((s) => s.id === "circle" && s.status === "unavailable");
-  const empty = groups.ranked.length + groups.fresh.length + groups.outside.length === 0;
-  const best = bestChoice(groups);
-  const bestName = best ? [...groups.ranked, ...groups.fresh, ...groups.outside].find((p) => p.reference === best.reference)?.name ?? null : null;
+  const view = compareView(groups, bestChoice(groups));
+  const [picked, setPicked] = useState<string | null>(selected);
+  const all = [...groups.ranked, ...groups.fresh, ...groups.outside];
+  const current = all.find((p) => p.reference === (picked ?? selected)) ?? view.lead?.pick ?? null;
+
   return (
-    <section aria-label="Choices" className="stage-print">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+    <section aria-label="Choose an agent" className="stage-print">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {categories.length > 0 ? (
           <label className="flex items-center gap-2">
             <span className="sr-only">{CHOICES_COPY.change}</span>
             <select
               value={category} disabled={busy} onChange={(e) => onCategory(e.target.value as HireCategoryId)}
-              className="min-h-11 max-w-[14rem] border border-[color:var(--hairline-strong)] bg-canvas-2 px-3 text-sm text-ink-2 focus:border-accent focus:outline-none"
+              className="min-h-11 max-w-[16rem] rounded-[12px] bg-[color:var(--r2-soft)] px-3 text-[15px] text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]"
             >
               {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </label>
-        ) : null}
-        <button type="button" onClick={onCancel} disabled={busy} className="min-h-11 border border-[color:var(--hairline-strong)] px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-ink hover:border-accent hover:text-accent disabled:opacity-60">
-          Edit question
-        </button>
+        ) : <span />}
+        <button type="button" onClick={onCancel} disabled={busy} className="min-h-11 px-2 text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline disabled:opacity-60">Edit request</button>
       </div>
 
-      {empty ? (
-        <div className="mt-6 border border-[color:var(--hairline-strong)] bg-canvas-2 p-6">
-          <p className="text-base leading-7 text-ink">{CHOICES_COPY.empty}</p>
-          {circleDown ? <p className="mt-2 text-sm text-ink-2">{CHOICES_COPY.circleDown}</p> : null}
-          <a href="/docs#mcp" className="mt-4 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink underline underline-offset-4 hover:text-accent">{CHOICES_COPY.listOne}</a>
+      {view.empty ? (
+        <div className="mt-6 grid gap-2">
+          <R2Notice tone="waiting" title="No agent fits yet">{CHOICES_COPY.empty}{circleDown ? ` ${CHOICES_COPY.circleDown}` : ""}</R2Notice>
+          <R2Button variant="text" href="/docs#mcp">{CHOICES_COPY.listOne}</R2Button>
         </div>
       ) : (
-        <div role="radiogroup" aria-label="Pick an agent">
-          {best && bestName ? (
-            <p className="mt-6 border-l-2 border-accent pl-3 text-sm leading-6 text-ink">
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Agon's pick</span>
-              <span className="ml-2 font-medium">{bestName}</span>
-              <span className="ml-2 text-ink-2">{best.why}.</span>
-            </p>
+        <div role="radiogroup" aria-label="Pick an agent" className="mt-4">
+          {view.lead ? <Lead pick={view.lead.pick} why={view.lead.why} scoreLine={view.lead.scoreLine} checked={current?.reference === view.lead.pick.reference} busy={busy} onPick={() => setPicked(view.lead!.pick.reference)} /> : null}
+          <Group title="Also ranked on Agon" items={view.ranked} busy={busy} current={current?.reference ?? null} onPick={setPicked} />
+          <Group title="New on Agon" items={view.fresh} busy={busy} current={current?.reference ?? null} onPick={setPicked} />
+          <Group title="Other services" items={view.outside} busy={busy} current={current?.reference ?? null} onPick={setPicked} down={circleDown} />
+          {current ? (
+            <div className="mt-8">
+              <R2Button onClick={() => onChoose(current)} disabled={busy} busy={busy}>Continue with {current.name} <Arrow /></R2Button>
+              <p className="mt-2 text-center text-[13px] text-[color:var(--r2-muted)]">You see the exact price before you pay.</p>
+            </div>
           ) : null}
-          <Group group="ranked" items={groups.ranked} busy={busy} selected={selected} onChoose={onChoose} best={best?.reference ?? null} />
-          <Group group="new" items={groups.fresh} busy={busy} selected={selected} onChoose={onChoose} best={best?.reference ?? null} />
-          <Group group="outside" items={groups.outside} busy={busy} selected={selected} onChoose={onChoose} down={circleDown} best={best?.reference ?? null} />
         </div>
       )}
     </section>
   );
 }
 
-function Group({ group, items, busy, selected, onChoose, down, best }: { group: ChoiceGroup; items: RoutePick[]; busy: boolean; selected: string | null; onChoose: (p: RoutePick) => void; down?: boolean; best: string | null }) {
-  const [all, setAll] = useState(false);
-  if (items.length === 0 && !down) return null;
-  // The chosen card stays in view even when it sits past the first three.
-  const shown = all ? items : items.filter((p, i) => i < SHOWN || p.reference === selected);
+const price = (p: RoutePick) => `${amount(p.total) ?? p.total} ${unitFor(p.network)}`;
+
+function Lead({ pick, why, scoreLine, checked, busy, onPick }: { pick: RoutePick; why: string; scoreLine: string | null; checked: boolean; busy: boolean; onPick: () => void }) {
+  const outside = isOutside(pick);
   return (
-    <div className="mt-6">
-      <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span aria-hidden className={`inline-block size-2 ${group === "ranked" ? "bg-accent" : "bg-ink-3"}`} />
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink">{groupHeading(group)}</span>
-        <span className="font-mono text-[10px] text-ink-3">{GROUP_NOTE[group]}</span>
-      </h3>
-      {down && items.length === 0 ? <p className="mt-2 text-sm text-ink-2">{CHOICES_COPY.circleDown}</p> : null}
-      <ul className="mt-3 grid gap-2">
-        {shown.map((p) => <ChoiceCard key={p.reference} pick={p} busy={busy} checked={p.reference === selected} onChoose={onChoose} best={p.reference === best} />)}
-      </ul>
-      {items.length > shown.length && !all ? (
-        <button type="button" onClick={() => setAll(true)} className="mt-2 min-h-11 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">
-          Show {items.length - shown.length} more
-        </button>
+    <div className={`rounded-[20px] p-5 ${checked ? "ring-2 ring-[color:var(--r2-evidence)]" : ""}`} style={{ background: "var(--r2-evidence-surface)" }}>
+      <button type="button" role="radio" aria-checked={checked} disabled={busy} onClick={onPick} className="flex w-full items-start justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] disabled:opacity-60">
+        <span className="min-w-0">
+          <span className="block break-words text-[21px] font-bold leading-[28px] text-ink">{pick.name}</span>
+          <span className="r2-num mt-0.5 block text-[15px] text-ink">{price(pick)}</span>
+          <span className="mt-3 block text-[17px] font-bold leading-[22px] text-ink">{why}</span>
+          {scoreLine ? <span className="mt-0.5 block text-[15px] text-ink">{scoreLine}</span> : null}
+        </span>
+        <FoldedFan className="h-[67px] w-[90px] shrink-0" />
+      </button>
+      {!outside ? (
+        <Link href={`/agents/${encodeURIComponent(pick.reference)}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-[color:var(--r2-evidence)] hover:underline">See the evidence <Arrow /></Link>
       ) : null}
     </div>
   );
 }
 
-function badge(pick: RoutePick): string {
-  if (pick.group === "outside" || pick.source === "circle") return pick.provider || "Circle";
-  return pick.rating.tier === "listed" || pick.rating.tier === "unrated" ? "Listed on Agon" : "Verified on Agon";
-}
-
-function under(pick: RoutePick): string {
-  if (pick.recentlyFailed) return RECENTLY_FAILED_MARK;
-  if (pick.group === "outside" || pick.source === "circle") return moneyLine(pick.network) ?? "";
-  const score = pick.rating.proof?.score ?? null;
-  return score !== null ? `Agon score ${Math.round(score * 10) / 10}` : "Not scored yet";
-}
-
-function ChoiceCard({ pick, busy, checked, onChoose, best }: { pick: RoutePick; busy: boolean; checked: boolean; onChoose: (p: RoutePick) => void; best: boolean }) {
-  const lines = pick.group === "ranked" ? proofLines(pick).filter((l) => !l.startsWith("Agon score")) : [];
+function Group({ title, items, busy, current, onPick, down }: { title: string; items: RoutePick[]; busy: boolean; current: string | null; onPick: (ref: string) => void; down?: boolean }) {
+  const [all, setAll] = useState(false);
+  if (items.length === 0 && !down) return null;
+  const shown = all ? items : items.filter((p, i) => i < SHOWN || p.reference === current);
   return (
-    <li>
-      <button
-        type="button" role="radio" aria-checked={checked} disabled={busy} onClick={() => onChoose(pick)}
-        className={`grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border p-4 text-left transition-colors duration-150 disabled:opacity-60 motion-reduce:transition-none ${checked ? "border-accent bg-canvas-3" : "border-[color:var(--hairline-strong)] bg-canvas-2 hover:border-ink-3"}`}
-      >
-        <span aria-hidden className={`mt-1.5 inline-flex size-3.5 items-center justify-center rounded-full border ${checked ? "border-accent" : "border-ink-3"}`}>
-          {checked ? <span className="size-2 rounded-full bg-accent" /> : null}
-        </span>
-        <span className="min-w-0">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="break-words text-base font-medium leading-6 text-ink">{pick.name}</span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">{badge(pick)}</span>
-            {best ? <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">Agon's pick</span> : null}
-          </span>
-          {pick.description ? <span className="mt-1 line-clamp-2 block text-sm leading-6 text-ink-2">{pick.description}</span> : null}
-          {lines.length > 0 ? <span className="mt-1 block font-mono text-[10px] tabular-nums text-ink-3">{lines.join(" · ")}</span> : null}
-        </span>
-        <span className="text-right">
-          <span className="block font-mono text-sm tabular-nums text-ink">{pick.price} USDC</span>
-          <span className="mt-1 block font-mono text-[10px] text-ink-3">{under(pick)}</span>
-        </span>
-      </button>
-    </li>
+    <div className="mt-6">
+      <h3 className="text-[18px] font-bold leading-[24px] text-ink">{title}</h3>
+      {down && items.length === 0 ? <p className="mt-2 text-[15px] text-[color:var(--r2-muted)]">{CHOICES_COPY.circleDown}</p> : null}
+      <ul>
+        {shown.map((p) => {
+          const checked = p.reference === current;
+          const outside = isOutside(p);
+          return (
+            <li key={p.reference}>
+              <button type="button" role="radio" aria-checked={checked} disabled={busy} onClick={() => onPick(p.reference)}
+                className="r2-press flex min-h-[72px] w-full items-center gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] disabled:opacity-60">
+                <IconTile tone={outside ? "waiting" : p.group === "new" ? "ok" : "evidence"}><ExploreIcon name={outside ? "model" : p.group === "new" ? "book" : "play"} /></IconTile>
+                <span className="min-w-0 flex-1 border-b border-[color:var(--r2-edge)] py-4">
+                  <span className="block break-words text-[16px] font-semibold leading-[22px] text-ink">{p.name}</span>
+                  <span className="mt-0.5 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{choiceDetail(p)}</span>
+                </span>
+                <span className="r2-num text-[15px] font-medium text-ink">{amount(p.total) ?? p.total}</span>
+                <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${checked ? "border-[color:var(--r2-action)]" : "border-[color:var(--r2-stroke)]"}`}>
+                  {checked ? <span className="size-2.5 rounded-full bg-[color:var(--r2-action)]" /> : null}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {items.length > shown.length ? (
+        <button type="button" onClick={() => setAll(true)} className="mt-2 min-h-11 text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline">Show {items.length - shown.length} more</button>
+      ) : null}
+    </div>
   );
 }

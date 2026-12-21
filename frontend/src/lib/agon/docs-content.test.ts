@@ -105,7 +105,7 @@ test("old docs paths send people to the matching Docs section", () => {
 test("no Agon surface links to the retired docs pages or uses their names", () => {
   const files = [
     "src/components/redesign/TopNav.tsx", "src/components/redesign/Footer.tsx",
-    "src/app/agents/page.tsx", "src/lib/agon/market-empty.ts",
+    "src/app/agents/page.tsx", "src/app/agents/all/page.tsx", "src/lib/agon/market-empty.ts",
   ];
   for (const f of files) {
     const src = readFileSync(new URL(`../../../${f}`, import.meta.url), "utf8");

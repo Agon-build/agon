@@ -15,6 +15,13 @@ const MARKET_REFUSALS: Record<string, string> = {
   invalid_size: "Give the size as an amount in dollars, for example 500. Nothing was charged.",
   unknown_side: "That side is not one of this market's two outcomes. Nothing was charged.",
   unsupported_question: "This agent cannot answer that question. Nothing was charged.",
+  // Quote compare (backend agents/business/quotes.ts QUOTE_REFUSAL_MESSAGES), refused before payment.
+  not_enough_offers: "Send at least two offers to compare. Nothing was charged.",
+  unreadable_offers: "The prices in these offers could not be read. Write each offer with its price. Nothing was charged.",
+  needs_currency: "Which currency are the prices in? Send it as a three-letter code, such as NGN. Nothing was charged.",
+  mixed_currencies: "The offers are in different currencies. Send them in one currency. Nothing was charged.",
+  needs_quantity: "How many items are you buying? Send the quantity. Nothing was charged.",
+  price_too_precise: "A price has more than four decimal places. Nothing was charged.",
 };
 
 const ASK: Record<string, string> = {

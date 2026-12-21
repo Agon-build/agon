@@ -54,7 +54,7 @@ test("the home page is the intro over Hire and every stage page uses the shared 
 });
 
 test("no Agon page links to the old market paths", () => {
-  const files = ["components/redesign/TopNav.tsx", "components/stage/StageShell.tsx", "app/agents/page.tsx", "app/agents/[id]/page.tsx", "hooks/useAgonNetwork.ts", "lib/agon/market-empty.ts"];
+  const files = ["components/redesign/TopNav.tsx", "components/stage/StageShell.tsx", "app/agents/page.tsx", "app/agents/all/page.tsx", "app/agents/[id]/page.tsx", "hooks/useAgonNetwork.ts", "lib/agon/market-empty.ts"];
   for (const f of files) {
     let src = "";
     try { src = readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"); } catch { continue; }
@@ -257,7 +257,7 @@ test("the network shows once, in the header selector, not again under it", () =>
 
 test("audit: the app opens on the product, and pages show each thing once", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  const agents = read("app/agents/page.tsx");
+  const agents = read("app/agents/all/page.tsx");
   // 2026-11-08: the approved Agents design (Figma 13:72) brings back live counts and a List your agent
   // button, and shows paused agents with their note instead of a Verified only toggle.
   assert.doesNotMatch(agents, /A SIMPLE WAY TO START|HeroStat|"Choose", "Compare", "Test", "Use"| loaded<\/span>|01 \/ CHOOSE A CATEGORY/, "Agents page drops the step strip and the loaded counter");
@@ -300,7 +300,7 @@ test("audit: a test run shows how it was scored and a fingerprint anyone can rec
 
 test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain hire panel, a roadmap that leads with what works", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  const agents = read("app/agents/page.tsx");
+  const agents = read("app/agents/all/page.tsx");
   assert.match(agents, /Compare what each agent does, what it costs and how it scored\./);
   assert.doesNotMatch(agents, /price, rating and test results/, "no ratings from paid work exist yet");
   const runs = read("components/agon/TestRunList.tsx");

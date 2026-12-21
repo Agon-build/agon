@@ -158,6 +158,17 @@ export function HireClient() {
     void ask(typed ?? label, null, category, typed);
   }
 
+  // Explore opens a category with ?category=<id>; only a category the backend offers now is browsed.
+  const categoryParam = params?.get("category") ?? null;
+  const [openedCategory, setOpenedCategory] = useState<string | null>(null);
+  useEffect(() => {
+    if (!categoryParam || !canAct || agentRef || resumeJob || openedCategory === categoryParam || mode.kind !== "idle") return;
+    const found = categories.find((c) => c.id === categoryParam);
+    if (!found) return;
+    setOpenedCategory(categoryParam);
+    browse(found.id);
+  }, [categoryParam, categories, canAct]);
+
   function choose(c: Choices, pick: RoutePick) {
     setMode({ kind: "routed", question: c.question, routeId: c.routeId, pick, alternatives: [], missing: [], prompt: null, busy: false, answers: {}, note: null, choices: c });
     if (pick.network === "arc") refreshMainnet();
@@ -281,16 +292,16 @@ export function HireClient() {
           )
         ) : null}
         {start && !agentRef ? <div className="mx-auto max-w-[880px]"><CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /></div> : null}
-        {start && !agentRef ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
+        {start && !agentRef && categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
 
         {!start && mode.kind !== "run" ? (
           <div className="mt-10">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">You asked</p>
-            <h1 className="mt-2 break-words text-balance text-[clamp(1.5rem,2.6vw,2rem)] font-medium leading-tight tracking-[-.02em] text-ink">
-              {heading.title ?? question ?? "Your hire"}
+            <h1 className="break-words text-balance text-[32px] font-bold leading-[36px] tracking-[-0.01em] text-ink">
+              {listed && mode.kind === "choices" ? "Choose an agent" : heading.title ?? question ?? "Your hire"}
             </h1>
+            {listed && mode.kind === "choices" ? <p className="mt-2 break-words text-[16px] leading-[22px] text-[color:var(--r2-muted)]">{heading.title ?? question}</p> : null}
             {heading.lines ? (
-              <ul className="mt-3 space-y-1 break-all font-mono text-[13px] leading-6 text-ink-2">
+              <ul className="mt-3 space-y-1 break-all text-[13px] leading-6 text-[color:var(--r2-muted)]">
                 {heading.lines.map((line, i) => <li key={i}>{line}</li>)}
               </ul>
             ) : null}
