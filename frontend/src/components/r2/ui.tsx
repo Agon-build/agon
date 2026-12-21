@@ -101,9 +101,10 @@ export function R2Notice({ tone, title, children, role }: { tone: Tone; title: s
 }
 
 /// A label and a tabular value on one line.
-export function R2Line({ label, value, strong = false }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
+export function R2Line({ label, value, strong = false, divider = false }: { label: ReactNode; value: ReactNode; strong?: boolean; divider?: boolean }) {
+  // dt/dd stay direct children of this div, which is a direct child of the <dl>.
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
+    <div className={`flex items-baseline justify-between gap-4 py-2.5${divider ? " border-t border-[color:var(--r2-edge)]" : ""}`}>
       <dt className={strong ? "text-[17px] font-semibold text-ink" : "text-[15px] text-[color:var(--r2-muted)]"}>{label}</dt>
       <dd className={`r2-num text-right ${strong ? "text-[17px] font-semibold" : "text-[15px] font-medium"} text-ink`}>{value}</dd>
     </div>

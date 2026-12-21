@@ -178,7 +178,7 @@ export function ModelsClient() {
                 <R2Line label={<>Input · {quote.inputTokens} tokens</>} value={formatCredits(quote.input)} />
                 <R2Line label={<>Reply · up to {quote.replyLimit}</>} value={formatCredits(quote.maxReply)} />
                 <R2Line label="Agon fee" value={formatCredits(quote.fee)} />
-                <div className="border-t border-[color:var(--r2-edge)]"><R2Line label="Available" value={`${formatCredits(balance)} test credits`} /></div>
+                <R2Line divider label="Available" value={`${formatCredits(balance)} test credits`} />
               </dl>
               {stale ? <div className="mt-4"><R2Notice tone="attention" title="This price has expired" role="alert">Nothing was charged. Get a fresh price before running.</R2Notice></div> : null}
               {over ? <div className="mt-4"><R2Notice tone="attention" title="Above your limit" role="alert">The maximum is more than you have available. Lower the reply limit or add test credits. Nothing was charged.</R2Notice></div> : null}
@@ -219,7 +219,7 @@ export function ModelsClient() {
             <R2Line label={<>Input · {quote?.inputTokens ?? EXAMPLE_INPUT_TOKENS} tokens</>} value={formatCredits(receipt.input)} />
             <R2Line label={<>Reply · {receipt.replyTokens} tokens</>} value={formatCredits(receipt.reply)} />
             <R2Line label="Agon fee" value={formatCredits(receipt.fee)} />
-            <div className="border-t border-[color:var(--r2-edge)]"><R2Line label="Original limit" value={formatCredits(receipt.limit)} /></div>
+            <R2Line divider label="Original limit" value={formatCredits(receipt.limit)} />
             <R2Line strong label="Unused" value={formatCredits(receipt.unused)} />
           </dl>
           <p className="mt-3 text-[13px] text-[color:var(--r2-muted)]">The unused amount was never charged. It is not a refund.</p>
@@ -246,7 +246,7 @@ export function ModelsClient() {
             <R2Line label={<>Input · {EXAMPLE_INPUT_TOKENS} tokens</>} value={formatCredits(receipt.input)} />
             <R2Line label={<>Reply · {receipt.replyTokens} tokens</>} value={formatCredits(receipt.reply)} />
             <R2Line label="Agon fee" value={receipt.feeWaived ? "Waived (example policy)" : formatCredits(receipt.fee)} />
-            <div className="border-t border-[color:var(--r2-edge)]"><R2Line strong label="Charged" value={`${formatCredits(receipt.charged)} test credits`} /></div>
+            <R2Line divider strong label="Charged" value={`${formatCredits(receipt.charged)} test credits`} />
           </dl>
           <div className="mt-8 grid gap-2">
             <R2Button onClick={() => { ran.current = null; setQuote(null); setReceipt(null); go("compose"); }}>Review a new request <Arrow /></R2Button>
