@@ -37,3 +37,11 @@ test("the welcome story is an Agon page anyone can read", () => {
   assert.equal(isAgonRoute("/welcome"), true);
   assert.equal(isAgonPublicRoute("/welcome"), true);
 });
+
+test("R2: models can be read signed out, My work asks for sign-in", () => {
+  assert.equal(isAgonRoute("/models"), true);
+  assert.equal(isAgonPublicRoute("/models"), true);
+  assert.equal(isAgonRoute("/work"), true);
+  assert.equal(isAgonPublicRoute("/work"), false);
+  assert.equal(isAgonRoute("/workshop"), false);
+});

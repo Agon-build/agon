@@ -435,12 +435,18 @@ export function getSetting(key: SettingKey, fallback: string = ""): string {
 export function setSetting(key: SettingKey, value: string): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(SETTING_KEY(key), value);
-  // Theme changes apply to the document immediately so the page flips live.
-  if (key === "theme") applyTheme(value);
+  // Theme changes apply to the document immediately so the page flips live, and every
+  // theme control on the page hears about it. Nothing else reruns: no request, no quote.
+  if (key === "theme") {
+    applyTheme(value);
+    window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+  }
 }
 
-/// Apply or remove the `html.dark` class. Dark is the default. `auto` follows
-/// the browser's day/night preference only after the user selects daylight.
+export const THEME_CHANGE_EVENT = "agon:theme-change";
+
+/// Apply or remove the `html.dark` class. Dark is the default. `auto` (shown as
+/// System) follows the device's preference.
 export function applyTheme(value: string | null): void {
   if (typeof document === "undefined") return;
   const preference = value === "light" || value === "dark" || value === "auto" ? value : "dark";
@@ -448,4 +454,5 @@ export function applyTheme(value: string | null): void {
   const html = document.documentElement;
   const dark = preference === "dark" || (preference === "auto" && systemPrefersDark);
   html.classList.toggle("dark", dark);
+  html.style.colorScheme = dark ? "dark" : "light";
 }

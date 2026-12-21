@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/pengu/AppHeader";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { Pager } from "@/components/redesign/Pager";
 import { TagButton } from "@/components/redesign/TagButton";
+import { ThemeChoice } from "@/components/r2/ThemeChoice";
 import { AccountWallet } from "@/components/stage/AccountWallet";
 import { useNow } from "@/components/stage/useNow";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,6 +27,7 @@ const TABS = [
   { id: "deliveries", label: "Deliveries" },
   { id: "listings", label: "Listings" },
   { id: "access", label: "Agent access" },
+  { id: "appearance", label: "Appearance" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 const TAB_IDS = TABS.map((t) => t.id);
@@ -68,6 +70,8 @@ export function AccountClient() {
   const [mainnet, setMainnet] = useState<StageWallet | null>(null);
   const [deliveries, setDeliveries] = useState<Deliveries | null>(null);
   const [hires, setHires] = useState<HistoryItem[] | null>(null);
+  // A failed load is its own state: never shown as "No hires yet".
+  const [hiresFailed, setHiresFailed] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [tab, setTab] = useState<TabId>("hires");
@@ -90,9 +94,10 @@ export function AccountClient() {
     if (!signedIn) return;
     let active = true;
     setHires(null);
+    setHiresFailed(false);
     getHistory(page)
       .then((h) => { if (active) { setHires(h.items); setHasMore(h.hasMore); } })
-      .catch(() => { if (active) { setHires([]); setHasMore(false); } });
+      .catch(() => { if (active) { setHires([]); setHasMore(false); setHiresFailed(true); } });
     return () => { active = false; };
   }, [page, signedIn]);
 
@@ -124,6 +129,9 @@ export function AccountClient() {
               </>
             )}
           </div>
+        ) : null}
+        {!signedIn ? (
+          <div className="mt-10"><Appearance /></div>
         ) : (
           <>
             <section aria-label="Summary" className="mt-8 grid grid-cols-1 divide-y divide-[color:var(--hairline-strong)] border border-[color:var(--hairline-strong)] md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -163,7 +171,9 @@ export function AccountClient() {
                 <section aria-label="Your hires">
                   <Heading title="Your hires" line="Newest first. Each one opens its receipt with the Arc transactions." action={<TagButton href="/">Hire an agent</TagButton>} />
                   <div className="mt-6">
-                    {hires === null ? <p className="text-sm text-ink-3">Loading your hires.</p> : rows.length === 0 && page === 1 ? (
+                    {hires === null ? <p className="text-sm text-ink-3">Loading your hires.</p> : hiresFailed ? (
+                      <p role="alert" className="rounded-[16px] bg-[color:var(--r2-attention-surface)] p-5 text-sm text-ink">Your hires could not be loaded right now. Nothing has changed. Try again in a moment.</p>
+                    ) : rows.length === 0 && page === 1 ? (
                       <p className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-6 text-sm text-ink-2">No hires yet. Your first one shows here with its receipt.</p>
                     ) : (
                       <div className="relative overflow-x-auto border border-[color:var(--hairline-strong)]">
@@ -221,6 +231,8 @@ export function AccountClient() {
                 </section>
               ) : null}
 
+              {tab === "appearance" ? <Appearance /> : null}
+
               {tab === "access" ? (
                 <section aria-label="Agent access">
                   <Heading title="Agent access" line="Let a coding agent use Agon for you over MCP." />
@@ -232,5 +244,17 @@ export function AccountClient() {
         )}
       </main>
     </div>
+  );
+}
+
+/// R2 Appearance: Dark, Light or System. Works signed out, stored on this device.
+function Appearance() {
+  return (
+    <section id="appearance" aria-labelledby="appearance-title" className="max-w-[640px]">
+      <h2 id="appearance-title" className="text-2xl font-medium tracking-[-.02em] text-ink">Appearance</h2>
+      <p className="mt-1 text-sm text-ink-2">Saved on this device.</p>
+      <div className="mt-6"><ThemeChoice /></div>
+      <p className="mt-8 text-sm text-ink-2">Need help? <a href="/docs" className="inline-flex min-h-11 items-center text-[color:var(--r2-action)] underline-offset-4 hover:underline">Read the docs</a> or <a href="/support" className="inline-flex min-h-11 items-center text-[color:var(--r2-action)] underline-offset-4 hover:underline">contact support</a>.</p>
+    </section>
   );
 }

@@ -12,7 +12,7 @@ import { LoginModal } from "@/components/pengu/LoginModal";
 ///   issues), so a wallet swap in MetaMask without a fresh SIWE doesn't make
 ///   the header lie about who's signed in to the backend.
 /// - Neither: shows the chunky "sign in" CTA that opens the login popout.
-export function LoginButton() {
+export function LoginButton({ variant = "legacy" }: { variant?: "legacy" | "r2" } = {}) {
   const [open, setOpen] = useState(false);
   const { me } = useAuth();
   const { address: wallet, isConnected } = useAccount();
@@ -33,7 +33,15 @@ export function LoginButton() {
 
   return (
     <>
-      {short ? (
+      {variant === "r2" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[12px] px-3 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]"
+        >
+          {short ?? "Sign in"}
+        </button>
+      ) : short ? (
         <button
           onClick={() => setOpen(true)}
           className="min-h-11 whitespace-nowrap border border-ink bg-canvas px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:bg-canvas-3 max-[359px]:px-2"

@@ -17,13 +17,13 @@ import { NotificationBell } from "@/components/redesign/NotificationBell";
 import { LiveMissionBanner } from "@/components/redesign/LiveMissionBanner";
 import { ThemeToggle } from "@/components/redesign/ThemeToggle";
 import { AgonHelpButton } from "@/components/agon/AgonHelpButton";
-import { AgonNetworkSelector } from "@/components/redesign/AgonNetworkSelector";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 import { useDisconnect } from "wagmi";
 import { isAgonRoute, isLegacyArcRunRoute } from "@/lib/agon/routes";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { networkHref } from "@/lib/agon/network";
-import { AGON_NAV } from "@/lib/agon/nav";
+import { AGON_NAV, navActive } from "@/lib/agon/nav";
+import { AgonTabBar } from "@/components/r2/AgonTabBar";
 import { useHydrated } from "@/hooks/useHydrated";
 
 /// The product nav. Left: â–  ARCRUN mono wordmark with the pink square mark.
@@ -90,6 +90,43 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
     </header>
   );
 
+  // R2 Agon header: mark, five destinations on wide screens, Theme, and sign-in or
+  // Account. Phones and tablets get the same five destinations in the bottom tab bar.
+  if (isAgon) return (
+    <>
+    <header className="sticky top-0 z-20 border-b border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)]">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-[22px] md:px-10">
+        <Link href={logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
+          <AgonMark />
+        </Link>
+        {!isLogin ? (
+          <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
+            {AGON_NAV.map((r) => {
+              const active = navActive(r, pathname);
+              return (
+                <Link key={r.href} href={networkHref(r.href, networkKey)} aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center rounded-[12px] px-4 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] ${active ? "bg-[color:var(--r2-accent-surface)] font-semibold text-ink" : "text-[color:var(--r2-muted)] hover:text-ink"}`}>
+                  {r.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+        <div className="flex shrink-0 items-center gap-1">
+          {isSignedIn ? <NotificationBell /> : null}
+          <ThemeToggle withLabel className="text-[color:var(--r2-action)] max-[359px]:[&>span]:hidden" />
+          {!isLogin && !isSignedIn && !settling ? <LoginButton variant="r2" /> : null}
+          {isSignedIn && !hideSignOut ? (
+            <button type="button" onClick={async () => { await signOut(); disconnect(); }} className="hidden min-h-11 items-center rounded-[12px] px-3 text-[15px] text-[color:var(--r2-muted)] hover:text-ink xl:inline-flex">Sign out</button>
+          ) : null}
+        </div>
+      </div>
+    </header>
+    {!isLogin ? <AgonTabBar /> : null}
+    <AgonHelpButton />
+    </>
+  );
+
   return (
     <>
     <header className="sticky top-0 z-20 border-b border-[color:var(--hairline)] bg-canvas" onKeyDown={(event) => { if (event.key === "Escape" && open) { setOpen(false); event.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="agon-mobile-menu"]')?.focus(); } }}>
@@ -136,7 +173,6 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
               </button> : null}
             </>
           ) : null}
-          {isAgon ? <AgonNetworkSelector /> : null}
           {isAgon && isSignedIn ? <details className="relative hidden xl:block" onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.open = false; }}><summary className="flex min-h-11 cursor-pointer items-center border border-[color:var(--hairline-strong)] px-3 font-mono text-[10px] uppercase">Account</summary><nav aria-label="Account" className="absolute right-0 top-full z-50 mt-2 grid w-56 border border-[color:var(--hairline-strong)] bg-canvas p-2"><Link className="min-h-11 p-3 text-sm" href={networkHref("/account", networkKey)}>Account</Link><button className="min-h-11 p-3 text-left text-sm" onClick={async () => { await signOut(); disconnect(); }}>Sign out</button></nav></details> : null}
           <div className={isAgon ? "hidden xl:block" : ""}>{!isLogin && (!isAgon || !isSignedIn) && (settling ? null : <LoginButton />)}</div>
           {!isAgon ? <ThemeToggle /> : null}

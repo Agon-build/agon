@@ -26,11 +26,11 @@ export function Composer({ disabled, signedIn, onSubmit, agentName, categories =
   const action = agentName ? (disabled ? "Getting a price" : "Get a price") : (disabled ? "Finding agents" : "Find agents");
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="stage-print">
-      {agentName ? null : <p className="mb-6 text-center text-[15px] leading-6 text-ink-2">{HIRE_TODAY_NOTE}</p>}
       <label htmlFor="ask-question" className={agentName ? "font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3" : "sr-only"}>
-        {agentName ? `Your task for ${agentName}` : "What you need done"}
+        {agentName ? `Your task for ${agentName}` : "What do you need done?"}
       </label>
-      <div className={`flex flex-col gap-2 border border-[color:var(--hairline-strong)] bg-canvas-2 p-2 focus-within:border-accent sm:flex-row sm:items-center ${agentName ? "mt-3" : ""}`}>
+      <div className={`flex flex-col gap-2 rounded-[18px] border border-transparent bg-[color:var(--r2-soft)] p-2 focus-within:border-[color:var(--r2-stroke)] sm:flex-row sm:items-center ${agentName ? "mt-3" : ""}`}>
+        {agentName ? null : <svg aria-hidden viewBox="0 0 24 24" className="ml-3 hidden size-5 shrink-0 text-[color:var(--r2-muted)] sm:block" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>}
         <textarea
           id="ask-question"
           value={question}
@@ -38,7 +38,7 @@ export function Composer({ disabled, signedIn, onSubmit, agentName, categories =
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
           rows={1}
           maxLength={300}
-          placeholder={agentName ? "Describe your task" : "A logo for my coffee shop, warm and simple"}
+          placeholder={agentName ? "Describe your task" : "Describe a task or find an agent"}
           className="min-h-11 flex-1 resize-none bg-transparent px-3 py-2.5 font-sans text-[17px] leading-6 text-ink placeholder:text-ink-3 focus:outline-none [field-sizing:content] max-h-40"
         />
         {!agentName && categories.length > 0 ? (
@@ -46,7 +46,7 @@ export function Composer({ disabled, signedIn, onSubmit, agentName, categories =
             <span className="sr-only">Category</span>
             <select
               value={category} disabled={disabled} onChange={(e) => setCategory(e.target.value as HireCategoryId | "")}
-              className="min-h-11 w-full border border-[color:var(--hairline)] bg-canvas px-3 text-sm text-ink-2 focus:border-accent focus:outline-none sm:w-auto"
+              className="min-h-11 w-full rounded-[12px] border border-[color:var(--r2-stroke)] bg-[color:var(--r2-surface)] px-3 text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] sm:w-auto"
             >
               <option value="">All categories</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -55,21 +55,22 @@ export function Composer({ disabled, signedIn, onSubmit, agentName, categories =
         ) : null}
         {signedIn ? <span className="sm:shrink-0"><TagButton type="submit" disabled={!ready || disabled}>{action}</TagButton></span> : null}
       </div>
+      {agentName || !signedIn ? null : <p className="mt-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{HIRE_TODAY_NOTE}</p>}
       {!signedIn ? (
-        <p className="mt-4 flex flex-wrap items-center justify-center gap-3"><LoginButton /><span className="text-xs text-ink-3">Sign in to hire. You see the price before anything is paid.</span></p>
+        <p className="mt-4 flex flex-wrap items-center gap-3"><LoginButton variant="r2" /><span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Browse freely. Sign in when you are ready to hire. You see the price before anything is paid.</span></p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {agentName ? null : (
           <>
-            <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">Try</span>
+            <span className="mr-1 text-[13px] text-[color:var(--r2-muted)]">Try</span>
             {HIRE_EXAMPLES.map((ex) => (
-              <button key={ex} type="button" onClick={() => setQuestion(ex)} className="min-h-11 border border-[color:var(--hairline)] px-3 text-left text-xs leading-5 text-ink-2 hover:border-accent hover:text-ink focus-visible:border-accent">{ex}</button>
+              <button key={ex} type="button" onClick={() => setQuestion(ex)} className="r2-press min-h-11 rounded-[12px] border border-[color:var(--r2-edge)] px-3 text-left text-[13px] leading-5 text-ink hover:border-[color:var(--r2-stroke)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">{ex}</button>
             ))}
           </>
         )}
-        <label className="ml-auto flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
+        <label className="ml-auto flex items-center gap-2 text-[13px] text-[color:var(--r2-muted)]">
           Most I'll pay
-          <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="min-h-11 border border-[color:var(--hairline)] bg-canvas px-2 font-mono text-[11px] uppercase text-ink">
+          <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="r2-num min-h-11 rounded-[12px] border border-[color:var(--r2-stroke)] bg-[color:var(--r2-surface)] px-2 text-[13px] text-ink">
             {MAX_PRICES.map(([value, label]) => <option key={label} value={value}>{label}</option>)}
           </select>
         </label>

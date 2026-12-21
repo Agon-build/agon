@@ -4,6 +4,7 @@ import "@rainbow-me/rainbowkit/styles.css";
 import { WagmiProvider } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import { MotionConfig } from "framer-motion";
 import { Suspense, useState, type ReactNode } from "react";
 import { config } from "@/lib/wagmi";
 import { arcTestnet } from "@/lib/arc";
@@ -17,6 +18,8 @@ import { IS_AGON_DEPLOYMENT, PRODUCT_NAME } from "@/lib/product";
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
   return (
+    // MotionConfig: every framer-motion animation follows the device's reduced-motion setting.
+    <MotionConfig reducedMotion="user">
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         {/* RainbowKit supplies the branded wallet picker. Agon currently uses
@@ -41,5 +44,6 @@ export function Providers({ children }: { children: ReactNode }) {
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
+    </MotionConfig>
   );
 }

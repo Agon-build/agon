@@ -54,11 +54,11 @@ test("Enter leaves the intro unless focus is on one of its controls; arrows alwa
   assert.equal(introKeyAction("a", false), null);
 });
 
-// 2026-11-10: the intro played again whenever Hire was opened after a reload or a sign-in,
-// and its Enter led away from Hire. It now plays once in a browser session, on a first visit to Hire.
-test("the intro plays once in a browser session, never over a resumed job", () => {
-  assert.equal(introStartPhase({ entered: false, forced: false, resumingJob: false }), "show", "a first visit opens with the intro");
-  assert.equal(introStartPhase({ entered: true, forced: false, resumingJob: false }), "skip", "after that, Hire opens as Hire");
+// 2026-11-10: the intro played again whenever Hire was opened after a reload or a sign-in.
+// 2026-12-21 (R2): the intro left the critical path. Home opens as Home; ?intro=1 still plays it.
+test("the intro only plays when asked for, never over Home or a resumed job", () => {
+  assert.equal(introStartPhase({ entered: false, forced: false, resumingJob: false }), "skip", "a first visit opens Home");
+  assert.equal(introStartPhase({ entered: true, forced: false, resumingJob: false }), "skip");
   assert.equal(introStartPhase({ entered: false, forced: false, resumingJob: true }), "skip", "a paid job reopens straight to its progress");
   assert.equal(introStartPhase({ entered: true, forced: true, resumingJob: true }), "show", "?intro=1 always shows it");
 });

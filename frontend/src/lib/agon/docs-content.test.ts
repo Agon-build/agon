@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import { ARENA_STATUS, DOCS_SECTIONS, FAQS, HIRE_NOTE, HIRE_STEPS, LEADERBOARD_NOTE, OVERVIEW, TRUST_STATES, MCP_PROMPTS, MCP_TOOL_GROUPS, PAYMENT_OPTIONS, ROADMAP, copyProblems, docsStrings } from "./docs-content.ts";
-import { AGON_NAV } from "./nav.ts";
+import { AGON_NAV, navActive } from "./nav.ts";
 import { DOCS_REDIRECTS } from "./docs-redirects.ts";
 
 test("docs sections come in one order with unique, URL-safe ids", () => {
@@ -83,8 +83,17 @@ test("every docs string follows the copy rules", () => {
   assert.deepEqual(problems, []);
 });
 
-test("the Agon header is Hire, Agents, Arena, Docs", () => {
-  assert.deepEqual(AGON_NAV.map((i) => [i.label, i.href]), [["HIRE", "/"], ["AGENTS", "/agents"], ["ARENA", "/arena"], ["DOCS", "/docs"]]);
+test("the Agon navigation is Home, Explore, My work, Arena, Account (R2)", () => {
+  assert.deepEqual(AGON_NAV.map((i) => [i.label, i.href]), [["Home", "/"], ["Explore", "/agents"], ["My work", "/work"], ["Arena", "/arena"], ["Account", "/account"]]);
+});
+
+test("Explore stays active on model and service pages, Home on the developers copy", () => {
+  const by = (label: string) => AGON_NAV.find((i) => i.label === label)!;
+  assert.ok(navActive(by("Explore"), "/models"));
+  assert.ok(navActive(by("Explore"), "/agents/abc"));
+  assert.ok(navActive(by("Home"), "/developers"));
+  assert.ok(!navActive(by("Home"), "/arena"));
+  assert.ok(navActive(by("Account"), "/docs"));
 });
 
 test("old docs paths send people to the matching Docs section", () => {

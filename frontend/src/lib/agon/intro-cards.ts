@@ -49,12 +49,11 @@ export function introKeyAction(key: string, onInteractiveControl: boolean): "nex
   return null;
 }
 
-/// The intro plays once in a browser session, on a first visit to Hire. A reload, a
-/// sign-in round trip or moving back to Hire inside the app opens Hire itself, and a
-/// paid job reopens straight to its progress. ?intro=1 always shows it.
+/// R2 (2026-12-21): the intro is optional welcome content, off the critical path. Home
+/// opens as Home on every visit, a paid job reopens straight to its progress, and the
+/// intro plays only when asked for with ?intro=1 (the welcome story links to it).
 export function introStartPhase(input: { entered: boolean; forced: boolean; resumingJob: boolean }): "show" | "skip" {
-  if (input.forced) return "show";
-  return input.resumingJob || input.entered ? "skip" : "show";
+  return input.forced ? "show" : "skip";
 }
 
 type SessionStore = Pick<Storage, "getItem" | "setItem">;

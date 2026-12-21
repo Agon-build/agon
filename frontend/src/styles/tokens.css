@@ -702,3 +702,98 @@ html.dark body::after {
   .settle-sweep { animation: none; opacity: 0.08; }
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* ===== Agon R2 appearance =====
+   Semantic roles from the Figma collection "Agon R2 • Appearance" (frozen
+   version 2435398443398989353). Light in :root, dark under html.dark. Shared
+   R2 components read only these roles. Status is never colour alone: every
+   status also carries a word and a symbol. */
+:root {
+  --r2-surface: #FFFFFF;
+  --r2-ink: #211C21;
+  --r2-canvas: #FCFBFA;
+  --r2-soft: #F5F3F1;
+  --r2-edge: #E9E5E5;
+  --r2-stroke: #9C9298;
+  --r2-accent-surface: #FFEBF0;
+  --r2-muted: #696269;
+  --r2-action: #BF154D;
+  --r2-action-press: #A3103F;
+  --r2-on-action: #FFFFFF;
+  --r2-evidence: #5735AD;
+  --r2-evidence-surface: #F1EDFF;
+  --r2-ok: #126748;
+  --r2-ok-surface: #E6F6ED;
+  --r2-attention: #894808;
+  --r2-attention-surface: #FFF2D9;
+  --r2-waiting: #696269;
+  --r2-waiting-surface: #F5F3F1;
+  /* Not in the R2 collection: a provisional error pair, flagged for design review. */
+  --r2-error: #A8231C;
+  --r2-error-surface: #FCE8E6;
+  --r2-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --r2-press-ms: 100ms;
+  --r2-select-ms: 160ms;
+  --r2-enter-ms: 240ms;
+  --r2-confirm-ms: 180ms;
+}
+html.dark {
+  --r2-surface: #1F1C20;
+  --r2-ink: #FFF8FA;
+  --r2-canvas: #171519;
+  --r2-soft: #322D33;
+  --r2-edge: #49434A;
+  --r2-stroke: #A69DA5;
+  --r2-accent-surface: #482231;
+  --r2-muted: #C9C0C5;
+  --r2-action: #FF87AE;
+  --r2-action-press: #FF6E9C;
+  --r2-on-action: #211C21;
+  --r2-evidence: #C3ACFF;
+  --r2-evidence-surface: #352B4B;
+  --r2-ok: #80DBB9;
+  --r2-ok-surface: #193C32;
+  --r2-attention: #FFC27A;
+  --r2-attention-surface: #46321C;
+  --r2-waiting: #C9C0C5;
+  --r2-waiting-surface: #322D33;
+  --r2-error: #FFB4AB;
+  --r2-error-surface: #4A1F1C;
+}
+
+/* On the Agon deployment the older canvas/ink/accent tokens take R2 values, so
+   every existing Agon page follows the chosen theme without a per-page change.
+   The legacy ArcRun deployment keeps its own palette. */
+html[data-agon] {
+  --canvas: var(--r2-surface);
+  --canvas-2: var(--r2-soft);
+  --canvas-3: var(--r2-soft);
+  --ink: var(--r2-ink);
+  --ink-2: var(--r2-muted);
+  --ink-3: #6F676F;
+  --hairline: var(--r2-edge);
+  --hairline-strong: var(--r2-stroke);
+  --accent: var(--r2-action);
+  --accent-press: var(--r2-action-press);
+  --accent-ink: var(--r2-on-action);
+  --ok: var(--r2-ok);
+  --warn: var(--r2-attention);
+  --err: var(--r2-error);
+}
+html[data-agon].dark { --ink-3: #A69DA5; }
+html[data-agon], html[data-agon] body { background-color: var(--r2-surface); color: var(--r2-ink); }
+html[data-agon] body { background-image: none; }
+html[data-agon] body::before, html[data-agon] body::after { content: none; }
+
+/* Press feedback: 100 ms scale to 0.985. Reduced motion removes it. */
+.r2-press { transition: transform var(--r2-press-ms) var(--r2-ease), background-color var(--r2-select-ms) var(--r2-ease); }
+.r2-press:active { transform: scale(0.985); }
+.r2-num { font-variant-numeric: tabular-nums; }
+
+/* Room for the phone tab bar, including the home-indicator safe area. */
+@media (max-width: 1279px) {
+  html[data-agon] body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r2-press, .r2-press:active { transition: none; transform: none; }
+}

@@ -1,11 +1,28 @@
-/// The one Agon header (structure spec section 4). Same items signed in or out;
-/// signing in adds the Account menu, not more sections.
-export type NavItem = { href: string; label: string; exact: boolean };
+/// The one Agon navigation (R2): five destinations, the same signed in or out.
+/// Home starts a task, Explore compares services and models, My work holds
+/// results and receipts, Arena shows evidence, Account owns balance, limits,
+/// appearance, access and builder tools. Docs and Help stay reachable from
+/// Account and the footer.
+export type NavItem = { href: string; label: string; exact: boolean; icon: NavIcon };
+export type NavIcon = "home" | "explore" | "work" | "arena" | "account";
 
 export const AGON_NAV: readonly NavItem[] = [
-  { href: "/", label: "HIRE", exact: true },
-  { href: "/agents", label: "AGENTS", exact: false },
-  { href: "/arena", label: "ARENA", exact: false },
-  { href: "/docs", label: "DOCS", exact: false },
+  { href: "/", label: "Home", exact: true, icon: "home" },
+  { href: "/agents", label: "Explore", exact: false, icon: "explore" },
+  { href: "/work", label: "My work", exact: false, icon: "work" },
+  { href: "/arena", label: "Arena", exact: false, icon: "arena" },
+  { href: "/account", label: "Account", exact: false, icon: "account" },
 ];
 
+/// Explore also owns the model pages; Home owns the developers copy of Hire.
+const ALSO_ACTIVE: Record<string, readonly string[]> = {
+  "/agents": ["/models", "/operators", "/shop", "/playground"],
+  "/": ["/developers"],
+  "/account": ["/list", "/docs", "/support"],
+};
+
+export function navActive(item: NavItem, pathname: string): boolean {
+  const own = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  if (own) return true;
+  return (ALSO_ACTIVE[item.href] ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}

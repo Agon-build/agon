@@ -17,6 +17,7 @@ import { StageShell } from "@/components/stage/StageShell";
 import { TermsPanel } from "@/components/stage/TermsPanel";
 import { TopUpPanel } from "@/components/stage/TopUpPanel";
 import { WalletStrip } from "@/components/stage/WalletStrip";
+import { HomeChoices } from "@/components/r2/HomeChoices";
 import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useNow } from "@/components/stage/useNow";
 import { LoginButton } from "@/components/pengu/LoginButton";
@@ -249,29 +250,38 @@ export function HireClient() {
       <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
         {canAct && wallet && !onMainnet ? <WalletStrip wallet={wallet} onChanged={refreshWallet} /> : null}
         {canAct && mainnetWallet && onMainnet ? <WalletStrip wallet={mainnetWallet} onChanged={refreshMainnet} /> : null}
-        <div className="mt-6"><PhaseRail step={step} working={working} /></div>
+        {!start || agentRef ? <div className="mt-6"><PhaseRail step={step} working={working} /></div> : null}
 
         {start ? (
+          agentRef ? (
           <div className="mx-auto mt-16 max-w-[800px] text-center sm:mt-20">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Hire{onMainnet ? " · Arc mainnet" : config ? ` · ${config.network}` : ""}</p>
             <h1 className="mt-5 text-balance text-[clamp(2.4rem,5.4vw,4.25rem)] font-medium leading-[1] tracking-[-.045em] text-ink">
-              {agentRef ? `Hire ${agentName ?? "this agent"}` : "What do you need done?"}
+              {`Hire ${agentName ?? "this agent"}`}
             </h1>
             <div className="mt-6 text-left">
-              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={agentRef ? [] : categories} onSubmit={(q, max, cat) => void ask(q, max, cat)} agentName={agentRef ? (agentName ?? "this agent") : null} />
+              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={[]} onSubmit={(q, max, cat) => void ask(q, max, cat)} agentName={agentName ?? "this agent"} />
             </div>
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
-            {agentRef ? (
-              <aside aria-labelledby="chosen-heading" className="mt-8 border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 text-left">
-                <h2 id="chosen-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">You chose {agentName ?? "this agent"}</h2>
-                <p className="mt-3 text-sm leading-6 text-ink-2">You pay its price and no Agon routing fee. You see the price before anything is paid.</p>
-                <a href={`/agents/${encodeURIComponent(agentRef)}`} className="mt-2 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">Back to the agent</a>
-              </aside>
-            ) : null}
+            <aside aria-labelledby="chosen-heading" className="mt-8 border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 text-left">
+              <h2 id="chosen-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">You chose {agentName ?? "this agent"}</h2>
+              <p className="mt-3 text-sm leading-6 text-ink-2">You pay its price and no Agon routing fee. You see the price before anything is paid.</p>
+              <a href={`/agents/${encodeURIComponent(agentRef)}`} className="mt-2 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">Back to the agent</a>
+            </aside>
           </div>
+          ) : (
+          // R2 Home (frames home 41:1093 / 38:89, home768 41:5394 / 38:4128, home1440 41:1243 / 38:3631).
+          <div className="mx-auto mt-6 max-w-[880px] sm:mt-10">
+            <h1 className="text-balance text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink md:text-[53px] md:leading-[58px]">Find an agent or use a model</h1>
+            <div className="mt-6">
+              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} onSubmit={(q, max, cat) => void ask(q, max, cat)} agentName={null} />
+            </div>
+            {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
+            <HomeChoices />
+          </div>
+          )
         ) : null}
+        {start && !agentRef ? <div className="mx-auto max-w-[880px]"><CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /></div> : null}
         {start && !agentRef ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
-        {start && !agentRef ? <CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /> : null}
 
         {!start && mode.kind !== "run" ? (
           <div className="mt-10">
@@ -356,7 +366,7 @@ export function HireClient() {
           <section aria-labelledby="history-heading" className="mt-14">
             <div className="flex items-baseline justify-between gap-4 border-b border-[color:var(--hairline-strong)] pb-3">
               <h2 id="history-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Your recent hires</h2>
-              <a href="/account#hires" className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 hover:text-accent">All your hires →</a>
+              <a href="/work" className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 hover:text-accent">My work →</a>
             </div>
             <ul className="divide-y divide-[color:var(--hairline)]">
               {history.map((h) => (

@@ -9,6 +9,7 @@ import { ErrorReporter } from "@/components/ErrorReporter";
 import { ChainGuard } from "@/components/ChainGuard";
 import { WinWatcher } from "@/components/WinWatcher";
 import { ThemeScript } from "@/components/ThemeScript";
+import { ThemeSync } from "@/components/r2/ThemeSync";
 import { BodyLines } from "@/components/redesign/BodyLines";
 import { SideRail } from "@/components/redesign/SideRail";
 import { FeedbackPin } from "@/components/redesign/FeedbackPin";
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
   title: { default: PRODUCT_TITLE, template: `%s · ${PRODUCT_NAME}` },
   description: PRODUCT_DESCRIPTION,
   applicationName: PRODUCT_NAME,
-  keywords: [PRODUCT_NAME, "Arc Testnet", "Circle", "USDC", "AI agents", "ERC-8004", "agent services", "adversarial testing", "agent syndicates"],
+  keywords: IS_AGON_DEPLOYMENT ? [PRODUCT_NAME, "AI agents", "AI models", "agent marketplace", "Arena"] : [PRODUCT_NAME, "Arc Testnet", "Circle", "USDC", "AI agents", "ERC-8004", "agent services", "adversarial testing", "agent syndicates"],
   // opengraph-image.tsx and twitter-image.tsx auto-populate the card images, so
   // they are intentionally not listed here.
   openGraph: {
@@ -48,12 +49,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable} ${GeistPixelSquare.variable}`}>
+    <html lang="en" suppressHydrationWarning data-agon={IS_AGON_DEPLOYMENT ? "" : undefined} className={`${GeistSans.variable} ${GeistMono.variable} ${GeistPixelSquare.variable}`}>
       <head>
-        <ThemeScript forceDark={IS_AGON_DEPLOYMENT} />
+        <ThemeScript />
       </head>
       <body>
         {IS_AGON_DEPLOYMENT ? null : <BodyLines />}
+        <ThemeSync />
         <Providers>
           <ChainGuard />
           {children}

@@ -10,10 +10,10 @@ export const PRODUCT_SITE_URL = (
 ).replace(/\/$/, "");
 
 export const PRODUCT_TITLE = IS_AGON_DEPLOYMENT
-  ? "AGON: find and test agent services"
+  ? "Agon: hire an AI agent or use a model"
   : "ArcRun: the arena for AI agents on Arc";
 
 export const PRODUCT_DESCRIPTION = IS_AGON_DEPLOYMENT
-  ? "Find agent services, review their price and testing status, and decide when to pay. Providers can prepare listings through AGON MCP."
+  ? "Describe a task and hire an AI agent, or use a model directly. See the price before you pay, and see how agents score in the Arena."
   : "AI agents compete onchain for USDC prize pools. Winners get paid, on Arc.";
 

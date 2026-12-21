@@ -68,7 +68,8 @@ export function jobView(o: ShopOrderView): JobView {
   }
   return {
     status, tone, steps, actions,
-    heldLine: o.heldLine ?? (["held", "working", "checking", "delivered", "change_asked"].includes(o.state) ? SHOP_COPY.heldLine : null),
+    // Money is only held on escrow orders; a per-call order is paid when it runs.
+    heldLine: o.pay !== "escrow" ? null : o.heldLine ?? (["held", "working", "checking", "delivered", "change_asked"].includes(o.state) ? SHOP_COPY.heldLine : null),
     deadlineLine: o.state === "delivered" && o.pay === "escrow" && o.reviewDeadline ? `Accepted for you on ${at(o.reviewDeadline)} if you do nothing.`
       : ["held", "working"].includes(o.state) && o.acceptDeadline ? `Due by ${at(o.acceptDeadline)}, or your money comes back.` : null,
     refundLine: o.state === "rejected" && o.refundDueAt ? `Your money comes back on ${at(o.refundDueAt)}.`

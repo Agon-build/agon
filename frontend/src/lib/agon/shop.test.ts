@@ -99,3 +99,8 @@ test("the shop is the front door only when the setting is exactly on", async () 
   assert.equal(shopIsFrontDoor("true"), false);
   assert.equal(shopIsFrontDoor(" on "), true);
 });
+
+test("R2: a per-call order never says money is held", () => {
+  for (const s of ["working", "delivered", "held"] as const) assert.equal(jobView(order(s, { pay: "per-call" })).heldLine, null, s);
+  assert.equal(jobView(order("working", { pay: "per-call", heldLine: "Held until you accept." })).heldLine, null);
+});

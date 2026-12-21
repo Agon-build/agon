@@ -1,58 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { applyTheme, getSetting, setSetting } from "@/lib/profiles";
-import { DEFAULT_THEME_PREFERENCE, isDarkTheme, nextThemePreference, normalizeThemePreference, type ThemePreference } from "@/lib/theme";
+import { useThemePreference } from "@/hooks/useThemePreference";
+import { nextThemePreference, themeLabel } from "@/lib/theme";
 
 type ThemeToggleProps = {
   className?: string;
+  /// Show the current setting as a word next to the icon ("Theme · System").
+  withLabel?: boolean;
 };
 
 /**
- * Compact theme control for the shared chrome. The icon communicates the
- * action (sun in dark mode, moon in light mode) while the accessible label
- * explains the destination state to screen readers and tooltips.
+ * Compact theme control for the shared chrome. It cycles Dark, Light and System
+ * (stored as "auto"). The accessible label names the current setting and the next one.
  */
-export function ThemeToggle({ className = "" }: ThemeToggleProps) {
-  const [preference, setPreference] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
-  const [dark, setDark] = useState(true);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => {
-      const nextPreference = normalizeThemePreference(getSetting("theme", DEFAULT_THEME_PREFERENCE));
-      setPreference(nextPreference);
-      setDark(isDarkTheme(nextPreference, media.matches));
-      applyTheme(nextPreference);
-    };
-    sync();
-    media.addEventListener?.("change", sync);
-    return () => media.removeEventListener?.("change", sync);
-  }, []);
-
-  function toggle() {
-    const nextPreference = nextThemePreference(preference);
-    setPreference(nextPreference);
-    const nextDark = isDarkTheme(nextPreference, window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setDark(nextDark);
-    setSetting("theme", nextPreference);
-  }
-
-  const modeLabel = preference === "auto" ? "DAYLIGHT" : preference.toUpperCase();
+export function ThemeToggle({ className = "", withLabel = false }: ThemeToggleProps) {
+  const { preference, dark, choose } = useThemePreference();
+  const current = themeLabel(preference);
+  const next = themeLabel(nextThemePreference(preference));
   const label = preference === "auto"
-    ? `Theme: daylight mode, currently ${dark ? "dark" : "light"}. Switch to dark mode.`
-    : `Theme: ${modeLabel.toLowerCase()}. Switch to ${nextThemePreference(preference)} mode.`;
+    ? `Theme: System, currently ${dark ? "dark" : "light"}. Switch to ${next}.`
+    : `Theme: ${current}. Switch to ${next}.`;
 
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={() => choose(nextThemePreference(preference))}
       aria-label={label}
-      title={`${modeLabel} theme`}
-      aria-pressed={preference === "dark"}
-      className={`inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center border border-[color:var(--hairline-strong)] bg-canvas text-ink transition-colors hover:bg-canvas-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${className}`}
+      title={`Theme: ${current}`}
+      className={`inline-flex h-11 min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[12px] px-2 text-ink transition-colors hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${className}`}
     >
-      {preference === "auto" ? <DaylightIcon dark={dark} /> : dark ? <SunIcon /> : <MoonIcon />}
+      {preference === "auto" ? <DaylightIcon dark={dark} /> : dark ? <MoonIcon /> : <SunIcon />}
+      {withLabel ? <span className="text-[14px] font-medium">{current}</span> : null}
     </button>
   );
 }
