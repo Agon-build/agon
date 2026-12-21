@@ -33,12 +33,17 @@ function BackIcon() {
 }
 
 export function R2Button({ children, onClick, href, disabled, variant = "primary", type = "button", busy = false }: {
-  children: ReactNode; onClick?: () => void; href?: string; disabled?: boolean; variant?: "primary" | "text"; type?: "button" | "submit"; busy?: boolean;
+  children: ReactNode; onClick?: () => void; href?: string; disabled?: boolean; variant?: "primary" | "danger" | "text"; type?: "button" | "submit"; busy?: boolean;
 }) {
+  const solid = "r2-press inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[16px] px-5 text-[16px] font-semibold disabled:cursor-not-allowed disabled:bg-[color:var(--r2-action-disabled)] disabled:text-[color:var(--r2-on-action-disabled)]";
   const base = variant === "primary"
-    ? "r2-press inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[16px] bg-[color:var(--r2-action)] px-5 text-[16px] font-semibold text-[color:var(--r2-on-action)] hover:bg-[color:var(--r2-action-press)] disabled:cursor-not-allowed disabled:opacity-50"
-    : "inline-flex min-h-11 w-full items-center justify-center rounded-[12px] px-4 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] disabled:opacity-50";
-  const focus = " focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--r2-surface)]";
+    ? `${solid} bg-[color:var(--r2-action)] text-[color:var(--r2-on-action)] hover:bg-[color:var(--r2-action-hover)] active:bg-[color:var(--r2-action-press)]`
+    : variant === "danger"
+      // Destructive or money-releasing choices (reject, freeze, delete). Never the default action on a screen.
+      ? `${solid} bg-[color:var(--r2-error-solid)] text-[color:var(--r2-on-error)] active:bg-[color:var(--r2-error-solid-press)]`
+      : "inline-flex min-h-11 w-full items-center justify-center rounded-[12px] px-4 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] disabled:text-[color:var(--r2-on-action-disabled)]";
+  const ring = variant === "danger" ? " focus-visible:ring-[color:var(--r2-error)]" : " focus-visible:ring-[color:var(--r2-action-focus)]";
+  const focus = ring + " focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--r2-surface)]";
   if (href && !disabled) return <Link href={href} className={base + focus}>{children}</Link>;
   return <button type={type} onClick={onClick} disabled={disabled || busy} aria-busy={busy || undefined} className={base + focus}>{children}</button>;
 }

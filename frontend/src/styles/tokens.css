@@ -717,9 +717,15 @@ html.dark body::after {
   --r2-stroke: #9C9298;
   --r2-accent-surface: #FFEBF0;
   --r2-muted: #696269;
+  /* Action: the only colour that means "you can do this". White on it 6.1:1, on
+     surface 6.1:1, on soft 5.5:1, on accent surface 5.4:1 (WCAG AA). */
   --r2-action: #BF154D;
-  --r2-action-press: #A3103F;
+  --r2-action-hover: #A8123F;
+  --r2-action-press: #8F0F37;
   --r2-on-action: #FFFFFF;
+  --r2-action-focus: #BF154D;
+  --r2-action-disabled: #F5F3F1;
+  --r2-on-action-disabled: #9C9298;
   --r2-evidence: #5735AD;
   --r2-evidence-surface: #F1EDFF;
   --r2-ok: #126748;
@@ -728,9 +734,16 @@ html.dark body::after {
   --r2-attention-surface: #FFF2D9;
   --r2-waiting: #696269;
   --r2-waiting-surface: #F5F3F1;
-  /* Not in the R2 collection: a provisional error pair, flagged for design review. */
-  --r2-error: #A8231C;
-  --r2-error-surface: #FCE8E6;
+  /* Error (R2 addition, 2026-12-21): failed, declined, blocked or destructive.
+     Hue 9, kept 31 degrees from the action pink so an error never reads as a
+     button. Always paired with a word and a symbol. Ink on surface 6.4:1, on
+     error surface 5.6:1; white on solid 6.4:1; border on surface 3:1 or more. */
+  --r2-error: #B32D14;
+  --r2-error-surface: #FEEDE9;
+  --r2-error-border: #D84A30;
+  --r2-error-solid: #B32D14;
+  --r2-error-solid-press: #962410;
+  --r2-on-error: #FFFFFF;
   --r2-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --r2-press-ms: 100ms;
   --r2-select-ms: 160ms;
@@ -746,9 +759,14 @@ html.dark {
   --r2-stroke: #A69DA5;
   --r2-accent-surface: #482231;
   --r2-muted: #C9C0C5;
+  /* Dark ink on action 7.5:1; action on surface 7.5:1, on soft 6.0:1. */
   --r2-action: #FF87AE;
+  --r2-action-hover: #FFA3C2;
   --r2-action-press: #FF6E9C;
   --r2-on-action: #211C21;
+  --r2-action-focus: #FF87AE;
+  --r2-action-disabled: #322D33;
+  --r2-on-action-disabled: #7D747C;
   --r2-evidence: #C3ACFF;
   --r2-evidence-surface: #352B4B;
   --r2-ok: #80DBB9;
@@ -757,8 +775,14 @@ html.dark {
   --r2-attention-surface: #46321C;
   --r2-waiting: #C9C0C5;
   --r2-waiting-surface: #322D33;
-  --r2-error: #FFB4AB;
-  --r2-error-surface: #4A1F1C;
+  /* Hue 13, 32 degrees from the dark action pink. Ink on surface 8.8:1, on error
+     surface 7.2:1; dark ink on solid 8.7:1; border on surface 5.3:1. */
+  --r2-error: #FFA48A;
+  --r2-error-surface: #4A2118;
+  --r2-error-border: #E86A4E;
+  --r2-error-solid: #FFA48A;
+  --r2-error-solid-press: #FF8B6B;
+  --r2-on-error: #211C21;
 }
 
 /* On the Agon deployment the older canvas/ink/accent tokens take R2 values, so

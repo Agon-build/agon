@@ -49,6 +49,14 @@ Use existing Geist. Start with 39/42 mobile and 53/58 desktop display, 32/36 pag
 | Confirmed ink / surface | #126748 / #E6F6ED | #80DBB9 / #193C32 | Check and result |
 | Attention ink / surface | #894808 / #FFF2D9 | #FFC27A / #46321C | Warning and deadline |
 | Waiting ink / surface | #696269 / #F5F3F1 | #C9C0C5 / #322D33 | Clock and actor |
+| Action hover / pressed | #A8123F / #8F0F37 | #FFA3C2 / #FF6E9C | Same on-action ink |
+| Action disabled / its text | #F5F3F1 / #9C9298 | #322D33 / #7D747C | Paired with a reason line |
+| Focus ring | #BF154D, 2 px, 2 px offset | #FF87AE, 2 px, 2 px offset | Error ring on destructive controls |
+| Error ink / surface | #B32D14 / #FEEDE9 | #FFA48A / #4A2118 | Cross symbol and a word (proposed 2026-12-21, pending design review) |
+| Error border | #D84A30 | #E86A4E | Invalid field boundary, with a message |
+| Destructive / on destructive | #B32D14 / #FFFFFF, pressed #962410 | #FFA48A / #211C21, pressed #FF8B6B | Never the default action |
+
+Error hue sits about 30 degrees from the action pink in both themes so an error never reads as something to tap.
 
 These are design pairs. Measure contrast on actual backgrounds before release. Keep decorative dividers distinct from required control boundaries. Require a reviewed destructive and error treatment before enabling a destructive action. Never encode status by colour alone.
 
