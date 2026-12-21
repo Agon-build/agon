@@ -93,10 +93,14 @@ export function createRouter(deps: {
   deliveries?: () => Promise<Map<string, DeliveryRecord>>;
   /** The Lead as a choice in Prediction markets; choosing it runs leadAsk. */
   leadEntry?: () => Promise<CatalogEntry | null>;
+  /** Hire categories not offered (AGON_HIDE_POLYMARKET hides Prediction markets); a request in one is looked for in research. */
+  hiddenCategories?: ReadonlySet<HireCategoryId>;
   now?: () => Date;
   newId?: () => string;
 }) {
   const now = deps.now ?? (() => new Date());
+  const hidden = deps.hiddenCategories ?? new Set<HireCategoryId>();
+  const offeredCategory = (c: HireCategoryId): HireCategoryId => (hidden.has(c) ? "research" : c);
   // A direct route is one the person picked themselves; it carries no routing fee.
   const routes = new Map<string, { ownerRef: string; text: string; intent: Intent; entries: Ranked[]; expiresAt: number; direct?: boolean; lead?: string; browse?: boolean }>();
   const down = new Map<string, number>();
@@ -163,7 +167,7 @@ export function createRouter(deps: {
     async route(ownerRef: string, text: string, opts: { quoteLead?: boolean; choices?: boolean; category?: HireCategoryId } = {}): Promise<RouteResult> {
       const intent = await deps.readIntent(text);
       if (opts.choices) {
-        const first = opts.category ?? categoryForKind(intent.kind);
+        const first = offeredCategory(opts.category ?? categoryForKind(intent.kind));
         let category = first;
         let found = await choicesIn(category);
         // The request's own category holds nothing that does it: research (a web search can look
@@ -204,7 +208,7 @@ export function createRouter(deps: {
         });
         return { groups, lead };
       }
-      if (intent.kind === "forecast") return opts.quoteLead === false ? { kind: "lead" } : { kind: "lead", ask: await deps.leadAsk(ownerRef, text) };
+      if (intent.kind === "forecast" && !hidden.has("prediction")) return opts.quoteLead === false ? { kind: "lead" } : { kind: "lead", ask: await deps.leadAsk(ownerRef, text) };
       // Every category is searched: a request read as research may be served by a finance service.
       const query = { words: wordsOf(`${intent.query} ${text}`), agonCategories: ALL_AGON, circleCategories: ALL_CIRCLE };
       const found = await Promise.all(deps.sources.map((s) => s.search(query).catch(() => [] as CatalogEntry[])));
@@ -224,8 +228,9 @@ export function createRouter(deps: {
     async browse(ownerRef: string, category: HireCategoryId): Promise<Extract<RouteResult, { kind: "choices" }>> {
       const cat = hireCategory(category);
       const sources = deps.sources.map((s) => ({ id: s.id, status: s.status() }));
-      const found = await Promise.all(deps.sources.map((s) => (s.all ? s.all().catch(() => [] as CatalogEntry[]) : Promise.resolve([] as CatalogEntry[]))));
-      const lead = category === "prediction" && deps.leadEntry ? await deps.leadEntry().catch(() => null) : null;
+      // A hidden category holds nothing to browse.
+      const found = hidden.has(category) ? [] : await Promise.all(deps.sources.map((s) => (s.all ? s.all().catch(() => [] as CatalogEntry[]) : Promise.resolve([] as CatalogEntry[]))));
+      const lead = category === "prediction" && !hidden.has(category) && deps.leadEntry ? await deps.leadEntry().catch(() => null) : null;
       const records = await recordsNow();
       const inCategory = offered(found.flat(), records).filter((e) => e.source !== "agon" || (cat.agonCategories.includes(e.category) && !/\/agon\/agents\/lead\//.test(e.url)));
       const withProof = await Promise.all(inCategory.map(async (e) => (e.source === "agon" && deps.directEntry ? (await deps.directEntry(e.reference).catch(() => null)) ?? e : e)));
@@ -249,7 +254,7 @@ export function createRouter(deps: {
         return s.all().catch(() => null);
       };
       const [agon, outside] = await Promise.all([read("agon"), read("circle")]);
-      return HIRE_CATEGORIES.map((c) => ({
+      return HIRE_CATEGORIES.filter((c) => !hidden.has(c.id)).map((c) => ({
         id: c.id, label: c.label,
         agon: agon ? agon.filter((e) => (c.id === "prediction" && /\/agon\/agents\/lead\//.test(e.url)) || (c.agonCategories.includes(e.category) && !/\/agon\/agents\/lead\//.test(e.url))).length : null,
         outside: outside ? outside.filter((e) => circleFits(c.id, e)).length : null,

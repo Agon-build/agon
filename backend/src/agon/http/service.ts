@@ -1,4 +1,5 @@
 import { isFirstParty, type FirstPartyAgent } from "../first-party.ts";
+import type { Visibility } from "../visibility.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { encodeFunctionData, keccak256, stringToHex } from "viem";
@@ -155,6 +156,8 @@ export type PostgresAgonMarketServiceOptions = {
   writer?: AgonWriteAdapter;
   /** Agon's own agents (id and publishing wallet); their listings are marked firstParty. */
   firstPartyAgents?: readonly FirstPartyAgent[];
+  /** Agents kept out of listing pages while hidden (AGON_HIDE_POLYMARKET). Single listings stay readable. */
+  visibility?: Visibility;
   /** Active catalog registry. Older registry rows remain available by exact reference for reconciliation. */
   activeServiceRegistryAddress?: `0x${string}`;
   /** Test seam for the public hosted-file check before any publication. */
@@ -848,7 +851,10 @@ export class PostgresAgonMarketService implements AgonMarketService {
       return {
         ok: true,
         value: {
-          items: pageRows.map((listing, index) => listingView(listing, this.firstParty, evidence.get(`${listing.listingId}:${listing.agentId}`), manifestBodies[index])),
+          items: pageRows
+            .map((listing, index) => ({ listing, body: manifestBodies[index] }))
+            .filter(({ listing, body }) => !this.hiddenFromLists(listing, body))
+            .map(({ listing, body }) => listingView(listing, this.firstParty, evidence.get(`${listing.listingId}:${listing.agentId}`), body)),
           nextCursor: hasMore && last ? encodeCursor(last) : null,
         },
       };
@@ -858,6 +864,19 @@ export class PostgresAgonMarketService implements AgonMarketService {
       }
       return internalError(error);
     }
+  }
+
+  /// A hidden agent is left out of listing pages: by its call address when its service
+  /// record was read, and by its Agon key otherwise.
+  private hiddenFromLists(listing: StoredListing, manifestBody: unknown): boolean {
+    const v = this.options.visibility;
+    if (!v?.polymarketHidden) return false;
+    const endpoint = (manifestBody as { invocation?: { endpoint?: unknown } } | null | undefined)?.invocation?.endpoint;
+    if (typeof endpoint === "string" && v.hidesEndpoint(endpoint)) return true;
+    const id = listing.agentId.toString();
+    const owner = listing.providerSnapshot.toLowerCase();
+    const own = this.firstParty.find((a) => a.agentId === id && a.owner === owner);
+    return own ? v.hidesKey(own.key) : false;
   }
 
   async getListing(reference: string, options: { includeManifest?: boolean } = {}): Promise<Result<AgonListingView, AgonServiceError>> {

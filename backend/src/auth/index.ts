@@ -33,6 +33,7 @@ import { paidAverages, refsForListing } from "../agon/ratings/rules.ts";
 import { createRatings, type Ratings } from "../agon/ratings/service.ts";
 import { PostgresRatingsStore } from "../agon/ratings/store.ts";
 import { approvalsByNetwork, listingLiteFrom, startRouting, type ListingView } from "../agon/routing/runtime.ts";
+import { HIDDEN_AGENT_REFUSAL, visibilityFrom } from "../agon/visibility.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
 import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
 import { startShopRuntime } from "../agon/shop/runtime.ts";
@@ -710,10 +711,14 @@ function explainJobEscrowExecutionReadiness(): string | null {
 }
 
 const agonFirstParty = parseFirstPartyAgents(process.env.AGON_FIRST_PARTY_AGENTS);
+// AGON_HIDE_POLYMARKET=on keeps every Polymarket agent and the Prediction markets category out of sight.
+const agonVisibility = visibilityFrom(process.env);
+if (agonVisibility.polymarketHidden) console.log("[agon] Polymarket agents hidden (AGON_HIDE_POLYMARKET=on)");
 if (!agonFirstParty.ok) console.warn(`[agon] ${agonFirstParty.problem}; no listing is marked Built by Agon`);
 const agonService = new PostgresAgonMarketService(agonRepository, {
   writer: agonWriter,
   firstPartyAgents: agonFirstParty.ok ? agonFirstParty.agents : [],
+  visibility: agonVisibility,
   activeServiceRegistryAddress: configuredServiceRegistry,
   inspectProviderManifest: agonHostedManifestStore?.inspect,
   x402ExecutionEnabled: config.agon.x402.executionEnabled,
@@ -905,6 +910,11 @@ let agonRouter: Router | null = null;
 // Circle routes pay on Arc mainnet from a slim second runtime; off unless AGON_OUTSIDE_ENABLED=true.
 const outsideRuntime = agonPayments ? startOutsideRuntime() : null;
 if (agonPayments) {
+  // A hidden agent's own address takes no new paid request; reads stay open.
+  app.use("/agon/agents/*", async (c, next) => {
+    if (c.req.method === "POST" && agonVisibility.hidesEndpoint(new URL(c.req.url).pathname)) return c.json(HIDDEN_AGENT_REFUSAL, 404);
+    return next();
+  });
   app.route("/agon", agonPayments.routes.payments);
   app.route("/agon/agents/house", agonPayments.routes.house);
   app.route("/agon/agents/specialists", agonPayments.routes.specialists);
@@ -929,6 +939,12 @@ if (agonPayments) {
     readEvent: createEventReader(),
     now: () => new Date(),
   });
+  // The Lead forecasts Polymarket markets: while hidden, asking it is refused before any quote,
+  // on the web, in Telegram and over MCP alike.
+  if (agonVisibility.polymarketHidden) {
+    const services = stageServices;
+    stageServices = { ...services, ask: async () => ({ ok: false, code: "unsupported_question", detail: HIDDEN_AGENT_REFUSAL.message }) };
+  }
   const outsideServices = outsideRuntime
     ? createStageServices({
         hire: outsideRuntime.hire,
@@ -975,6 +991,7 @@ if (agonPayments) {
     approvalUrl: (token) => leadServices.approvalUrl(token),
     newWalletAllowed,
     leadAsk: (ownerRef, question) => leadServices.ask(ownerRef, { question }),
+    visibility: agonVisibility,
   });
   const deliveryFrom = process.env.AGON_DELIVERY_EMAIL_FROM?.trim() || null;
   app.route("/agon/app/deliveries", createDeliveryRoutes({
@@ -1043,7 +1060,7 @@ if (agonPayments) {
     // Four times a day Agon reads the busiest market through every call of the data module and
     // tells the operator when one fails, before a buyer finds out.
     const polymarketData = createPolymarket();
-    const polymarketCheck = startStageMonitor({
+    const polymarketCheck = agonVisibility.polymarketHidden ? null : startStageMonitor({
       intervalMs: CONTRACT_CHECK_INTERVAL_MS,
       log: (m) => console.warn(`[polymarket] ${m}`),
       check: async () => {
@@ -1056,8 +1073,10 @@ if (agonPayments) {
       raise: async (a) => { await agonOperationsAlerts.raise({ operator: alertOperator, fingerprint: a.fingerprint, source: "stage", severity: a.severity, title: a.title, body: a.body }); },
       resolve: async (f) => { await agonOperationsAlerts.resolve(alertOperator, f); },
     });
-    setTimeout(() => void polymarketCheck.tick(), 60_000).unref();
-    console.log("[polymarket] data check on, every 6 hours");
+    if (polymarketCheck) {
+      setTimeout(() => void polymarketCheck.tick(), 60_000).unref();
+      console.log("[polymarket] data check on, every 6 hours");
+    } else console.log("[polymarket] data check off while Polymarket agents are hidden");
   }
 }
 

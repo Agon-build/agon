@@ -1,4 +1,6 @@
 import { assertPublicHttpsDestination } from "../manifest-inspector.ts";
+import type { Visibility } from "../visibility.ts";
+import type { CatalogEntry, RouteSource } from "./catalog.ts";
 import type { Address } from "viem";
 
 import { approvalHash } from "../payments/limits.ts";
@@ -74,18 +76,21 @@ export function startRouting(deps: {
   newWalletAllowed?: () => boolean;
   leadAsk: (ownerRef: string, question: string) => Promise<AskResult>;
   startLoops?: boolean;
+  /** What is hidden (AGON_HIDE_POLYMARKET); unset hides nothing. */
+  visibility?: Visibility;
 }): Router {
+  const visibility = deps.visibility;
   let cache: { at: number; rows: AgonListingLite[] } | null = null;
   const agon = createAgonSource({
     listListings: async () => {
       if (cache && Date.now() - cache.at < 60_000) return cache.rows;
-      const rows = (await deps.listListingViews()).map(listingLiteFrom).filter((r): r is AgonListingLite => r !== null);
+      const rows = (await deps.listListingViews()).map(listingLiteFrom).filter((r): r is AgonListingLite => r !== null && !visibility?.hidesEndpoint(r.endpoint));
       cache = { at: Date.now(), rows };
       return rows;
     },
     proofFor: deps.proofFor,
   });
-  const circle = createCircleSource();
+  const circle = withoutHiddenOutside(createCircleSource(), visibility);
   const findLiveMarket = createMarketFinder();
   const safeDestination = (url: string) => assertPublicHttpsDestination(url).then(() => true, () => false);
   if (deps.startLoops !== false) {
@@ -98,8 +103,9 @@ export function startRouting(deps: {
     readIntent: (text) => readIntent(text, deps.callModel, deps.model),
     judge: (text, list) => judgeFit(text, list, deps.callModel, deps.model),
     fill: (entry, text, intent) => fillInput(entry, text, intent, deps.callModel, deps.model),
-    findMarket: (text) => findLiveMarket(text, new Date()),
-    readEvent: createEventReader(),
+    // While Polymarket is hidden, no request is matched to a Polymarket market.
+    ...(visibility?.polymarketHidden ? {} : { findMarket: (text: string) => findLiveMarket(text, new Date()), readEvent: createEventReader() }),
+    hiddenCategories: visibility?.hiddenCategories,
     feeBps: deps.feeBps,
     feeMin: deps.feeMin,
     feeAddress: { "arc-testnet": deps.testnetFeeAddress, arc: deps.outside?.feeAddress ?? null },
@@ -137,4 +143,14 @@ export function approvalsByNetwork(testnet: HireService, outside: HireService | 
       completeWithdraw: async (token) => (await pick(token))?.wallets.completeWithdraw(token) ?? { ok: false, code: "outside_off" },
     },
   };
+}
+
+/// The outside catalog without the services Agon hides; the refresh and status pass through.
+export function withoutHiddenOutside<S extends RouteSource>(source: S, visibility: Visibility | undefined): S {
+  if (!visibility?.polymarketHidden) return source;
+  const keep = (list: CatalogEntry[]) => list.filter((e) => !visibility.hidesOutside(e));
+  const wrapped = Object.create(source) as S;
+  wrapped.search = (q) => source.search(q).then(keep);
+  if (source.all) wrapped.all = () => source.all!().then(keep);
+  return wrapped;
 }

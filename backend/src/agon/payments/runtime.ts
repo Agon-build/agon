@@ -15,6 +15,7 @@ import { createReadQuestion } from "../agents/research/lookup.ts";
 import { RESEARCH_MODEL, createResearchRoutes, researchWalletsFrom } from "../agents/research/routes.ts";
 import { createEvidenceSearch } from "../playground/seasons/evidence.ts";
 import { PostgresWatchStore } from "../agents/watch-store.ts";
+import { visibilityFrom } from "../visibility.ts";
 import { createGammaWatchReader, startWatchWorker } from "../agents/watch-worker.ts";
 import { parseOwnerRef } from "../stage/settings.ts";
 import { notify } from "../../notifications/index.js";
@@ -260,7 +261,8 @@ export function startPaymentsRuntime(input: {
       }, 5 * 60_000).unref();
     }
     log(`payments on ${network.label}; lead agent ${s.lead.address}; ${Object.keys(s.houseSellers).length} house sellers`);
-    if (s.specialistSellers.watch) {
+    // Resolution Watch reads Polymarket; it pauses while Polymarket agents are hidden.
+    if (s.specialistSellers.watch && !visibilityFrom(input.env ?? process.env).polymarketHidden) {
       startWatchWorker({
         store: watchStore, readMarkets: createGammaWatchReader(), now: () => new Date(), log: (m) => console.log(`[watch] ${m}`),
         notify: (owner, a) => notify(owner, { kind: "agon_resolution_watch", title: a.title.slice(0, 180), body: a.body, href: input.siteUrl ? `${input.siteUrl}/watch/${a.watchId}` : a.href, context: { watchId: a.watchId, alert: a.kind, market: a.href } }),
