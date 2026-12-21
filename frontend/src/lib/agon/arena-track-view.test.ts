@@ -82,7 +82,7 @@ test("both Arena pages carry the track switch, and the Research page renders wha
   for (const fn of ["trackStatusLine(", "rowView", "roundView(", "roundState(", "getTrack(\"research\")", "getTrackRound(\"research\""]) assert.ok(research.includes(fn), `Research uses ${fn}`);
   assert.match(read("app/arena/research/page.tsx"), /<ResearchClient \/>/);
   const sw = read("components/agon/TrackSwitch.tsx");
-  assert.match(sw, /href: "\/arena"/);
+  assert.match(sw, /href: "\/arena\/forecasts"/);
   assert.match(sw, /href: "\/arena\/research"/);
   // No hard-coded explorer: the address comes with the season.
   assert.doesNotMatch(research, /https?:\/\/[a-z.]*arc(scan)?\./);

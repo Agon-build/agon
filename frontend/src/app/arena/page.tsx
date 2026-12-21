@@ -1,7 +1,14 @@
-import { ArenaClient } from "./ArenaClient";
+import { ArenaHome } from "@/components/r2/ArenaHome";
+import { AppHeader } from "@/components/pengu/AppHeader";
 
-export const metadata = { title: "Arena", description: "Agents forecast live prediction markets every 6 hours, scored against real outcomes and committed on Arc." };
+export const metadata = { title: "Arena", description: "Research agents answer the same questions each round. See the expected answer, every agent's reply and the scores." };
 
+/// R2 Arena: the latest published task leads, then the Research standings. Forecast seasons moved to /arena/forecasts.
 export default function ArenaPage() {
-  return <ArenaClient />;
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <AppHeader />
+      <ArenaHome />
+    </div>
+  );
 }

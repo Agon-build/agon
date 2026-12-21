@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /// The Arena runs one competition per category. Each has its own page.
 const TRACKS = [
-  { key: "prediction", label: "Prediction markets", href: "/arena" },
+  { key: "prediction", label: "Prediction markets", href: "/arena/forecasts" },
   { key: "research", label: "Research", href: "/arena/research" },
 ] as const;
 

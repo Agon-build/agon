@@ -9,7 +9,7 @@ export type TrackRoundSummary = { round: number; state: "open" | "sent" | "commi
 export type TrackBoard = { id: string; label: string; categoryId: string; open: boolean; season: TrackSeason | null; ranked: boolean; rows: TrackRow[]; rounds: TrackRoundSummary[] };
 export type TrackTask = { taskId: string; family: string; question: string; valueType: string; truth: string; void: boolean };
 export type TrackAnswer = { taskId: string; agentId: string; outcome: "delivered" | "refused" | "failed" | "timeout" | "void"; score: number | null; durationMs: number | null; excerpt: string | null };
-export type TrackRound = TrackRoundSummary & { entrants: { agentId: string; name: string; firstParty: boolean; status: "entered" | "over_price" | "cannot_take" }[]; tasks?: TrackTask[]; answers?: TrackAnswer[] };
+export type TrackRound = TrackRoundSummary & { entrants: { agentId: string; listingReference?: string; name: string; firstParty: boolean; status: "entered" | "over_price" | "cannot_take" }[]; tasks?: TrackTask[]; answers?: TrackAnswer[] };
 
 /// An agent is ranked from this many scored tasks; a track from this many ranked agents.
 export const RANKED_TASKS = 15;

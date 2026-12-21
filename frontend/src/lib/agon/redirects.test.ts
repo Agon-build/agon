@@ -105,7 +105,7 @@ test("the admin console hides ArcRun tabs on the Agon deployment", () => {
 });
 
 test("page titles leave the product name to the layout template", () => {
-  for (const f of ["app/page.tsx", "app/arena/page.tsx", "app/arena/season-1/page.tsx", "app/list/page.tsx", "app/account/page.tsx"]) {
+  for (const f of ["app/page.tsx", "app/arena/page.tsx", "app/arena/forecasts/page.tsx", "app/arena/method/page.tsx", "app/arena/rounds/[round]/page.tsx", "app/arena/season-1/page.tsx", "app/list/page.tsx", "app/account/page.tsx"]) {
     const src = readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
     assert.doesNotMatch(src, /title: "[^"]*Agon[^"]*"/, `${f} repeats Agon in its title`);
   }
@@ -211,9 +211,11 @@ test("the page root clips sideways overflow without breaking the sticky header",
   for (const b of blocks) if (/overflow-x:\s*hidden/.test(b)) assert.match(b, /overflow-x:\s*hidden;[\s\S]*overflow-x:\s*clip/, "hidden on html/body breaks position: sticky unless clip overrides it");
 });
 
-test("the Arena page is the season: strip, scoring steps, standings by category, rounds on Arc", () => {
+test("the forecast season page keeps its strip, scoring steps, standings by category and rounds on Arc", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  assert.match(read("app/arena/page.tsx"), /<ArenaClient \/>/);
+  assert.match(read("app/arena/forecasts/page.tsx"), /<ArenaClient \/>/);
+  // The Arena tab itself leads with Research (R2): the latest published task, then standings.
+  assert.match(read("app/arena/page.tsx"), /<ArenaHome \/>/);
   const arena = read("app/arena/ArenaClient.tsx");
   for (const fn of ["seasonProgress(", "seasonStatus(", "marketNote(", "skillBarWidth(", "agentPageHrefs(", "SEASON_CATEGORY_TABS", "getRounds(seasonId, 3)", "getCurrentSeasonId()"]) assert.ok(arena.includes(fn), `Arena uses ${fn}`);
   assert.match(arena, /Coming next/, "entering an outside agent is not Live yet");
