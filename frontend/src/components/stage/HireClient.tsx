@@ -6,7 +6,6 @@ import { CategorySelect } from "@/components/stage/CategorySelect";
 import { LiveMarkets } from "@/components/stage/LiveMarkets";
 import { ChoiceList } from "@/components/stage/ChoiceList";
 import { Composer } from "@/components/stage/Composer";
-import { PhaseRail } from "@/components/stage/PhaseRail";
 import { RatePanel } from "@/components/stage/RatePanel";
 import { Pager } from "@/components/redesign/Pager";
 import { Arrow, R2Button, R2Notice, R2Row } from "@/components/r2/ui";
@@ -16,7 +15,6 @@ import { RunView } from "@/components/stage/RunView";
 import { StageShell } from "@/components/stage/StageShell";
 import { TermsPanel } from "@/components/stage/TermsPanel";
 import { TopUpPanel } from "@/components/stage/TopUpPanel";
-import { WalletStrip } from "@/components/stage/WalletStrip";
 import { HomeChoices } from "@/components/r2/HomeChoices";
 import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useNow } from "@/components/stage/useNow";
@@ -30,7 +28,7 @@ import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/rou
 import { amount, clarifyFor, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
-import { hireLabel, hireStateText, isTerminal, phaseStep } from "@/lib/agon/stage-view";
+import { hireLabel, hireStateText, isTerminal } from "@/lib/agon/stage-view";
 
 type Quote = Extract<AskResponse, { ok: true }>;
 /// Agon's pick for a request, before the exact price is asked for.
@@ -240,9 +238,7 @@ export function HireClient() {
   const shown = live && mode.kind === "run" && mode.paying && live.phase === "quoted" ? { ...live, phase: "paying" as const } : live;
   const question = mode.kind === "idle" ? null : mode.kind === "run" ? (mode.question ?? live?.question ?? null) : mode.question;
   const heading = hireHeading(question, live?.receipt?.label ?? agentName ?? null);
-  // Ask, Choose, Pay, Answer: the price and any top-up or terms are the Pay step.
-  const step = mode.kind === "idle" || mode.kind === "quoting" ? 0 : mode.kind === "run" ? phaseStep(shown?.phase ?? "paying") : mode.kind === "quote" || (mode.kind === "refused" && (mode.code === "terms_required" || Boolean(shortOf))) ? 2 : 1;
-  // The mainnet wallet strip shows while a mainnet service is on screen.
+  // Real money is named in the top bar while a mainnet service is on screen.
   const onMainnet = mainnetInView({
     kind: mode.kind,
     ...(mode.kind === "routed" ? { pickNetwork: mode.pick.network } : {}),
@@ -250,7 +246,13 @@ export function HireClient() {
     ...(mode.kind === "refused" ? { network: mode.network } : {}),
     ...(mode.kind === "run" ? { mainnet: mode.mainnet || live?.network === "Arc" } : {}),
   });
-  const working = mode.kind === "run" && (shown ? shown.phase === "paying" || shown.phase === "working" : true);
+  // Back goes one step: payment to the agent card, the agent card to the choices, else Home.
+  const goBack = () => {
+    if (mode.kind === "quote" && mode.back) return setMode({ ...mode.back, busy: false });
+    if (mode.kind === "routed" && mode.choices) return setMode(mode.choices);
+    if (mode.kind === "refused" && mode.back) return setMode(mode.back.choices ?? { ...mode.back, busy: false });
+    reset();
+  };
 
   const direct = Boolean(agentRef);
   const backLabel = mode.kind === "routed" && mode.choices ? "Back to choices" : "Cancel";
@@ -262,9 +264,15 @@ export function HireClient() {
   return (
     <StageShell network={config?.network ?? null} preview={config?.preview}>
       <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
-        {canAct && wallet && !onMainnet ? <WalletStrip wallet={wallet} onChanged={refreshWallet} /> : null}
-        {canAct && mainnetWallet && onMainnet ? <WalletStrip wallet={mainnetWallet} onChanged={refreshMainnet} /> : null}
-        {!start || agentRef ? <div className="mt-6"><PhaseRail step={step} working={working} /></div> : null}
+        {/* R2 top bar (frames pay 41:2015, pending 41:2115, result 41:2169): Back, and which money this is. */}
+        {!start || agentRef ? (
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <button type="button" onClick={goBack} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
+              <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 12H6M11.5 6 5.5 12l6 6" /></svg>
+            </button>
+            <span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{onMainnet ? "Real money" : "Test money"}</span>
+          </div>
+        ) : null}
 
         {start ? (
           agentRef ? (

@@ -264,8 +264,10 @@ test("audit: the app opens on the product, and pages show each thing once", () =
   assert.match(agents, /agentCounts\(shown, scored\)/, "the header counts are live figures");
   assert.match(agents, /i\.status !== "Delisted"/, "paused agents stay visible");
   const hire = read("components/stage/HireClient.tsx");
-  // 2026-11-07: the approved Hire design (Figma 8:72) shows Ask, Choose, Pay, Answer from the first screen.
-  assert.match(hire, /<div className="mt-6"><PhaseRail step=\{step\}/, "the progress rail shows the four steps from the start");
+  // 2026-12-21: the R2 Hire frames (pay 41:2015, result 41:2169) drop the step rail and the wallet strip for a
+  // Back arrow and the money label; the owner chose to follow the frames.
+  assert.doesNotMatch(hire, /<PhaseRail|<WalletStrip/, "no step rail or wallet strip on Hire");
+  assert.match(hire, /aria-label="Back"/, "every Hire step after Home has a Back arrow");
   assert.doesNotMatch(hire, /MoneyFlow/, "no empty money panel before a payment exists");
   assert.match(hire, /<TopUpPanel/, "a short wallet is topped up in the action panel");
   const detail = read("app/agents/[id]/page.tsx");
