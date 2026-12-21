@@ -37,7 +37,7 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
     <section aria-labelledby="route-heading" className="stage-print rounded-[20px] border border-[color:var(--r2-stroke)] p-5">
       <p className="text-[13px] text-[color:var(--r2-muted)]">{field ? "One more detail" : outside ? "Outside service" : heading}</p>
       <h2 id="route-heading" className="mt-1 break-words text-[24px] font-bold leading-[30px] text-ink">{pick.name}</h2>
-      <p className="mt-1 text-[15px] text-[color:var(--r2-muted)]">{outside ? `${sourceLabel(pick)}  ·  Agon hasn't tested this service.` : sourceLabel(pick)}</p>
+      <p className="mt-1 text-[15px] text-[color:var(--r2-muted)]">{sourceLabel(pick)}</p>
       {pick.reason ? <p className="mt-3 text-[15px] leading-[22px] text-ink">{pick.reason}</p> : pick.description ? <p className="mt-3 line-clamp-3 text-[15px] leading-[22px] text-ink">{pick.description}</p> : null}
       {note ? <p className="mt-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{note}</p> : null}
 
