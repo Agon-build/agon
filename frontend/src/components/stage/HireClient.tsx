@@ -9,7 +9,7 @@ import { Composer } from "@/components/stage/Composer";
 import { PhaseRail } from "@/components/stage/PhaseRail";
 import { RatePanel } from "@/components/stage/RatePanel";
 import { Pager } from "@/components/redesign/Pager";
-import { TagButton } from "@/components/redesign/TagButton";
+import { Arrow, R2Button, R2Notice, R2Row } from "@/components/r2/ui";
 import { QuoteCard } from "@/components/stage/QuoteCard";
 import { RouteCard } from "@/components/stage/RouteCard";
 import { RunView } from "@/components/stage/RunView";
@@ -27,10 +27,10 @@ import { presentListing } from "@/lib/agon/catalog";
 import { getListing, inspectManifest } from "@/lib/agon/client";
 import { canAfford } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
-import { clarifyFor } from "@/lib/agon/explore-r2";
+import { amount, clarifyFor, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
-import { hireLabel, hireStateText, phaseStep } from "@/lib/agon/stage-view";
+import { hireLabel, hireStateText, isTerminal, phaseStep } from "@/lib/agon/stage-view";
 
 type Quote = Extract<AskResponse, { ok: true }>;
 /// Agon's pick for a request, before the exact price is asked for.
@@ -42,7 +42,7 @@ type Mode =
   | { kind: "quoting"; question: string }
   | Choices
   | Routed
-  | { kind: "quote"; question: string; quote: Quote }
+  | { kind: "quote"; question: string; quote: Quote; back?: Routed }
   | { kind: "refused"; question: string; maxPrice: string | null; code: string; amount?: string; network?: "arc-testnet" | "arc"; back?: Routed; note?: string | null }
   | { kind: "run"; jobId: string; question: string | null; paying: boolean; confirmError: string | null; mainnet: boolean };
 
@@ -141,7 +141,7 @@ export function HireClient() {
     setMode({ ...r, busy: true });
     try {
       const quote = await quoteRoute(r.routeId, r.pick.reference, Object.keys(r.answers).length > 0 ? r.answers : undefined);
-      if (quote.ok) setMode({ kind: "quote", question: r.question, quote });
+      if (quote.ok) setMode({ kind: "quote", question: r.question, quote, back: r });
       else if (quote.code === "missing_input") setMode({ ...r, missing: quote.missing ?? [], prompt: quote.question ?? null });
       // A refusal one detail fixes (Quote compare's currency or quantity) asks for it here; nothing was charged.
       else if (quote.code && clarifyFor(quote.code)) setMode({ ...r, missing: [clarifyFor(quote.code)!.field], prompt: clarifyFor(quote.code)!.question });
@@ -308,7 +308,7 @@ export function HireClient() {
                 {heading.lines.map((line, i) => <li key={i}>{line}</li>)}
               </ul>
             ) : null}
-            <div className={`mt-6 grid gap-6 ${hasPanel ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""}`}>
+            <div className={`mt-6 grid gap-6 ${hasPanel && listed ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""}`}>
               <div className="min-w-0">
                 {listed ? (
                   <ChoiceList
@@ -317,19 +317,22 @@ export function HireClient() {
                   />
                 ) : null}
                 {mode.kind === "refused" && !shortOf && mode.code !== "terms_required" ? (
-                  <div role="alert" className="stage-print border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-6">
-                    <p className="text-base leading-7 text-ink">{askRefusalText(mode.code, mode.amount)}</p>
-                    {mode.note ? <p className="mt-2 text-sm leading-6 text-ink-2">{mode.note}</p> : null}
+                  // R2 key "notpaid" (frame 41:5989): what stopped, in one sentence, then the way on.
+                  <div className="stage-print">
+                    <R2Notice tone="attention" role="alert" title={refusalTitle(mode.code)}>
+                      {askRefusalText(mode.code, mode.amount)}
+                      {mode.note ? <span className="mt-2 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{mode.note}</span> : null}
+                    </R2Notice>
                     {mode.code === "unauthorized" && !me ? <div className="mt-4"><LoginButton /></div> : null}
-                    <button type="button" onClick={reset} className="mt-4 min-h-11 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">Describe something else</button>
+                    <div className="mt-6 grid gap-2">
+                      {mode.back ? <R2Button onClick={() => setMode(mode.back!.choices ?? { ...mode.back!, busy: false })}>{mode.back.choices ? "Compare agents" : "Back"} <Arrow /></R2Button> : null}
+                      <R2Button variant={mode.back ? "text" : "primary"} onClick={reset}>Describe something else</R2Button>
+                    </div>
                   </div>
-                ) : null}
-                {!listed && hasPanel ? (
-                  <button type="button" onClick={reset} className="min-h-11 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">Describe something else</button>
                 ) : null}
               </div>
               {hasPanel ? (
-                <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+                <div className={listed ? "min-w-0 lg:sticky lg:top-6 lg:self-start" : "min-w-0 max-w-[640px]"}>
                   {mode.kind === "routed" ? (
                     <RouteCard
                       pick={mode.pick} alternatives={mode.alternatives} question={mode.prompt} missing={mode.missing} busy={mode.busy} note={mode.note}
@@ -339,7 +342,13 @@ export function HireClient() {
                       cancelLabel={backLabel}
                     />
                   ) : null}
-                  {mode.kind === "quote" ? <QuoteCard quote={mode.quote} nowMs={now} paying={false} direct={direct} onPay={() => void pay(mode.quote, mode.question)} onCancel={reset} /> : null}
+                  {mode.kind === "quote" ? (
+                    <QuoteCard
+                      quote={mode.quote} nowMs={now} paying={false} direct={direct} available={(onMainnet ? mainnetWallet : wallet)?.balance ?? null}
+                      onPay={() => void pay(mode.quote, mode.question)} onCancel={reset}
+                      onRefresh={mode.back ? () => void quoteRouted(mode.back!) : undefined}
+                    />
+                  ) : null}
                   {mode.kind === "refused" && mode.code === "terms_required" ? <TermsPanel onAccepted={() => retry(mode)} onCancel={reset} /> : null}
                   {shortOf ? <TopUpPanel wallet={shortWallet} price={shortOf} onFunded={shortMainnet ? refreshMainnet : refreshWallet} onCancel={reset} /> : null}
                 </div>
@@ -350,27 +359,32 @@ export function HireClient() {
 
         {mode.kind === "run" ? (
           <div className="mt-10">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">{shown?.phase === "answered" ? "Answer" : "Your hire"}</p>
-            <h1 className="mt-2 break-words text-balance text-[clamp(1.5rem,2.6vw,2rem)] font-medium leading-tight tracking-[-.02em] text-ink">
-              {heading.title ?? question ?? "Your hire"}
-            </h1>
+            {/* R2 keys "pending" (41:2115) and "result" (41:2169). */}
+            <h1 className="break-words text-balance text-[32px] font-bold leading-[36px] tracking-[-0.01em] text-ink">{runTitle(shown?.phase)}</h1>
+            <p className="mt-2 break-words text-[16px] leading-[22px] text-[color:var(--r2-muted)]">
+              {[shown?.receipt?.label, heading.title ?? question].filter(Boolean).join("  ·  ") || "Your hire"}
+            </p>
             {heading.lines && shown?.phase !== "answered" ? (
-              <ul className="mt-3 space-y-1 break-all font-mono text-[13px] leading-6 text-ink-2">
+              <ul className="mt-3 space-y-1 break-all text-[13px] leading-6 text-[color:var(--r2-muted)]">
                 {heading.lines.map((line, i) => <li key={i}>{line}</li>)}
               </ul>
             ) : null}
             {showConfirmError(mode.confirmError, shown?.phase) ? (
-              <p role="alert" className="mt-6 border-l-2 border-[color:var(--err)] pl-3 text-sm leading-6 text-ink">{confirmFailureText(mode.confirmError!)}</p>
+              <div className="mt-6"><R2Notice tone="error" role="alert" title="Payment not sent">{confirmFailureText(mode.confirmError!)}</R2Notice></div>
             ) : null}
             <div className="mt-6">
-              {shown ? <RunView live={shown} /> : <p className="text-sm text-ink-3">{liveError ? "Agon could not load this job." : "Loading the job."}</p>}
+              {shown ? <RunView live={shown} /> : <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{liveError ? "Agon could not load this job." : "Loading the job."}</p>}
             </div>
             {live && live.phase === "answered" && !live.preview ? <RatePanel jobId={live.jobId} agent={live.receipt?.label ?? null} /> : null}
             {live ? (
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <TagButton onClick={reset}>Ask something else</TagButton>
-                <TagButton variant="ghost" href={`/r/${live.jobId}`}>Full receipt</TagButton>
-                {live.answer ? <a href="/arena" className="inline-flex min-h-11 items-center px-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 hover:text-accent">Arena leaderboard →</a> : null}
+              <div className="mx-auto mt-6 max-w-[640px]">
+                <R2Row href={`/r/${live.jobId}`} icon={<ReceiptIcon />} tone="ok" title="View receipt" detail={live.receipt?.price ? `Paid ${amount(live.receipt.price) ?? live.receipt.price} ${unitFor(live.network)}` : "Every payment for this job"} />
+                {live.phase === "answered" && !live.preview ? <R2Row href="#rate" icon={<PenIcon />} tone="action" title="Rate this answer" detail="Share how useful it was" /> : null}
+                {!isTerminal(live.phase) ? <p className="mt-4 text-[15px] leading-[22px] text-ink">You can leave this page. Open My work to check again.</p> : null}
+                <div className="mt-6 grid gap-2">
+                  <R2Button onClick={reset}>Ask something else <Arrow /></R2Button>
+                  <R2Button variant="text" href="/work">Go to My work</R2Button>
+                </div>
               </div>
             ) : null}
           </div>
@@ -404,6 +418,31 @@ export function HireClient() {
       </div>
     </StageShell>
   );
+}
+
+/// The run screen's title follows the job, not the request.
+function runTitle(phase: string | undefined): string {
+  if (phase === "answered") return "Your answer";
+  if (phase === "paying" || phase === "quoted") return "Checking payment";
+  if (phase === "working") return "Working on it";
+  if (phase === "refunded") return "Refunded";
+  if (phase === "failed") return "Not delivered";
+  return "Your hire";
+}
+
+/// The status word over a refusal; the sentence under it says what happened.
+function refusalTitle(code: string): string {
+  if (code === "unauthorized") return "Sign in to continue";
+  if (code === "no_match") return "No agent for this yet";
+  if (code === "over_your_max" || code === "over_per_payment" || code === "over_daily") return "Payment declined";
+  return "Nothing was charged";
+}
+
+function ReceiptIcon() {
+  return <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>;
+}
+function PenIcon() {
+  return <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 20 4-1 11-11-3-3L5 16zM14 6l3 3" /></svg>;
 }
 
 const STATE_DOT: Record<string, string> = { delivered: "bg-[color:var(--ok)]", refunded: "bg-[color:var(--warn)]", failed: "bg-[color:var(--err)]" };

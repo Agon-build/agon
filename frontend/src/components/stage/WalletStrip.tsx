@@ -19,19 +19,19 @@ export function WalletStrip({ wallet, onChanged }: { wallet: StageWallet; onChan
   const [copied, setCopied] = useState(false);
 
   return (
-    <section aria-label="Your agent wallet" className="border border-[color:var(--hairline-strong)] bg-canvas-2">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3 px-4 py-3 sm:px-5">
+    <section aria-label="Your agent wallet" className="rounded-[20px] bg-[color:var(--r2-soft)]">
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-3 px-5 py-4">
         <Fact label="Agent wallet">
-          <button type="button" className="min-h-11 text-ink underline decoration-[color:var(--hairline-strong)] underline-offset-4 hover:text-accent sm:min-h-0" onClick={() => { void navigator.clipboard?.writeText(wallet.address); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
+          <button type="button" className="-my-2 inline-flex min-h-11 items-center text-ink underline decoration-[color:var(--r2-edge)] underline-offset-4 hover:text-[color:var(--r2-action)]" onClick={() => { void navigator.clipboard?.writeText(wallet.address); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
             {copied ? "Copied" : shortHash(wallet.address)}<span className="sr-only">, copy the full address</span>
           </button>
         </Fact>
-        <Fact label="Balance"><span title={wallet.balance ? `${wallet.balance} USDC` : undefined}>{cents(wallet.balance)} USDC</span></Fact>
+        <Fact label="Balance"><span title={wallet.balance ? `${wallet.balance} USDC` : undefined}>{cents(wallet.balance)} {wallet.testnet ? "test USDC" : "USDC"}</span></Fact>
         <Fact label="Left today">{wallet.leftToday} of {wallet.daily}</Fact>
         <Fact label="Network">{moneyLine(wallet.networkId) ?? moneyLine(wallet.network) ?? wallet.network}</Fact>
-        {wallet.frozen ? <span className="pb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[color:var(--err)]">Frozen</span> : null}
+        {wallet.frozen ? <span className="pb-1 text-[13px] font-semibold text-[color:var(--r2-error)]">Frozen</span> : null}
         <span className="ml-auto self-center">
-          <TagButton size="sm" variant="ghost" onClick={() => setOpen("add")}>Manage</TagButton>
+          <button type="button" onClick={() => setOpen("add")} className="inline-flex min-h-11 items-center rounded-[12px] px-3 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action-focus)]">Manage</button>
         </span>
       </div>
       {open ? <ManageSheet wallet={wallet} tab={open} onTab={setOpen} onClose={() => setOpen(null)} onChanged={onChanged} /> : null}
@@ -42,8 +42,8 @@ export function WalletStrip({ wallet, onChanged }: { wallet: StageWallet; onChan
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{label}</p>
-      <div className="mt-1 break-all font-mono text-[13px] tabular-nums text-ink">{children}</div>
+      <p className="text-[13px] text-[color:var(--r2-muted)]">{label}</p>
+      <div className="r2-num mt-1 break-all text-[15px] font-medium text-ink">{children}</div>
     </div>
   );
 }

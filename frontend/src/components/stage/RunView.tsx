@@ -7,12 +7,19 @@ import { LedgerTape } from "./LedgerTape";
 import { MoneyFlow } from "./MoneyFlow";
 import { ProbabilityDuel } from "./ProbabilityDuel";
 
-function Notice({ eyebrow, title, body }: { eyebrow: string; title: string; body: string }) {
+/// R2 status callout (frames pending 41:2115, rejected 41:4371): the status word in the tone's
+/// colour, then one plain sentence. Colour is never the only signal.
+const NOTICE_TONE = {
+  attention: { ink: "var(--r2-attention)", surface: "var(--r2-attention-surface)" },
+  waiting: { ink: "var(--r2-waiting)", surface: "var(--r2-waiting-surface)" },
+  error: { ink: "var(--r2-error)", surface: "var(--r2-error-surface)" },
+} as const;
+function Notice({ tone, eyebrow, title, body }: { tone: keyof typeof NOTICE_TONE; eyebrow: string; title: string; body: string }) {
   return (
-    <section className="stage-print border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-7">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">{eyebrow}</p>
-      <h2 className="mt-3 max-w-[18ch] break-words text-3xl font-medium leading-tight tracking-[-.03em] text-ink sm:text-4xl">{title}</h2>
-      <p className="mt-4 max-w-[52ch] text-sm leading-6 text-ink-2">{body}</p>
+    <section role="status" className="stage-print rounded-[20px] p-5" style={{ background: NOTICE_TONE[tone].surface }}>
+      <p className="text-[16px] font-semibold leading-[22px]" style={{ color: NOTICE_TONE[tone].ink }}>{eyebrow}</p>
+      <h2 className="mt-1 break-words text-[20px] font-bold leading-[26px] text-ink">{title}</h2>
+      <p className="mt-2 text-[15px] leading-[22px] text-ink">{body}</p>
     </section>
   );
 }
@@ -267,11 +274,11 @@ export function RunView({ live }: { live: LiveView }) {
         {live.warning ? <AnswerWarning warning={live.warning} /> : null}
         {live.answer ? <ProbabilityDuel answer={live.answer} /> : null}
         {routed ? <RoutedAnswer view={routed} /> : null}
-        {live.phase === "refunded" ? <Notice eyebrow="Refunded" title="No forecast this time" body={`${failureText(live.failure)} Your payment was refunded; the refund transaction is in the money flow.`} /> : null}
-        {live.phase === "failed" ? <Notice eyebrow="Not delivered" title="The job did not finish" body={failureText(live.failure)} /> : null}
-        {live.phase === "quoted" ? <Notice eyebrow="Not paid" title="This quote was not paid" body="Nothing was charged. Ask again for a fresh price." /> : null}
+        {live.phase === "refunded" ? <Notice tone="attention" eyebrow="Refunded" title="No answer this time" body={`${failureText(live.failure)} Your payment was refunded; the refund transaction is in the money flow.`} /> : null}
+        {live.phase === "failed" ? <Notice tone="error" eyebrow="Not delivered" title="The job did not finish" body={failureText(live.failure)} /> : null}
+        {live.phase === "quoted" ? <Notice tone="attention" eyebrow="Nothing was charged" title="This quote was not paid" body="Nothing was charged. Ask again for a fresh price." /> : null}
         {!isTerminal(live.phase) ? (
-          <Notice eyebrow={live.phase === "paying" ? "Paying" : "Working"} {...workingNotice(live.phase === "paying" ? "paying" : "working", live.receipt)} />
+          <Notice tone={live.phase === "paying" ? "attention" : "waiting"} eyebrow={live.phase === "paying" ? "No action needed" : "Working"} {...workingNotice(live.phase === "paying" ? "paying" : "working", live.receipt)} />
         ) : null}
         {live.haggle.length > 0 ? <HaggleTape steps={live.haggle} seller={forecaster} /> : null}
       </div>

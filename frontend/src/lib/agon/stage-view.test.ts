@@ -52,10 +52,10 @@ test("the money flow names where the hired service comes from", () => {
 
 test("the working notice names the hired service on a routed job and the lead agent on a Lead job", () => {
   assert.deepEqual(workingNotice("paying", receipt), { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." });
-  assert.deepEqual(workingNotice("working", { ...receipt, source: "lead" }), { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears on the right as it lands." });
+  assert.deepEqual(workingNotice("working", { ...receipt, source: "lead" }), { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears in the payment panel as it lands." });
   const circle: ReceiptNode = { ...receipt, label: "LoneStarOracle", source: "circle", children: [] };
   assert.deepEqual(workingNotice("paying", circle), { title: "Paying LoneStarOracle", body: "Your payment is settling on Arc. LoneStarOracle starts the moment it lands." });
-  assert.deepEqual(workingNotice("working", circle), { title: "LoneStarOracle is working", body: "Your request is with LoneStarOracle. The answer appears here when it arrives, and the payment is on the right." });
+  assert.deepEqual(workingNotice("working", circle), { title: "LoneStarOracle is working", body: "Your request is with LoneStarOracle. The answer appears here when it arrives, and the payment is in the payment panel." });
   assert.equal(workingNotice("working", null).title, "Agents at work");
 });
 

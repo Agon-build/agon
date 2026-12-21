@@ -58,12 +58,12 @@ export function workingNotice(phase: "paying" | "working", receipt: ReceiptNode 
   if (!receipt || (receipt.source ?? "lead") === "lead") {
     return phase === "paying"
       ? { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." }
-      : { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears on the right as it lands." };
+      : { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears in the payment panel as it lands." };
   }
   const name = receipt.label;
   return phase === "paying"
     ? { title: `Paying ${name}`, body: `Your payment is settling on Arc. ${name} starts the moment it lands.` }
-    : { title: `${name} is working`, body: `Your request is with ${name}. The answer appears here when it arrives, and the payment is on the right.` };
+    : { title: `${name} is working`, body: `Your request is with ${name}. The answer appears here when it arrives, and the payment is in the payment panel.` };
 }
 
 export function ledgerRows(events: StageEvent[], startedAt: string | null): LedgerRow[] {
