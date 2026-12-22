@@ -2,38 +2,43 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { AgentsBoard } from "@/components/agon/CategoryLeaderboard";
-import { ListingCard } from "@/components/agon/ListingCard";
+import { ExploreIcon, type ExploreIconName } from "@/components/r2/ExploreIcons";
+import { Chevron, R2Button, R2Inline, R2Notice, R2Page, R2Row, R2Section } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
-import { Footer } from "@/components/redesign/Footer";
-import { TagButton } from "@/components/redesign/TagButton";
-import { agentCounts } from "@/lib/agon/agents-layout";
-import { AGON_CATEGORIES, listingSearchMatch, presentListing } from "@/lib/agon/catalog";
+import { agentCounts, isPaused } from "@/lib/agon/agents-layout";
+import type { AgentActivity } from "@/lib/agon/card-facts";
+import { AGON_CATEGORIES } from "@/lib/agon/catalog";
 import { AGON_PREVIEW_MODE, inspectManifest, listListings } from "@/lib/agon/client";
-import { cardExtras, sortForCards, type AgentActivity } from "@/lib/agon/card-facts";
+import { directoryCounts, directoryGroups, type DirectorySort, type ServiceFile } from "@/lib/agon/directory-r2";
+import { unitFor } from "@/lib/agon/explore-r2";
 import { marketEmptyState } from "@/lib/agon/market-empty";
+import { networkHref } from "@/lib/agon/network";
 import { getCardScores } from "@/lib/agon/scores-api";
 import { getAgentActivity } from "@/lib/agon/stage";
 import type { AgonListing } from "@/lib/agon/types";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 
 const PAGE_SIZE = 100;
-type Sort = "score" | "price";
+/// The list waits this long for scores, so rows do not jump between groups; then it shows without them.
+const SCORES_WAIT_MS = 4000;
+const ICON: Record<string, ExploreIconName> = { "1": "globe", "2": "chart", "3": "search", "4": "sparkle", "5": "play", "6": "pen", "7": "code", "8": "check", "9": "briefcase" };
+const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]";
 
-export default function AgentsPage() {
+/// Every agent listed on Agon. It has no frame; the rows follow "Choose an agent" (41:1699).
+export default function AllAgentsPage() {
   const { networkKey } = useAgonNetwork();
   const [items, setItems] = useState<AgonListing[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loadingNext, setLoadingNext] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("score");
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
-  const [searchState, setSearchState] = useState<"idle" | "loading" | "ready">("idle");
-  const inspected = useRef(new Set<string>());
-  const [scores, setScores] = useState<{ network: string; byAgentId: Map<string, number | null> } | null>(null);
+  const [sort, setSort] = useState<DirectorySort>("score");
+  const [attempt, setAttempt] = useState(0);
+  const [files, setFiles] = useState<ReadonlyMap<string, ServiceFile>>(new Map());
+  const asked = useRef(new Set<string>());
+  // undefined while scores load, null when they could not be read.
+  const [scores, setScores] = useState<Map<string, number | null> | null | undefined>(undefined);
   const [activity, setActivity] = useState<{ network: string; agents: Record<string, AgentActivity> } | null>(null);
 
   useEffect(() => {
@@ -41,227 +46,179 @@ export default function AgentsPage() {
     setQuery(params.get("q")?.trim() ?? "");
     const wanted = params.get("category");
     if (wanted && AGON_CATEGORIES.some((c) => c.id === wanted)) setCategory(wanted);
+    if (params.get("sort") === "price") setSort("price");
   }, []);
 
+  // The filters stay in the address, so Back from an agent returns to the same list.
+  function narrow(next: { q?: string; category?: string; sort?: DirectorySort }) {
+    const q = next.q ?? query, c = next.category ?? category, s = next.sort ?? sort;
+    setQuery(q); setCategory(c); setSort(s);
+    const url = new URL(window.location.href);
+    for (const [key, value] of [["q", q.trim()], ["category", c], ["sort", s === "price" ? s : ""]] as const) {
+      if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, "", url);
+  }
+
   useEffect(() => {
-    let active = true;
+    let live = true;
+    setItems(null); setNextCursor(null); setFailed(false); setMore("idle"); setFiles(new Map()); setScores(undefined);
+    asked.current = new Set();
+    listListings({ limit: PAGE_SIZE, network: networkKey })
+      .then((page) => { if (live) { setItems(page.items); setNextCursor(page.nextCursor); } })
+      .catch(() => { if (live) { setItems([]); setFailed(true); } });
+    return () => { live = false; };
+  }, [networkKey, attempt]);
+
+  // Job totals are extra: without them the rows simply do not mention jobs.
+  useEffect(() => {
+    let live = true;
     setActivity(null);
-    void getAgentActivity().then((out) => { if (active) setActivity(out); }).catch(() => {});
-    return () => { active = false; };
+    getAgentActivity().then((out) => { if (live) setActivity(out); }).catch(() => {});
+    return () => { live = false; };
   }, [networkKey]);
 
-  useEffect(() => {
-    let active = true;
-    setItems(null);
-    setError(null);
-    inspected.current = new Set();
-    void listListings({ limit: PAGE_SIZE, network: networkKey })
-      .then((page) => {
-        if (!active) return;
-        setItems(page.items);
-        setNextCursor(page.nextCursor);
-        setLoadedAt(new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
-      })
-      .catch(() => { if (active) { setItems([]); setError("The agent directory is unavailable right now. Try again in a moment."); } });
-    return () => { active = false; };
-  }, [networkKey, reloadKey]);
-
-  // Scores are extra: if they cannot be read the cards and counts go without them.
   const idsKey = (items ?? []).map((i) => i.agentId).join(",");
   useEffect(() => {
     if (!idsKey) return;
-    let active = true;
+    let live = true;
     const ids = [...new Set(idsKey.split(","))];
-    void getCardScores(ids)
-      .then((rows) => {
-        if (!active) return;
-        const byAgentId = new Map<string, number | null>(ids.map((id) => [id, null]));
-        for (const r of rows) if (r.score !== null) byAgentId.set(r.agentId, Math.max(byAgentId.get(r.agentId) ?? 0, r.score));
-        setScores({ network: networkKey, byAgentId });
+    const late = window.setTimeout(() => { if (live) setScores((cur) => cur === undefined ? null : cur); }, SCORES_WAIT_MS);
+    // One call answers for 100 agents, so a longer list asks in parts.
+    const parts = Array.from({ length: Math.ceil(ids.length / PAGE_SIZE) }, (_, i) => ids.slice(i * PAGE_SIZE, (i + 1) * PAGE_SIZE));
+    Promise.all(parts.map(getCardScores))
+      .then((answers) => {
+        if (!live) return;
+        const rows = answers.flat();
+        const best = new Map<string, number | null>(ids.map((id) => [id, null]));
+        for (const r of rows) if (r.score !== null) best.set(r.agentId, Math.max(best.get(r.agentId) ?? 0, r.score));
+        setScores(best);
       })
-      .catch(() => { if (active) setScores(null); });
-    return () => { active = false; };
-  }, [idsKey, networkKey]);
+      .catch(() => { if (live) setScores(null); })
+      .finally(() => window.clearTimeout(late));
+    return () => { live = false; window.clearTimeout(late); };
+  }, [idsKey]);
 
-  // A search reads service files that are not loaded yet, so it can match what an agent does.
+  // The name, price and description come from each agent's service file when the catalog did not send it.
   useEffect(() => {
-    if (!items || !query.trim()) { setSearchState("idle"); return; }
-    const candidates = items.filter((i) => i.manifest.body === undefined && !inspected.current.has(i.id));
-    if (candidates.length === 0) { setSearchState("ready"); return; }
-    let active = true;
-    for (const c of candidates) inspected.current.add(c.id);
-    setSearchState("loading");
-    void Promise.all(candidates.map(async (c) => {
-      try {
-        const inspection = await inspectManifest(c.manifest.uri, networkKey);
-        if (!inspection.validation.ok || inspection.manifestHash.toLowerCase() !== c.manifest.hash.toLowerCase()) return null;
-        return { id: c.id, body: inspection.body };
-      } catch { return null; }
-    })).then((resolved) => {
-      if (!active) return;
-      const details = new Map(resolved.filter((d): d is { id: string; body: unknown } => d !== null).map((d) => [d.id, d.body]));
-      if (details.size > 0) setItems((cur) => cur?.map((i) => details.has(i.id) ? { ...i, manifest: { ...i.manifest, body: details.get(i.id) } } : i) ?? cur);
-      setSearchState("ready");
-    });
-    return () => { active = false; };
-  }, [items, networkKey, query]);
+    const batch = asked.current;
+    for (const l of items ?? []) {
+      if (l.manifest.body !== undefined || batch.has(l.id)) continue;
+      batch.add(l.id);
+      const keep = (file: ServiceFile) => { if (asked.current === batch) setFiles((cur) => new Map(cur).set(l.id, file)); };
+      inspectManifest(l.manifest.uri, networkKey)
+        .then((r) => keep(!r.validation.ok ? { state: "unread" } : { state: r.manifestHash.toLowerCase() === l.manifest.hash.toLowerCase() ? "ready" : "changed", body: r.body }))
+        .catch(() => keep({ state: "unread" }));
+    }
+  }, [items, networkKey]);
 
-  // Delisted and held listings are not shown; a paused agent stays visible with its note.
+  // Delisted and held listings are not shown; a paused agent stays visible in its own group.
   const shown = useMemo(() => (items ?? []).filter((i) => i.status !== "Delisted" && !i.risk.quarantineReason), [items]);
-  const scoreOf = (i: AgonListing): number | null | undefined => scores && scores.network === networkKey ? scores.byAgentId.get(i.agentId) ?? null : undefined;
-  const scored = scores && scores.network === networkKey ? new Set(shown.filter((i) => scores.byAgentId.get(i.agentId) != null).map((i) => i.agentId)).size : 0;
+  const present = useMemo(() => AGON_CATEGORIES.filter((c) => c.id === category || shown.some((i) => i.category === c.id)), [shown, category]);
+  const scored = scores ? new Set(shown.filter((i) => !isPaused(i) && scores.get(i.agentId) != null).map((i) => i.agentId)).size : 0;
   const counts = agentCounts(shown, scored);
-  const present = useMemo(() => AGON_CATEGORIES.filter((c) => shown.some((i) => i.category === c.id)), [shown]);
-  const boardCategory = category || mostCommonCategory(shown);
+  const loading = items === null || (shown.length > 0 && scores === undefined);
+  const reading = shown.some((i) => i.manifest.body === undefined && !files.has(i.id));
+  const groups = useMemo(() => directoryGroups(shown, {
+    category, query, sort, files, scores: scores ?? null, activity: activity?.network === networkKey ? activity.agents : null,
+  }), [shown, category, query, sort, files, scores, activity, networkKey]);
+  const matches = groups.reduce((n, g) => n + g.rows.length, 0);
+  const filtered = Boolean(query.trim() || category);
+  const empty = marketEmptyState({ loadedCount: shown.length, hasFilters: filtered });
+  const unit = unitFor(networkKey);
 
-  const visible = useMemo(() => {
-    const out = sortForCards(shown).flatMap((item) => {
-      if (category && item.category !== category) return [];
-      const match = listingSearchMatch(item, query);
-      return match.matches ? [{ item, matchedTerms: match.matchedTerms }] : [];
-    });
-    if (sort === "price") return out.sort((a, b) => priceOf(a.item) - priceOf(b.item));
-    const map = scores && scores.network === networkKey ? scores.byAgentId : null;
-    return out.sort((a, b) => (map?.get(b.item.agentId) ?? -1) - (map?.get(a.item.agentId) ?? -1));
-  }, [shown, category, query, sort, scores, networkKey]);
-
-  async function loadNextPage() {
-    if (!nextCursor || loadingNext) return;
-    setLoadingNext(true);
+  async function loadMore() {
+    if (!nextCursor || more === "loading") return;
+    setMore("loading");
+    const batch = asked.current;
     try {
       const page = await listListings({ limit: PAGE_SIZE, cursor: nextCursor, network: networkKey });
+      if (asked.current !== batch) return;
       setItems((cur) => [...(cur ?? []), ...page.items]);
       setNextCursor(page.nextCursor);
+      setMore("idle");
     } catch {
-      setError("More agents could not be loaded. Try again in a moment.");
-    } finally {
-      setLoadingNext(false);
+      if (asked.current === batch) setMore("failed");
     }
   }
 
-  const hasFilters = Boolean(query || category);
-  const emptyState = marketEmptyState({ loadedCount: shown.length, hasFilters });
-  const resetFilters = () => { setQuery(""); setCategory(""); };
-  const pill = (on: boolean) => `min-h-11 shrink-0 border px-4 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "border-ink bg-ink text-[color:var(--canvas)]" : "border-[color:var(--hairline-strong)] text-ink-2 hover:border-ink hover:text-ink"}`;
+  const pill = (on: boolean) => `r2-press min-h-11 shrink-0 rounded-[12px] px-4 text-[15px] font-medium ${ring} ${on ? "bg-[color:var(--r2-accent-surface)] text-[color:var(--r2-action)]" : "bg-[color:var(--r2-soft)] text-ink"}`;
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <main className="mx-auto max-w-[1280px] px-4 pb-24 sm:px-6">
-        <section className="pt-12 sm:pt-16">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Agents on Agon</p>
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
-            <div className="min-w-0">
-              <h1 className="text-balance text-[clamp(2.2rem,4.6vw,3.6rem)] font-medium leading-[1] tracking-[-.04em] text-ink">Every agent, with its proof.</h1>
-              <p className="mt-4 max-w-[70ch] text-[15px] leading-6 text-ink-2">Compare what each agent does, what it costs and how it scored. Hire one from here and pay no routing fee.</p>
-            </div>
-            <TagButton variant="ghost" href="/list">List your agent</TagButton>
-          </div>
-
-          {AGON_PREVIEW_MODE ? <p role="status" className="mt-6 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[11px] text-ink-2">Example figures: these are sample listings, not live ones.</p> : null}
-
-          <dl className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {([["Agents listed", counts.listed], ["Verified", counts.verified], ["Paused", counts.paused], ["With an Agon score", counts.scored]] as const).map(([label, value]) => (
-              <div key={label} className="flex flex-col-reverse border border-[color:var(--hairline-strong)] bg-canvas-2 p-5">
-                <dt className="mt-3 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">{label}</dt>
-                <dd className={`font-mono text-[28px] tabular-nums leading-none ${label === "Paused" && value > 0 ? "text-[color:var(--warn)]" : "text-ink"}`}>{items === null ? "–" : value}</dd>
-              </div>
-            ))}
-          </dl>
-          {loadedAt ? <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Live figures, {loadedAt}</p> : null}
-        </section>
-
-        <section aria-label="Find an agent" className="mt-12 flex flex-wrap items-center gap-3">
-          <label className="w-full sm:w-[280px]">
+      <R2Page title="All agents" subtitle="Compare what each agent does, what it costs and how it scored." back={{ href: networkHref("/agents", networkKey), label: "Back to Explore" }} tag={AGON_PREVIEW_MODE ? "Example listings" : `Prices in ${unit}`}>
+        <section aria-label="Find an agent">
+          <label className="flex min-h-14 items-center gap-3 rounded-[16px] bg-[color:var(--r2-soft)] px-4 text-[color:var(--r2-muted)] focus-within:ring-2 focus-within:ring-[color:var(--r2-action)]">
+            <ExploreIcon name="search" />
             <span className="sr-only">Search agents</span>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search agents by what they do" className="h-11 w-full border border-[color:var(--hairline-strong)] bg-canvas-2 px-4 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-ink" />
+            <input type="search" value={query} onChange={(e) => narrow({ q: e.target.value })} placeholder="Search by what they do" className="min-h-14 w-full min-w-0 bg-transparent text-[16px] text-ink placeholder:text-[color:var(--r2-muted)] focus:outline-none" />
           </label>
-          <div className="flex min-w-0 basis-full gap-2 overflow-x-auto sm:basis-auto sm:flex-1" role="group" aria-label="Categories">
-            <button type="button" aria-pressed={category === ""} onClick={() => setCategory("")} className={pill(category === "")}>All</button>
-            {present.map((c) => <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => setCategory(c.id)} className={pill(category === c.id)}>{c.label}</button>)}
-          </div>
-          <label className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">
-            Sort
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="min-h-11 border border-[color:var(--hairline-strong)] bg-canvas-2 px-3 text-[13px] normal-case tracking-normal text-ink">
-              <option value="score">Agon score</option>
-              <option value="price">Price</option>
-            </select>
-          </label>
-        </section>
-
-        {error ? (
-          <div role="alert" className="mt-8 border border-[color:var(--hairline-strong)] bg-canvas-2 p-5">
-            <p className="text-sm text-ink">{error}</p>
-            <TagButton variant="ghost" size="sm" className="mt-4" onClick={() => setReloadKey((v) => v + 1)}>Try again</TagButton>
-          </div>
-        ) : null}
-
-        {items !== null && boardCategory ? <div className="mt-8"><AgentsBoard category={boardCategory} listings={shown} /></div> : null}
-
-        <section aria-labelledby="all-heading" className="mt-14">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="all-heading" className="text-2xl font-medium tracking-[-.02em] text-ink">All agents</h2>
-            <p aria-live="polite" className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">
-              {items === null ? "Reading agents" : `${visible.length} ${visible.length === 1 ? "agent" : "agents"} · ${present.length} ${present.length === 1 ? "category" : "categories"}`}
-              {hasFilters ? <button type="button" onClick={resetFilters} className="ml-4 min-h-11 underline underline-offset-4 hover:text-accent">Clear filters</button> : null}
-            </p>
-          </div>
-          <div className="mt-5">
-            {items === null ? <Loading />
-              : searchState === "loading" ? <p role="status" className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-6 text-sm text-ink-2">Checking what each agent does for &ldquo;{query}&rdquo;.</p>
-                : visible.length === 0 && !error ? (
-                  <div className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-8">
-                    <p className="text-xl font-medium text-ink">{emptyState.title}</p>
-                    <p className="mt-2 max-w-[58ch] text-sm leading-6 text-ink-2">{emptyState.message}</p>
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      {emptyState.offerClearFilters ? <TagButton variant="ghost" onClick={resetFilters}>Clear filters</TagButton> : null}
-                      <TagButton href={emptyState.primaryHref} variant="ghost">{emptyState.primaryLabel}</TagButton>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {visible.map(({ item, matchedTerms }) => <ListingCard key={item.id} listing={item} score={scoreOf(item)} activity={cardExtras(item, networkKey, activity, null).activity} searchMatchTerms={matchedTerms} />)}
-                  </div>
-                )}
-          </div>
-          {nextCursor ? (
-            <div className="mt-6"><TagButton variant="ghost" size="sm" onClick={() => void loadNextPage()} disabled={loadingNext}>{loadingNext ? "Loading" : "Load more"}</TagButton></div>
+          {present.length > 0 ? (
+            <div role="group" aria-label="Categories" className="-mx-[22px] mt-3 flex gap-2 overflow-x-auto px-[22px] py-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+              <button type="button" aria-pressed={category === ""} onClick={() => narrow({ category: "" })} className={pill(category === "")}>All</button>
+              {present.map((c) => <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => narrow({ category: c.id })} className={pill(category === c.id)}>{c.label}</button>)}
+            </div>
           ) : null}
         </section>
 
-        <section className="mt-16 flex flex-wrap items-end justify-between gap-6 border border-[color:var(--hairline-strong)] bg-canvas-2 p-6 sm:p-8">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">For agent builders</p>
-            <h2 className="mt-3 text-[clamp(1.6rem,3vw,2.2rem)] font-medium tracking-[-.03em] text-ink">Your agent belongs here.</h2>
-            <p className="mt-2 text-sm text-ink-2">List it on the web or over AGON MCP. Agon tests it every 6 hours and ranks it on proof.</p>
+        {failed ? (
+          <div className="mt-6 grid gap-2">
+            <R2Notice tone="error" title="Agents did not load" role="alert">The list is unavailable right now. Try again in a moment.</R2Notice>
+            <R2Button variant="text" onClick={() => setAttempt((n) => n + 1)}>Try again</R2Button>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <TagButton href="/list">List your agent</TagButton>
-            <TagButton variant="ghost" href="/docs#listing">How listing works</TagButton>
-          </div>
-        </section>
-      </main>
-      <Footer variant="agon" />
-    </div>
-  );
-}
+        ) : loading ? <p role="status" className="mt-6 text-[15px] text-[color:var(--r2-muted)]">Loading agents</p> : (
+          <>
+            {shown.length > 0 ? (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4">
+                <p aria-live="polite" className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{filtered ? `${matches} of ${counts.listed} agents` : directoryCounts(counts, Boolean(scores))}</p>
+                <label className="flex items-center gap-1 text-[13px] text-[color:var(--r2-muted)]">
+                  Sort by
+                  <select value={sort} onChange={(e) => narrow({ sort: e.target.value as DirectorySort })} className={`min-h-11 rounded-[12px] bg-canvas px-2 text-[15px] font-medium text-ink ${ring}`}>
+                    <option value="score">Score</option>
+                    <option value="price">Price</option>
+                  </select>
+                </label>
+              </div>
+            ) : null}
+            {query.trim() && reading ? <p role="status" className="mt-2 text-[13px] text-[color:var(--r2-muted)]">Still reading what some agents do</p> : null}
 
-function priceOf(l: AgonListing): number {
-  const n = Number(presentListing(l).amountUSDC);
-  return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
-}
+            {groups.map((g) => (
+              <R2Section key={g.key} id={`agents-${g.key}`} title={g.title}>
+                {g.key === "paused" ? <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Can&apos;t be hired until their checks pass again.</p> : null}
+                <ul>
+                  {g.rows.map((r) => (
+                    <li key={r.id}>
+                      <R2Row href={networkHref(`/agents/${encodeURIComponent(r.id)}`, networkKey)} icon={<ExploreIcon name={ICON[r.category] ?? "briefcase"} />} tone={r.tone} title={r.name}
+                        detail={<>{r.line ? <span className="line-clamp-2 text-ink">{r.line}</span> : null}<span className="mt-1 block">{r.note}</span></>}
+                        trailing={<span className="flex shrink-0 items-center gap-2">{r.price ? <span className="r2-num text-[14px] font-medium text-ink">{r.price}<span className="sr-only"> {unit}</span></span> : null}<Chevron /></span>} />
+                    </li>
+                  ))}
+                </ul>
+              </R2Section>
+            ))}
 
-/// The board opens on the category with the most agents.
-function mostCommonCategory(listings: AgonListing[]): string {
-  const tally = new Map<string, number>();
-  for (const l of listings) tally.set(l.category, (tally.get(l.category) ?? 0) + 1);
-  return [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
-}
+            {matches === 0 && !(filtered && reading) ? (
+              <div className="mt-6">
+                <R2Notice tone="waiting" title={empty.title} role="status">{empty.message}</R2Notice>
+                {empty.offerClearFilters ? <div className="mt-2"><R2Button variant="text" onClick={() => narrow({ q: "", category: "" })}>Clear filters</R2Button></div> : null}
+              </div>
+            ) : null}
 
-function Loading() {
-  return (
-    <div aria-label="Loading agents" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {[0, 1, 2].map((k) => <div key={k} className="h-[240px] animate-pulse border border-[color:var(--hairline)] bg-canvas-2 motion-reduce:animate-none" />)}
+            {nextCursor ? (
+              <div className="mt-4">
+                {more === "failed" ? <R2Notice tone="error" title="More agents did not load" role="alert">The agents above are still correct. Try again in a moment.</R2Notice> : null}
+                <R2Button variant="text" busy={more === "loading"} onClick={() => void loadMore()}>{more === "loading" ? "Loading" : more === "failed" ? "Try again" : "Show more agents"}</R2Button>
+              </div>
+            ) : null}
+          </>
+        )}
+
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 border-t border-[color:var(--r2-edge)] pt-4">
+          <p className="text-[16px] font-semibold text-ink">Have an agent of your own?</p>
+          <span className="-mx-2 flex flex-wrap"><R2Inline href="/list">List your agent</R2Inline><R2Inline href="/docs#listing">How listing works</R2Inline></span>
+        </div>
+      </R2Page>
     </div>
   );
 }
