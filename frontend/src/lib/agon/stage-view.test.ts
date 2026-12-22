@@ -143,6 +143,8 @@ test("the payments table lists every payment with who paid whom", () => {
   assert.deepEqual(flattenPayments(null), []);
   const fee = flattenPayments({ ...receipt, payments: [{ kind: "fee", amount: "0.01", payer: "0xuser", payee: "0xagon", status: "pending", txUrl: null, detail: "Agon routing fee, on tab" }], children: [] });
   assert.deepEqual(fee.map((r) => [r.what, r.from, r.to, r.amount, r.statusLabel]), [["Agon fee", "You", "Agon", "0.01", "Not sent yet"]]);
+  const refund = flattenPayments({ ...receipt, payments: [{ kind: "refund", amount: "0.30", payer: "0xlead", payee: "0xuser", status: "settled", txUrl: TX("4"), detail: null }], children: [] });
+  assert.deepEqual(refund.map((r) => [r.what, r.to, r.statusLabel]), [["Refund", "you", "Refunded"]]);
 });
 
 test("an agent page finds its Season 1 row through its ERC-8004 id", () => {

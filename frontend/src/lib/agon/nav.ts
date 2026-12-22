@@ -14,10 +14,11 @@ export const AGON_NAV: readonly NavItem[] = [
   { href: "/account", label: "Account", exact: false, icon: "account" },
 ];
 
-/// Explore also owns the model pages; Home owns the developers copy of Hire.
+/// Explore also owns the model pages; My work owns receipts; Home owns the developers copy of Hire.
 const ALSO_ACTIVE: Record<string, readonly string[]> = {
   "/agents": ["/models", "/operators", "/shop", "/playground"],
   "/": ["/developers"],
+  "/work": ["/r"],
   "/account": ["/list", "/docs", "/support"],
 };
 

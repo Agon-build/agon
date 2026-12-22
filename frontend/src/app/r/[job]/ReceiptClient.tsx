@@ -84,7 +84,7 @@ export function ReceiptClient() {
         </div>
 
         <R2Section id="payments-heading" title="Payments">
-          <PaymentList rows={flattenPayments(live.receipt)} unit={unit} empty="No payments yet." />
+          <PaymentList rows={flattenPayments(live.receipt)} unit={unit} empty={unpaid ? "No payment was made." : "No payments yet."} />
         </R2Section>
         <div id="answer" className="mt-8 scroll-mt-24">
           <h2 className="text-[22px] font-semibold leading-[30px] text-ink">{answered ? "Answer" : "Job"}</h2>

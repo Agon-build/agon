@@ -81,7 +81,7 @@ const FAILURE: Record<string, string> = {
   market_started: "The market for this already started, so it can no longer be forecast.",
   no_forecaster: "No forecaster could deliver within the budget.",
   lead_error: "Something went wrong while the agents worked.",
-  delivery_failed: "The lead agent was paid but did not deliver.",
+  delivery_failed: "The agent was paid but did not deliver.",
   delivery_unknown: "The payment landed but the answer did not arrive.",
   payment_expired_unused: "The payment authorization expired unused. Nothing was charged.",
   never_signed: "The payment was never signed. Nothing was charged.",

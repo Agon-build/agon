@@ -168,7 +168,7 @@ export function flattenPayments(receipt: ReceiptNode | null): { key: string; wha
     } else if (p.kind === "fee") {
       // Small fees wait on the wallet's tab and go out together, so a pending fee is owed, not confirming.
       rows.push({ key, what: "Agon fee", from: "You", to: "Agon", amount: p.amount, status: status(p.status), txUrl: p.txUrl, ...(status(p.status) === "pending" ? { statusLabel: "Not sent yet" } : {}) });
-    } else if (p.kind === "refund") rows.push({ key, what: "Refund", from: receipt.label, to: "You", amount: p.amount, status: status(p.status), txUrl: p.txUrl });
+    } else if (p.kind === "refund") rows.push({ key, what: "Refund", from: receipt.label, to: "you", amount: p.amount, status: status(p.status), txUrl: p.txUrl, ...(status(p.status) === "settled" ? { statusLabel: "Refunded" } : {}) });
   });
   for (const child of receipt.children) {
     child.payments.filter((p) => p.kind === "hire").forEach((p, i) => rows.push({ key: `${child.jobId}-${i}`, what: "Forecast", from: receipt.label, to: child.label, amount: p.amount, status: status(p.status), txUrl: p.txUrl }));

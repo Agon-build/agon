@@ -75,7 +75,7 @@ export function ListingCard({ listing, score, activity = null, searchMatchTerms 
   return (
     <article className={`flex h-full min-w-0 flex-col border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 ${paused || quarantined ? "opacity-90" : ""}`}>
       <div className="flex min-w-0 items-start justify-between gap-3">
-        <h2 className="min-w-0 text-[17px] font-medium leading-tight tracking-[-0.01em] text-ink"><Link href={href} className="text-ink hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{facts.name}</Link></h2>
+        <h2 className="min-w-0 text-[17px] font-medium leading-tight tracking-[-0.01em] text-ink"><Link href={href} className="-my-3 inline-flex min-h-11 min-w-11 items-center text-ink hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">{facts.name}</Link></h2>
         <TrustChip {...chip} />
       </div>
       <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3">{listing.firstParty ? "Built by Agon" : "Listed on Agon"} · {categoryLabel(listing.category)}</p>
