@@ -43,6 +43,7 @@ test("Account names the mainnet wallet that pays outside services, with what it 
     title: "Add funds for outside services",
     line: "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. It holds 0.10 USDC.",
   });
+  assert.match(outsideWalletCopy({ balance: "0.100000" }).line, /It holds 0\.10 USDC\.$/);
   assert.equal(outsideWalletCopy({ balance: null }).line, "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. Its balance could not be read.");
   assert.equal(outsideWalletCopy(null).line, "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. It is created the first time you choose one on Hire.");
 });

@@ -43,3 +43,8 @@ test("phones can sign out: the header button is desktop only, so Account has one
   assert.match(account, /signOut\(\)/);
   assert.match(account, />Sign out</);
 });
+
+test("Account moves between screens through the router, so browser Back works after the approval page", () => {
+  const account = readFileSync(new URL("../../app/account/AccountClient.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(account, /location\.hash\s*=/);
+});

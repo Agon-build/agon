@@ -1,4 +1,6 @@
-/// Facts for the Account summary strip and hire table.
+import { amount } from "./explore-r2.ts";
+
+/// Facts for the Account screens and hire list.
 
 type Deliveries = { email: { on: boolean; address: string | null }; telegram: { available: boolean; connected: boolean } };
 
@@ -33,6 +35,6 @@ export function hireAction(state: string): "Watch" | "Receipt" | "Retry" {
 /// Account, Wallet: the second wallet, on Arc mainnet, that pays services from outside Agon.
 /// Null means it does not exist yet; reading never creates one.
 export function outsideWalletCopy(wallet: { balance: string | null } | null): { title: string; line: string } {
-  const state = !wallet ? "It is created the first time you choose one on Hire." : wallet.balance === null ? "Its balance could not be read." : `It holds ${wallet.balance} USDC.`;
+  const state = !wallet ? "It is created the first time you choose one on Hire." : wallet.balance === null ? "Its balance could not be read." : `It holds ${amount(wallet.balance) ?? wallet.balance} USDC.`;
   return { title: "Add funds for outside services", line: `Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. ${state}` };
 }

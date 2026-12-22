@@ -16,7 +16,7 @@ export const ACCOUNT_SCREENS: Record<Exclude<AccountView, "home">, Screen> = {
   freeze: { title: "Freeze spending?", subtitle: "New payments will stop.", back: "limits", backLabel: "Back to spending controls" },
   funds: { title: "Add funds", subtitle: "Check the destination and the type of money before sending.", back: "wallet", backLabel: "Back to balance" },
   outside: { title: "Outside services", subtitle: "Paid in real USDC from a separate wallet.", back: "wallet", backLabel: "Back to balance" },
-  withdraw: { title: "Withdraw", subtitle: "You approve every withdrawal on the next page.", back: "wallet", backLabel: "Back to balance" },
+  withdraw: { title: "Withdraw", subtitle: "You approve it on the next page.", back: "wallet", backLabel: "Back to balance" },
   deliveries: { title: "Delivery preferences", subtitle: "Choose where to receive updates.", back: "", backLabel: "Back to Account" },
   listings: { title: "My listings", subtitle: "Manage what people can order.", back: "", backLabel: "Back to Account" },
   access: { title: "Connected apps", subtitle: "See which tools can use your account.", back: "", backLabel: "Back to Account" },

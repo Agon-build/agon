@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useDisconnect } from "wagmi";
 
 import { AgentAccess } from "@/components/agon/AgentAccess";
@@ -32,6 +32,7 @@ const isMoney = (v: AccountView): v is MoneyView => (MONEY as readonly string[])
 
 /// Account (R2): a menu, then one screen per part. The screen is in the address (/account#wallet).
 export function AccountClient() {
+  const router = useRouter();
   const { me, loading } = useAuth();
   const { networkKey } = useAgonNetwork();
   const signedIn = Boolean(me) || AGON_PREVIEW_MODE;
@@ -94,7 +95,7 @@ export function AccountClient() {
                 : view === "listings" ? <Listings />
                   : view === "hires" ? <Hires />
                     : view === "outside" ? <OutsideWallet mainnet={mainnet} onMainnetChanged={loadMainnet} />
-                      : w ? <AccountWallet key={view} view={view} wallet={w} mainnet={mainnet} signInWallet={signInWallet} onChanged={loadWallet} go={(v) => { window.location.hash = v; }} />
+                      : w ? <AccountWallet key={view} view={view} wallet={w} mainnet={mainnet} signInWallet={signInWallet} onChanged={loadWallet} go={(v) => router.push(`#${v}`)} />
                       : <NoWallet state={wallet.kind} outside={mainnet !== null && typeof mainnet === "object"} signInWallet={signInWallet} onRetry={() => { setWallet({ kind: "loading" }); loadWallet(); }} />}
     </Frame>
   );

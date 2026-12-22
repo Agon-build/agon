@@ -62,7 +62,7 @@ export function AgentAccess() {
       {error ? <p role="alert" className="mt-3 text-[15px] text-[color:var(--r2-error)]">{error}</p> : null}
 
       <R2Section title="Add Agon to your agent" id="access-setup">
-        <p className="mb-4 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">Run this once. A page then opens to confirm what it may do.</p>
+        <p className="mb-4 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">Run this once, then confirm in your browser.</p>
         <Snippets items={setupSnippets(MCP_URL)} label="Client" />
         <dl className="mt-6 grid gap-4">
           {LEVELS.map((l) => (
