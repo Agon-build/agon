@@ -235,7 +235,8 @@ test("the Playground offers a public test of any listed agent and a feed of rece
   assert.match(panel, /TestRunList/);
 });
 
-test("Account shows one List your agent button, and hires are paged on Account and on Hire", () => {
+// 2026-12-22: in the R2 Account the older hires sit on their own screen, opened from My work.
+test("Account names List your agent once, and hires are paged on Account and on Hire", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   assert.doesNotMatch(read("components/agon/MyListings.tsx"), /List your agent/, "the section header already has the button");
   const account = read("app/account/AccountClient.tsx");
@@ -283,7 +284,9 @@ test("audit: the app opens on the product, and pages show each thing once", () =
   assert.match(help, / hidden [^"]*sm:inline-flex/, "the floating help button does not cover forms on phones");
   const account = read("app/account/AccountClient.tsx");
   assert.doesNotMatch(account, /WALLET AND HIRES/);
-  assert.match(account, /Sign-in wallet/, "email users see the wallet that pays listing fees");
+  // 2026-12-22: the R2 Account (frames me 41:2661, balance 41:2755) is a menu; the sign-in wallet sits under Balance and limits.
+  assert.match(account, /<AccountWallet /);
+  assert.match(read("components/stage/AccountWallet.tsx"), /Sign-in wallet/, "email users see the wallet that pays listing fees");
   const list = read("components/agon/list/ListFlow.tsx");
   assert.match(list, /autoChecked/, "checks start by themselves after saving");
   assert.match(list, /from your sign-in wallet/);

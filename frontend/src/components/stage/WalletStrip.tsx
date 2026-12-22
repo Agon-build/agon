@@ -86,7 +86,7 @@ function ManageSheet({ wallet, tab, onTab, onClose, onChanged }: { wallet: Stage
           ))}
         </div>
         <div className="mt-6">
-          {tab === "add" ? <AddFunds wallet={wallet} onDone={onChanged} compact /> : null}
+          {tab === "add" ? <AddFunds wallet={wallet} onDone={onChanged} /> : null}
           {tab === "withdraw" ? (
             <form
               className="grid gap-3"

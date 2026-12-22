@@ -1,112 +1,222 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { TagButton } from "@/components/redesign/TagButton";
+import { AccountIcon } from "@/components/r2/AccountIcons";
+import { Arrow, R2Button, R2Copy, R2Field, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
 import { AddFunds } from "@/components/stage/AddFunds";
 import { outsideWalletCopy } from "@/lib/agon/account-layout";
-import { moneyLine } from "@/lib/agon/hire-layout";
+import type { AccountView } from "@/lib/agon/account-r2";
+import { amount as money, unitFor } from "@/lib/agon/explore-r2";
 import { freezeWallet, lowerLimits, requestUnfreeze, requestWithdraw, StageApiError } from "@/lib/agon/stage";
 import { walletRefusalText } from "@/lib/agon/stage-copy";
 import type { StageWallet } from "@/lib/agon/stage-types";
 
 const path = (url: string) => { try { const u = new URL(url); return `${u.pathname}${u.search}`; } catch { return url; } };
-const INPUT = "min-h-11 w-full border border-[color:var(--hairline-strong)] bg-canvas px-3 font-mono text-sm text-ink placeholder:text-ink-3 focus:border-ink focus:outline-none";
-const plain = (e: unknown) => (e instanceof StageApiError ? e.code.replaceAll("_", " ") : "Something went wrong. Try again.");
+const plain = (e: unknown) => (e instanceof StageApiError ? walletRefusalText(e.code) : "Something went wrong. Try again.");
+const n = (v: string) => money(v) ?? v;
 
-function Box({ title, line, children }: { title: string; line: string; children: ReactNode }) {
+export type Mainnet = StageWallet | null | "loading" | "error";
+type Props = {
+  view: Extract<AccountView, "wallet" | "limits" | "freeze" | "funds" | "withdraw">;
+  wallet: StageWallet; mainnet: Mainnet; signInWallet: string | null; onChanged: () => void; go: (view: AccountView) => void;
+};
+
+/// Account money screens: balance, spending controls, freeze, add funds and withdraw.
+export function AccountWallet(props: Props) {
+  switch (props.view) {
+    case "wallet": return <Balance {...props} />;
+    case "limits": return <Limits {...props} />;
+    case "freeze": return <Freeze {...props} />;
+    case "funds": return <Funds {...props} />;
+    case "withdraw": return <Withdraw {...props} />;
+  }
+}
+
+/// Runs one wallet change at a time and keeps its plain-words failure.
+function useChange() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(action: () => Promise<string | null>) {
+    setBusy(true);
+    setError(null);
+    try { setError(await action()); } catch (e) { setError(plain(e)); } finally { setBusy(false); }
+  }
+  return { busy, run, alert: error ? <p role="alert" className="mt-4 text-[15px] leading-[22px] text-[color:var(--r2-error)]">{error}</p> : null };
+}
+
+export function SignInWallet({ address }: { address: string }) {
   return (
-    <section className="border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-6">
-      <h3 className="text-[17px] font-medium text-ink">{title}</h3>
-      <p className="mt-1 text-[13px] leading-5 text-ink-2">{line}</p>
-      <div className="mt-5">{children}</div>
-    </section>
+    <div className="mt-8 rounded-[20px] bg-[color:var(--r2-soft)] p-5">
+      <p className="text-[16px] font-semibold leading-[22px] text-ink">Sign-in wallet</p>
+      <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Listing fees are paid from it.</p>
+      <p className="mt-2 break-all font-mono text-[13px] leading-[20px] text-ink">{address}</p>
+      <div className="-ml-2 mt-1"><R2Copy text={address} label="Copy address" /></div>
+    </div>
   );
 }
 
-/// Account, Wallet: add funds, withdraw, limits, freeze, and the sign-in wallet.
-export function AccountWallet({ wallet, mainnet, signInWallet, onChanged, onMainnetChanged }: { wallet: StageWallet; mainnet: StageWallet | null; signInWallet: string | null; onChanged: () => void; onMainnetChanged: () => void }) {
-  const outside = outsideWalletCopy(mainnet);
+function Balance({ wallet, mainnet, signInWallet }: Props) {
+  const held = money(wallet.balance);
+  const outside = mainnet === "loading" ? "Loading" : mainnet === "error" ? "Could not be loaded" : !mainnet ? "Created when you first choose one" : mainnet.balance === null ? "Balance not available right now" : `${n(mainnet.balance)} real USDC`;
+  return (
+    <>
+      {held !== null ? (
+        <p className="flex flex-wrap items-baseline gap-x-4">
+          <span className="r2-num min-w-0 break-all text-[54px] font-bold leading-[59px] tracking-[-0.045em] text-ink">{held}</span>
+          <span className="text-[17px] text-[color:var(--r2-muted)]">{unitFor(wallet.networkId)}</span>
+        </p>
+      ) : <R2Notice tone="waiting" title="Balance not available right now">Check again in a minute. Your money is safe.</R2Notice>}
+      {wallet.frozen ? <div className="mt-6"><R2Notice tone="attention" title="Spending is frozen">Open spending controls to resume.</R2Notice></div> : null}
+      <dl className="mt-6 border-t border-[color:var(--r2-edge)] pt-4">
+        <R2Line label="Daily limit" value={n(wallet.daily)} />
+        <R2Line label="Left today" value={n(wallet.leftToday)} />
+        <R2Line label="Network" value={wallet.network} />
+      </dl>
+      <div className="mt-6">
+        <R2Row href="#limits" tone="attention" icon={<AccountIcon name="sliders" />} title="Spending controls" detail="Lower a limit or freeze spending" />
+        <R2Row href="/shop/balance" tone="ok" icon={<AccountIcon name="grid" />} title="Shop balance" detail="See prices in your currency" />
+        <R2Row href="#outside" icon={<AccountIcon name="globe" />} title="Outside services" detail={outside} />
+        <R2Row href="#withdraw" icon={<AccountIcon name="send" />} title="Withdraw" detail="Send USDC to another address" />
+      </div>
+      <div className="mt-10 grid gap-2">
+        <R2Button href="#funds">How to add funds <Arrow /></R2Button>
+        <R2Button variant="text" href="#help">Get help</R2Button>
+      </div>
+      {signInWallet ? <SignInWallet address={signInWallet} /> : null}
+    </>
+  );
+}
+
+function Limits({ wallet, onChanged }: Props) {
   const router = useRouter();
-  const money = moneyLine(wallet.networkId) ?? moneyLine(wallet.network) ?? `USDC on ${wallet.network}`;
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
+  const [open, setOpen] = useState(false);
   const [perHire, setPerHire] = useState("");
   const [daily, setDaily] = useState("");
-  const [lowering, setLowering] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<{ box: string; text: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const limits = useChange();
+  const thaw = useChange();
 
-  async function run(box: string, action: () => Promise<void>) {
-    setBusy(box);
-    setNote(null);
-    try { await action(); } catch (e) { setNote({ box, text: plain(e) }); } finally { setBusy(null); }
-  }
-  const noteFor = (box: string) => note?.box === box ? <p role="alert" className="mt-3 text-sm text-[color:var(--err)]">{note.text}</p> : null;
+  const save = () => limits.run(async () => {
+    setSaved(false);
+    const out = await lowerLimits({ ...(perHire.trim() ? { perHire: perHire.trim() } : {}), ...(daily.trim() ? { daily: daily.trim() } : {}) });
+    if (!out.ok) return walletRefusalText(out.code);
+    setOpen(false); setPerHire(""); setDaily(""); setSaved(true); onChanged();
+    return null;
+  });
 
   return (
-    <div>
-      <h2 className="text-2xl font-medium tracking-[-.02em] text-ink">Paying for hires</h2>
-      <p className="mt-1 text-sm text-ink-2">Hires are paid from your agent wallet, only what you confirm, inside your limits.</p>
-      <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="grid gap-4">
-          <Box title="Add funds" line={`Send ${money} to this address. The balance updates when it lands.`}>
-            <AddFunds wallet={wallet} onDone={onChanged} compact />
-          </Box>
-          <Box title={outside.title} line={outside.line}>
-            {mainnet ? <AddFunds wallet={mainnet} onDone={onMainnetChanged} suggested="0.50" compact /> : <TagButton href="/" size="sm" variant="ghost">Go to Hire</TagButton>}
-          </Box>
-          <Box title="Withdraw" line="Move USDC out to any Arc address. You approve every withdrawal on the next page.">
-            <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]" onSubmit={(e) => { e.preventDefault(); void run("withdraw", async () => { const out = await requestWithdraw(to.trim(), amount.trim()); if (out.ok && out.approvalUrl) router.push(path(out.approvalUrl)); else setNote({ box: "withdraw", text: walletRefusalText(out.code, out.max) }); }); }}>
-              <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">To address</span><input value={to} onChange={(e) => setTo(e.target.value)} required pattern="^0x[0-9a-fA-F]{40}$" placeholder="0x…" className={INPUT} /></label>
-              <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Amount (USDC)</span><input value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" placeholder="0.00" className={INPUT} /></label>
-              <div><TagButton type="submit" variant="ghost" size="sm" disabled={busy === "withdraw"}>Continue</TagButton></div>
-            </form>
-            {noteFor("withdraw")}
-          </Box>
+    <>
+      {wallet.frozen ? (
+        <R2Notice tone="attention" title="Spending is frozen">Nothing can be paid from this wallet. Resuming asks for your approval.</R2Notice>
+      ) : (
+        <R2Notice tone="waiting" title={`Daily limit  ·  ${n(wallet.daily)}`}>You can lower the limit or freeze spending. Freezing doesn't cancel earlier payments.</R2Notice>
+      )}
+      <dl className="mt-4">
+        <R2Line label="Per hire" value={n(wallet.perHire)} />
+        <R2Line label="Per day" value={n(wallet.daily)} />
+        <R2Line label="Spent today" value={n(wallet.spentToday)} />
+      </dl>
+      <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">In {unitFor(wallet.networkId)}. The day resets at midnight UTC.</p>
+      {saved ? <p role="status" className="mt-4 text-[15px] font-medium text-[color:var(--r2-ok)]">Limits saved.</p> : null}
+      {open ? (
+        <form className="mt-6 grid gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="grid grid-cols-2 gap-3">
+            <R2Field label="Per hire" value={perHire} onChange={(e) => setPerHire(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={n(wallet.perHire)} />
+            <R2Field label="Per day" value={daily} onChange={(e) => setDaily(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={n(wallet.daily)} />
+          </div>
+          <R2Button type="submit" busy={limits.busy} disabled={!perHire.trim() && !daily.trim()}>Save lower limits</R2Button>
+          <R2Button variant="text" onClick={() => setOpen(false)}>Cancel</R2Button>
+        </form>
+      ) : (
+        <div className="mt-4">
+          <R2Row onClick={() => { setSaved(false); setOpen(true); }} icon={<AccountIcon name="sliders" />} title="Lower a limit" detail="Per hire or per day" />
+          {!wallet.frozen ? <R2Row href="#freeze" tone="attention" icon={<AccountIcon name="warning" />} title="Freeze spending" detail="Review before freezing" /> : null}
         </div>
-
-        <div className="grid gap-4">
-          <Box title="Limits" line="Lower them any time. A payment over your per-hire limit is approved in your browser.">
-            <dl className="divide-y divide-[color:var(--hairline)] text-sm">
-              {([["Per hire", wallet.perHire], ["Per day", wallet.daily], ["Spent today", wallet.spentToday]] as const).map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-4 py-2.5"><dt className="text-ink-2">{k}</dt><dd className="font-mono tabular-nums text-ink">{v} USDC</dd></div>
-              ))}
-            </dl>
-            {lowering ? (
-              <form className="mt-4 grid gap-3" onSubmit={(e) => { e.preventDefault(); void run("limits", async () => {
-                const input = { ...(perHire.trim() ? { perHire: perHire.trim() } : {}), ...(daily.trim() ? { daily: daily.trim() } : {}) };
-                const out = await lowerLimits(input);
-                if (!out.ok) { setNote({ box: "limits", text: walletRefusalText(out.code) }); return; }
-                setLowering(false); setPerHire(""); setDaily(""); onChanged();
-              }); }}>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Per hire</span><input value={perHire} onChange={(e) => setPerHire(e.target.value)} inputMode="decimal" placeholder={wallet.perHire} className={INPUT} /></label>
-                  <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Per day</span><input value={daily} onChange={(e) => setDaily(e.target.value)} inputMode="decimal" placeholder={wallet.daily} className={INPUT} /></label>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <TagButton type="submit" size="sm" disabled={busy === "limits" || (!perHire.trim() && !daily.trim())}>Save lower limits</TagButton>
-                  <button type="button" onClick={() => setLowering(false)} className="min-h-11 px-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 hover:text-accent">Cancel</button>
-                </div>
-              </form>
-            ) : <div className="mt-4"><TagButton variant="ghost" size="sm" onClick={() => setLowering(true)}>Lower limits</TagButton></div>}
-            {noteFor("limits")}
-          </Box>
-
-          <Box title="Freeze spending" line={wallet.frozen ? "Spending is frozen. Nothing can be paid from this wallet." : "Stops every payment from this wallet until you unfreeze it in your browser."}>
-            {wallet.frozen
-              ? <TagButton size="sm" disabled={busy === "freeze"} onClick={() => void run("freeze", async () => router.push(path((await requestUnfreeze()).approvalUrl)))}>Unfreeze</TagButton>
-              : <TagButton variant="ghost" size="sm" disabled={busy === "freeze"} onClick={() => void run("freeze", async () => { await freezeWallet(); onChanged(); })}>Freeze spending</TagButton>}
-            {noteFor("freeze")}
-          </Box>
-
-          {signInWallet ? (
-            <Box title="Sign-in wallet" line="Created with your email sign-in. Listing fees are paid from it.">
-              <p className="break-all font-mono text-[12px] text-ink">{signInWallet}</p>
-            </Box>
-          ) : null}
+      )}
+      {limits.alert}
+      {thaw.alert}
+      {!open ? (
+        <div className="mt-10 grid gap-2">
+          {wallet.frozen ? <R2Button busy={thaw.busy} onClick={() => void thaw.run(async () => { router.push(path((await requestUnfreeze()).approvalUrl)); return null; })}>Resume spending <Arrow /></R2Button> : null}
+          <R2Button variant={wallet.frozen ? "text" : "primary"} href="#wallet">{wallet.frozen ? "Back to balance" : <>Back to balance <Arrow /></>}</R2Button>
         </div>
+      ) : null}
+    </>
+  );
+}
+
+function Freeze({ wallet, onChanged, go }: Props) {
+  const freeze = useChange();
+  if (wallet.frozen) return (
+    <>
+      <R2Notice tone="attention" title="Spending is already frozen">Open spending controls to resume.</R2Notice>
+      <div className="mt-10"><R2Button href="#limits">Spending controls <Arrow /></R2Button></div>
+    </>
+  );
+  return (
+    <>
+      <R2Notice tone="attention" title="Work already paid for continues">You can still review orders and open receipts. Return to spending controls to resume.</R2Notice>
+      {freeze.alert}
+      <div className="mt-10 grid gap-3">
+        <R2Button href="#limits">Keep spending enabled <Arrow /></R2Button>
+        <R2Button variant="danger" busy={freeze.busy} onClick={() => void freeze.run(async () => { await freezeWallet(); onChanged(); go("limits"); return null; })}>Freeze spending</R2Button>
       </div>
-    </div>
+    </>
+  );
+}
+
+function Funds({ wallet, onChanged }: Props) {
+  return (
+    <>
+      {wallet.testnet
+        ? <R2Notice tone="attention" title="Use test money only">Real funds cannot be used here. Funding methods depend on how you signed in.</R2Notice>
+        : <R2Notice tone="attention" title="This is real money">Send only USDC on {wallet.network}. Other tokens or networks can be lost.</R2Notice>}
+      <div className="mt-6"><AddFunds wallet={wallet} onDone={onChanged} /></div>
+      {wallet.testnet ? <div className="mt-4"><R2Row href="/shop/balance" tone="ok" icon={<AccountIcon name="receipt" />} title="Shop test money" detail="Check availability" /></div> : null}
+      <div className="mt-8"><R2Button variant="text" href="#wallet">Back to balance</R2Button></div>
+    </>
+  );
+}
+
+/// The Arc mainnet wallet that pays outside services. It can exist without a test wallet.
+export function OutsideWallet({ mainnet: loaded, onMainnetChanged }: { mainnet: Mainnet; onMainnetChanged: () => void }) {
+  if (loaded === "loading") return <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">Loading this wallet.</p>;
+  if (loaded === "error") return <R2Notice tone="attention" title="This wallet could not be loaded" role="alert">Nothing has changed. Try again in a moment.</R2Notice>;
+  const mainnet = loaded;
+  const outside = outsideWalletCopy(mainnet);
+  return (
+    <>
+      <R2Notice tone="attention" title={mainnet ? "This is real money" : "No wallet for these yet"}>{outside.line}</R2Notice>
+      {mainnet
+        ? <div className="mt-6"><h2 className="mb-3 text-[22px] font-semibold leading-[30px] text-ink">{outside.title}</h2><AddFunds wallet={mainnet} onDone={onMainnetChanged} suggested="0.50" /></div>
+        : <div className="mt-10"><R2Button href="/">Find an agent <Arrow /></R2Button></div>}
+      <div className="mt-4"><R2Button variant="text" href="#wallet">Back to balance</R2Button></div>
+    </>
+  );
+}
+
+function Withdraw({ wallet }: Props) {
+  const router = useRouter();
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const change = useChange();
+  const send = () => change.run(async () => {
+    const out = await requestWithdraw(to.trim(), amount.trim());
+    if (!out.ok || !out.approvalUrl) return walletRefusalText(out.code, out.max);
+    router.push(path(out.approvalUrl));
+    return null;
+  });
+  return (
+    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <R2Field label={`To address on ${wallet.network}`} value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
+      <R2Field label={`Amount in ${unitFor(wallet.networkId)}`} value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" autoComplete="off" placeholder="0.00"
+        hint={wallet.balance === null ? undefined : `Available ${n(wallet.balance)}`} />
+      {change.alert}
+      <div className="mt-5 grid gap-2">
+        <R2Button type="submit" busy={change.busy}>Continue <Arrow /></R2Button>
+        <R2Button variant="text" href="#wallet">Back to balance</R2Button>
+      </div>
+    </form>
   );
 }

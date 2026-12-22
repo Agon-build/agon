@@ -17,6 +17,8 @@ export function WorkClient() {
   const { me, loading } = useAuth();
   const [hires, setHires] = useState<WorkSource<HistoryItem>>({ kind: "loading" });
   const [orders, setOrders] = useState<WorkSource<ShopOrderView>>({ kind: "loading" });
+  // My work lists the latest hires; older ones are on the paged list in Account.
+  const [moreHires, setMoreHires] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
@@ -26,7 +28,7 @@ export function WorkClient() {
     setHires({ kind: "loading" });
     setOrders({ kind: "loading" });
     getHistory(1, 20)
-      .then((h) => { if (live) setHires({ kind: "ready", items: h.items }); })
+      .then((h) => { if (live) { setHires({ kind: "ready", items: h.items }); setMoreHires(h.hasMore); } })
       .catch(() => { if (live) setHires({ kind: "error" }); });
     listOrders()
       .then((r) => { if (live) setOrders({ kind: "ready", items: r.orders }); })
@@ -81,6 +83,7 @@ export function WorkClient() {
                   {view.recent.map((i) => <Item key={i.id} item={i} />)}
                 </R2Section>
               ) : null}
+              {moreHires ? <div className="mt-6"><R2Button variant="text" href="/account#hires">See all hires</R2Button></div> : null}
             </>
           )}
         </>

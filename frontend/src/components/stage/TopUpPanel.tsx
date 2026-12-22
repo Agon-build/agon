@@ -1,6 +1,6 @@
 "use client";
 import { AddFunds } from "@/components/stage/AddFunds";
-import { Arrow, R2Button, R2Notice } from "@/components/r2/ui";
+import { R2Button, R2Notice } from "@/components/r2/ui";
 import { amount, unitFor } from "@/lib/agon/explore-r2";
 import { shortfall } from "@/lib/agon/hire-layout";
 import { topUpAmount } from "@/lib/agon/hire-panel";
@@ -23,12 +23,12 @@ export function TopUpPanel({ wallet, price, onFunded, onCancel }: { wallet: Stag
       </div>
       {wallet ? (
         <div className="mt-5">
-          <AddFunds key={price} wallet={wallet} onDone={onFunded} suggested={topUpAmount(price, wallet.balance)} compact />
+          <AddFunds key={price} wallet={wallet} onDone={onFunded} suggested={topUpAmount(price, wallet.balance)} />
         </div>
       ) : null}
       <p className="mt-4 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Your request is kept. The price comes back when the funds land.</p>
       <div className="mt-6 grid gap-2">
-        <R2Button href="/account#wallet">See funding options <Arrow /></R2Button>
+        <R2Button variant="text" href="/account#funds">See funding options</R2Button>
         <R2Button variant="text" onClick={onCancel}>Back</R2Button>
       </div>
     </section>

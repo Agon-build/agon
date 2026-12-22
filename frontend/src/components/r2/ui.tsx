@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 
 /// Shared R2 pieces. Every page in the new flows is built from these so spacing,
 /// type and controls stay the same across screens (agon-ui visual contract).
@@ -109,6 +110,30 @@ export function R2Line({ label, value, strong = false, divider = false }: { labe
       <dd className={`r2-num text-right ${strong ? "text-[17px] font-semibold" : "text-[15px] font-medium"} text-ink`}>{value}</dd>
     </div>
   );
+}
+
+/// A labelled one-line input in the R2 field box.
+export function R2Field({ label, hint, mono = false, ...input }: { label: string; hint?: ReactNode; mono?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block min-w-0 rounded-[20px] border border-[color:var(--r2-stroke)] p-4 focus-within:ring-2 focus-within:ring-[color:var(--r2-action)]">
+      <span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{label}</span>
+      <input {...input} className={`mt-1 block min-h-7 w-full bg-transparent text-[17px] leading-[24px] text-ink placeholder:text-[color:var(--r2-muted)] focus:outline-none ${mono ? "font-mono text-[15px]" : ""}`} />
+      {hint ? <span className="mt-1 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{hint}</span> : null}
+    </label>
+  );
+}
+
+/// A small text action that sits inside a row or card.
+export function R2Inline({ children, onClick, disabled, href, danger = false, type = "button" }: { children: ReactNode; onClick?: () => void; disabled?: boolean; href?: string; danger?: boolean; type?: "button" | "submit" }) {
+  const cls = `inline-flex min-h-11 min-w-11 items-center rounded-[12px] px-2 text-[15px] font-medium hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] disabled:cursor-not-allowed disabled:text-[color:var(--r2-on-action-disabled)] ${danger ? "text-[color:var(--r2-error)]" : "text-[color:var(--r2-action)]"}`;
+  if (href) return <Link href={href} className={cls}>{children}</Link>;
+  return <button type={type} onClick={onClick} disabled={disabled} className={cls}>{children}</button>;
+}
+
+/// Copies text and says so for a moment.
+export function R2Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return <R2Inline onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}><span aria-live="polite">{copied ? "Copied" : label}</span></R2Inline>;
 }
 
 export function R2Section({ title, action, children, id }: { title: string; action?: ReactNode; children: ReactNode; id?: string }) {
