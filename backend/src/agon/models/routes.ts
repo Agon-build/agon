@@ -20,8 +20,9 @@ const quoteBody = z.object({ model: z.string().max(100), text: z.string().max(50
 export function requestView(r: ModelRequest, network: AgonNetwork) {
   const used = r.state === "charged" && r.charge !== null && r.inputTokens !== null && r.outputTokens !== null
     ? { inputTokens: r.inputTokens, outputTokens: r.outputTokens, charge: r.charge, ...sums(r, r.inputTokens, r.outputTokens) } : null;
+  const offer = OFFERS.find((o) => o.model === r.model);
   return {
-    id: r.id, state: r.state, reason: r.reason, model: r.model, provider: OFFERS.find((o) => o.model === r.model)?.provider ?? null,
+    id: r.id, state: r.state, reason: r.reason, model: r.model, name: offer?.name ?? r.model, provider: offer?.provider ?? null,
     replyLimit: r.replyLimit, maximum: formatUsdc(r.maximum), expiresAt: r.quoteExpiresAt.toISOString(),
     lines: { input: formatUsdc(part(r.inputBound, r.rates.inputPerM)), reply: formatUsdc(part(r.replyLimit, r.rates.outputPerM)), fee: formatUsdc(r.fee) },
     reply: r.reply, stoppedAtLimit: r.reply !== null && r.stopReason === "max_tokens",

@@ -45,6 +45,7 @@ test("quote, confirm, reply and receipt", async () => {
   const { w, call } = await setup();
   const q = await call("/quotes", { user: A, body: ASK });
   assert.deepEqual([q.status, q.body.ok, q.body.request.state, q.body.request.maximum], [200, true, "quoted", "0.005325"]);
+  assert.equal(q.body.request.name, "Claude Haiku 5.5");
   assert.deepEqual(q.body.request.lines, { input: "0.000025", reply: "0.0003", fee: "0.005" });
   assert.equal(q.body.request.receipt, null);
   assert.equal(q.headers.get("cache-control"), "no-store");

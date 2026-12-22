@@ -1,6 +1,7 @@
-/// My work (R2): one list of everything the signed-in person started, from two sources:
-/// agent hires (/agon/stage/history) and Shop orders (/agon/shop/orders). Each source
+/// My work (R2): one list of everything the signed-in person started, from three
+/// sources: agent hires, Shop orders and model replies. Each source
 /// keeps its own failure, so a source that did not load is never shown as "nothing here".
+import type { ModelRequestView } from "./model-api.ts";
 import type { HistoryItem } from "./stage-types.ts";
 import type { ShopOrderView } from "./shop-job.ts";
 
@@ -8,7 +9,7 @@ export type WorkSource<T> = { kind: "loading" } | { kind: "error" } | { kind: "o
 
 export type WorkItem = {
   id: string;
-  source: "hire" | "shop";
+  source: "hire" | "shop" | "model";
   title: string;
   status: string;
   tone: "action" | "ok" | "attention" | "waiting" | "error";
@@ -58,26 +59,43 @@ export function shopItem(o: ShopOrderView, serviceTitle?: string): WorkItem {
   };
 }
 
+export function replyItem(r: ModelRequestView): WorkItem {
+  const [status, tone]: [string, WorkItem["tone"]] =
+    r.state === "charged" ? [r.reply === null ? "Finished" : "Reply ready", "ok"]
+    : r.state === "answered" || r.state === "charging" ? ["Confirming payment", "waiting"]
+    : r.state === "reserved" || r.state === "running" ? ["Writing", "waiting"]
+    : ["Not charged", "attention"];
+  return { id: `model:${r.id}`, source: "model", title: `Reply from ${r.name}`, status, tone, needsReview: false, href: `/models?request=${encodeURIComponent(r.id)}`, at: r.createdAt };
+}
+
+export type WorkPart = "hires" | "shop" | "replies";
+const PART: Record<WorkPart, string> = { hires: "hires", shop: "Shop orders", replies: "model replies" };
+export function failedTitle(failed: readonly WorkPart[]): string {
+  return failed.length === 3 ? "Your work could not be loaded" : `Your ${failed.map((f) => PART[f]).join(" and ")} could not be loaded`;
+}
+
 export type WorkView = {
   state: "loading" | "ready";
   review: WorkItem[];
   recent: WorkItem[];
   /// Sources that failed, by name, so the page can say which part is missing.
-  failed: ("hires" | "shop")[];
+  failed: WorkPart[];
   /// True only when every source loaded and none had anything.
   empty: boolean;
 };
 
-export function workView(hires: WorkSource<HistoryItem>, orders: WorkSource<ShopOrderView>): WorkView {
-  const sources = [hires, orders];
+export function workView(hires: WorkSource<HistoryItem>, orders: WorkSource<ShopOrderView>, replies: WorkSource<ModelRequestView>): WorkView {
+  const sources = [hires, orders, replies];
   if (sources.some((s) => s.kind === "loading")) return { state: "loading", review: [], recent: [], failed: [], empty: false };
   const items: WorkItem[] = [
     ...(hires.kind === "ready" ? hires.items.map(hireItem) : []),
     ...(orders.kind === "ready" ? orders.items.map((o) => shopItem(o)) : []),
+    ...(replies.kind === "ready" ? replies.items.map(replyItem) : []),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const failed: WorkView["failed"] = [];
   if (hires.kind === "error") failed.push("hires");
   if (orders.kind === "error") failed.push("shop");
+  if (replies.kind === "error") failed.push("replies");
   return {
     state: "ready",
     review: items.filter((i) => i.needsReview),
