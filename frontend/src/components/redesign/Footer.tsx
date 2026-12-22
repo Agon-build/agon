@@ -75,7 +75,7 @@ export function Footer({ variant = "legacy" }: { variant?: "legacy" | "agon" }) 
     <footer className="mt-24 border-t border-[color:var(--hairline)]">
       <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-16 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <a href="/" className="inline-flex items-center text-ink">
+          <a href="/" className="inline-flex min-h-11 items-center text-ink">
             {isAgon ? <AgonMark /> : <ArcRunMark />}
           </a>
           <p className="mt-5 max-w-[40ch] font-mono text-sm leading-[1.6] text-ink-2">
@@ -130,7 +130,7 @@ function Column({
               href={i.href}
               target={i.external ? "_blank" : undefined}
               rel={i.external ? "noreferrer" : undefined}
-              className="inline-flex min-h-11 items-center font-mono text-[12px] uppercase tracking-[0.12em] text-ink hover:text-accent"
+              className="inline-flex min-h-11 min-w-11 items-center font-mono text-[12px] uppercase tracking-[0.12em] text-ink hover:text-accent"
             >
               {i.label}
             </a>

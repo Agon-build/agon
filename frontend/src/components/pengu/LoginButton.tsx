@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAccount, useAccountEffect } from "wagmi";
 import { useAuth } from "@/hooks/useAuth";
 import { LoginModal } from "@/components/pengu/LoginModal";
@@ -14,6 +15,7 @@ import { LoginModal } from "@/components/pengu/LoginModal";
 /// - Neither: shows the chunky "sign in" CTA that opens the login popout.
 export function LoginButton({ variant = "legacy" }: { variant?: "legacy" | "r2" } = {}) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
   const { me } = useAuth();
   const { address: wallet, isConnected } = useAccount();
   const display = me?.address ?? (isConnected ? wallet : null);
@@ -24,10 +26,11 @@ export function LoginButton({ variant = "legacy" }: { variant?: "legacy" | "r2" 
   // signed-in with no cue. `isReconnected` is false only on a fresh, user-
   // initiated connect, so a boot-time wallet reconnect on page load does NOT
   // re-pop the modal. We skip it when a session already exists (e.g. a Circle
-  // user, who has no wallet to connect anyway).
+  // user, who has no wallet to connect anyway). The sign-in page already shows
+  // the same step, so it does not pop there.
   useAccountEffect({
     onConnect({ isReconnected }) {
-      if (!isReconnected && !me) setOpen(true);
+      if (!isReconnected && !me && pathname !== "/login") setOpen(true);
     },
   });
 

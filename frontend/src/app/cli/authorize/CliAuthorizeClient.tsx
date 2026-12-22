@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppHeader } from "@/components/pengu/AppHeader";
-import { Footer } from "@/components/redesign/Footer";
-import { BracketedCell, CornerMarkers, SectionHeader, StatusChip } from "@/components/redesign";
+import { Arrow, R2Button, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { approveCliDevice, fetchCliDeviceInfo, type CliDeviceInfo } from "@/lib/auth";
 import { useAuth } from "@/hooks/useAuth";
 
+/// The terminal sign-in approval. It has no frame of its own, so it follows key permission.
 export function CliAuthorizeClient() {
   const params = useSearchParams();
   const userCode = (params.get("user_code") ?? "").trim().toUpperCase();
@@ -53,74 +53,41 @@ export function CliAuthorizeClient() {
     }
   }
 
+  const status = approved ? "approved" : device?.status;
+  const muted = "text-[15px] leading-[22px] text-[color:var(--r2-muted)]";
+
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <main className="mx-auto max-w-[980px] px-4 pb-20 pt-16 sm:px-6">
-        <CornerMarkers />
-        <SectionHeader
-          size="hero"
-          eyebrow="AGON CLI / DEVICE AUTHORIZATION"
-          heading="AUTHORIZE THIS TERMINAL"
-          subDeck="Approve a short-lived Agon API session for the terminal you started. This does not share a private key and does not sign a blockchain transaction."
-        />
-
-        <div className="mt-10 grid gap-6 md:grid-cols-[minmax(0,1fr)_300px]">
-          <BracketedCell pad="lg">
-            {error ? <p className="font-mono text-sm text-[color:var(--err)]">{error}</p> : null}
-            {!error && !device ? <p className="font-mono text-sm text-ink-2">CHECKING DEVICE REQUEST...</p> : null}
-            {device ? (
-              <>
-                <StatusChip tone={approved ? "ok" : device.status === "expired" ? "warn" : "accent"}>
-                  {approved ? "APPROVED" : device.status.toUpperCase()}
-                </StatusChip>
-                <div className="mt-7 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">CLIENT</div>
-                <div className="mt-2 font-stencil text-4xl uppercase">{device.clientName}</div>
-                <div className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">DEVICE CODE</div>
-                <div className="mt-2 font-mono text-2xl tracking-[0.16em] text-accent">{userCode || "—"}</div>
-                <div className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">REQUESTED CAPABILITIES</div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-2 font-mono text-[11px] text-ink-2">
-                  {device.scopes.map((scope) => <span key={scope}>{scope}</span>)}
+      <main>
+        <R2Page title="Review terminal access" subtitle={device ? <span className="break-words">{device.clientName} · Short session</span> : undefined} back={{ href: "/account#access", label: "Back to Connected apps" }}>
+          {!device ? (
+            error ? <R2Notice tone="attention" role="alert" title="This request cannot be used">Start a new login from your terminal.</R2Notice>
+              : <p role="status" className={muted}>Checking the request</p>
+          ) : (
+            <>
+              {status === "approved" ? <R2Notice tone="ok" role="status" title="Approved">Go back to your terminal. It can continue now.</R2Notice>
+                : status === "expired" ? <R2Notice tone="attention" role="status" title="This request expired">Start a new login from your terminal.</R2Notice>
+                  : status === "consumed" ? <R2Notice tone="attention" role="status" title="Already used">Start a new login from your terminal.</R2Notice>
+                    : <R2Notice tone="attention" title="What the terminal can do">Act as you on Agon until its session ends. It gets no wallet key.</R2Notice>}
+              <dl className="mt-6">
+                <R2Line label="Device code" value={<span className="tracking-[0.12em]">{userCode}</span>} />
+                <R2Line label="Access" value={<span className="block max-w-[30ch] break-words">{device.scopes.join(", ")}</span>} />
+                {me ? <R2Line label="Acting for" value={`${me.address.slice(0, 6)}…${me.address.slice(-4)}`} /> : null}
+              </dl>
+              {status === "pending" ? <p className="mt-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Approve only if your terminal shows this same code.</p> : null}
+              {error ? <p role="alert" className="mt-4 text-[15px] leading-[22px] text-[color:var(--r2-error)]">That did not go through. Try again, or start a new login.</p> : null}
+              {status === "pending" ? (
+                <div className="mt-6 grid gap-2">
+                  {me ? <R2Button busy={working} disabled={settling} onClick={() => void approve()}>{working ? "Approving" : <>Approve this terminal <Arrow /></>}</R2Button>
+                    : <div className="flex flex-wrap items-center gap-3"><LoginButton variant="r2" /><span className={muted}>Sign in to approve.</span></div>}
+                  <R2Button variant="text" href="/account#access" disabled={working}>Not now</R2Button>
                 </div>
-                <p className="mt-6 max-w-[60ch] font-mono text-[12px] leading-relaxed text-ink-2">
-                  The terminal will receive an Agon bearer session bound to your signed-in account. It expires with the
-                  normal session lifetime and can be revoked by ending the CLI session.
-                </p>
-                {device.status === "expired" ? (
-                  <p className="mt-6 font-mono text-[12px] text-[color:var(--warn)]">This request expired. Start a new login from the terminal.</p>
-                ) : approved ? (
-                  <p className="mt-6 font-mono text-[12px] text-ink-2">Return to the terminal. It can continue now.</p>
-                ) : me ? (
-                  <button
-                    type="button"
-                    disabled={working || settling}
-                    onClick={() => void approve()}
-                    className="mt-7 bg-accent px-5 py-3 font-mono text-[12px] uppercase tracking-[0.12em] text-accent-ink transition-colors hover:bg-accent-press disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {working ? "APPROVING..." : "APPROVE CLI SESSION →"}
-                  </button>
-                ) : (
-                  <div className="mt-7 flex flex-wrap items-center gap-4">
-                    <LoginButton />
-                    <span className="font-mono text-[11px] text-ink-3">Sign in, then approve this terminal.</span>
-                  </div>
-                )}
-              </>
-            ) : null}
-          </BracketedCell>
-
-          <BracketedCell pad="md">
-            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">SECURITY BOUNDARY</div>
-            <ul className="mt-5 space-y-4 font-mono text-[11px] leading-relaxed text-ink-2">
-              <li>✓ The device code is single-use.</li>
-              <li>✓ The browser session chooses the account.</li>
-              <li>✓ The CLI receives no wallet key.</li>
-              <li>✓ Transaction signing remains a separate reviewed step.</li>
-            </ul>
-          </BracketedCell>
-        </div>
+              ) : null}
+            </>
+          )}
+        </R2Page>
       </main>
-      <Footer variant="agon" />
     </div>
   );
 }
