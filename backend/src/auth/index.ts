@@ -38,6 +38,9 @@ import { businessWalletsFrom } from "../agon/agents/business/routes.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
 import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
 import { startShopRuntime } from "../agon/shop/runtime.ts";
+import { rateCardAlerts } from "../agon/models/catalog.ts";
+import { startModelsRuntime } from "../agon/models/runtime.ts";
+import { anthropicAuthFrom } from "../runners/llm/anthropic-pass.ts";
 import type { Proof, ProofPart } from "../agon/routing/catalog.ts";
 import type { Router } from "../agon/routing/router.ts";
 import { createEventReader } from "../agon/routing/live-market.ts";
@@ -185,6 +188,7 @@ import {
   createWalletOnChain,
   walletUsdcBalance,
   dcwBlockchainFor,
+  signTypedDataJson,
 } from "../chain/circleDev.js";
 import {
   listCredentialsForEmail,
@@ -908,6 +912,7 @@ const channelStore = new PostgresChannelStore(pool);
 const monitorStore = new PostgresMonitorStore(pool);
 let stageServices: StageServices | null = null;
 let agonRouter: Router | null = null;
+let modelRepliesOn = false;
 // Circle routes pay on Arc mainnet from a slim second runtime; off unless AGON_OUTSIDE_ENABLED=true.
 const outsideRuntime = agonPayments ? startOutsideRuntime() : null;
 if (agonPayments) {
@@ -928,6 +933,14 @@ if (agonPayments) {
   // Each new owner costs a Circle wallet: at most 60 new wallets an hour across all channels and networks.
   const newWalletGate = createRateLimiter({ limit: 60, windowMs: 3_600_000 });
   const newWalletAllowed = () => newWalletGate("new-wallet");
+  // Model replies (test money only); off unless AGON_MODELS=on. Anthropic sign-in is the workload identity, never the key.
+  const modelsRuntime = startModelsRuntime({
+    pool, env: process.env, network: agonPayments.settings.network, circleKey: config.circle.apiKey, auth: anthropicAuthFrom(config.llm.anthropicPass),
+    paymentsOff: agonPayments.settings.off.all || agonPayments.settings.off.budget, payments: agonPayments.store, hire: agonPayments.hire, terms: custodyTerms,
+    balanceOf: agonPayments.balanceOf, newWalletAllowed, requireAuth, signJson: (walletId, json) => signTypedDataJson(walletId, json),
+  });
+  app.route("/agon/models", modelsRuntime.routes);
+  modelRepliesOn = modelsRuntime.accepting;
   stageServices = createStageServices({
     hire: agonPayments.hire,
     store: agonPayments.store,
@@ -1058,6 +1071,17 @@ if (agonPayments) {
       resolve: async (f) => { await agonOperationsAlerts.resolve(alertOperator, f); },
     });
     console.log(`[stage] monitor on; alerts to ${alertOperator}`);
+    // A model's rate card has an expiry; the operator hears a week before it goes off sale.
+    if (modelRepliesOn) {
+      const rateCards = startStageMonitor({
+        intervalMs: 6 * 60 * 60_000,
+        log: (m) => console.warn(`[models] ${m}`),
+        check: async () => rateCardAlerts(new Date()),
+        raise: async (a) => { await agonOperationsAlerts.raise({ operator: alertOperator, fingerprint: a.fingerprint, source: "stage", severity: a.severity, title: a.title, body: a.body }); },
+        resolve: async (f) => { await agonOperationsAlerts.resolve(alertOperator, f); },
+      });
+      setTimeout(() => void rateCards.tick(), 60_000).unref();
+    }
     // Polymarket can change or retire what Agon reads (its first Data API was retired in 2026).
     // Four times a day Agon reads the busiest market through every call of the data module and
     // tells the operator when one fails, before a buyer finds out.

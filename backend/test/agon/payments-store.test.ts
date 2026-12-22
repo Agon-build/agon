@@ -6,6 +6,7 @@ import type { Address } from "viem";
 import { PostgresPaymentsStore } from "../../src/agon/payments/store.ts";
 import type { Job, JobPayment, SpendReservation } from "../../src/agon/payments/types.ts";
 import { createAgonTestDatabase, type AgonTestDatabase } from "./database-test-helper.ts";
+import { MemoryPaymentsStore } from "./payments-memory-store.ts";
 
 let db: AgonTestDatabase;
 let store: PostgresPaymentsStore;
@@ -44,6 +45,35 @@ test("spend reservations enforce per-payment and daily caps and are idempotent",
   await store.finishSpend("budget:user-1", "b", { state: "settled", txHash: `0x${"1".repeat(64)}` });
   assert.equal(await store.reserveSpend(reservation("e", 400_000n, { now: new Date("2026-10-28T00:00:01Z") })), "reserved", "a new UTC day starts fresh");
 });
+
+for (const kind of ["postgres", "memory"] as const) {
+  const pick = () => (kind === "postgres" ? store : new MemoryPaymentsStore());
+  const testnet = { network: "arc-testnet" as const, walletRef: `budget:model-${kind}`, perPaymentCap: 2_000_000n, dailyCap: 2_000_000n };
+
+  test(`${kind}: a reply that used less than its maximum frees the rest of the day`, async () => {
+    const s = pick();
+    assert.equal(await s.reserveSpend(reservation("model:1", 5_325n, testnet)), "reserved");
+    assert.equal(await s.reservedTotal(testnet.walletRef, "arc-testnet"), 5_325n);
+    assert.equal(await s.settleSpendAt(testnet.walletRef, "model:1", { amount: 5_326n, txHash: null }), false, "never more than reserved");
+    assert.equal(await s.settleSpendAt(testnet.walletRef, "model:1", { amount: 0n, txHash: null }), false);
+    assert.equal(await s.settleSpendAt(testnet.walletRef, "model:1", { amount: 5_080n, txHash: `0x${"AB".repeat(32)}` }), true);
+    assert.equal(await s.settleSpendAt(testnet.walletRef, "model:1", { amount: 1n, txHash: null }), false, "once");
+    assert.equal(await s.reservedTotal(testnet.walletRef, "arc-testnet"), 0n);
+    assert.equal(await s.dailySpent(testnet.walletRef, "arc-testnet", now), 5_080n);
+    assert.equal(await s.reserveSpend(reservation("big", 1_994_921n, testnet)), "over_daily");
+    assert.equal(await s.reserveSpend(reservation("big", 1_994_920n, testnet)), "reserved");
+  });
+
+  test(`${kind}: a reply that settles after midnight counts on the day it started`, async () => {
+    const s = pick();
+    const w = { ...testnet, walletRef: `budget:midnight-${kind}` };
+    const before = new Date("2026-12-22T23:59:00Z"), after = new Date("2026-12-23T00:01:00Z");
+    assert.equal(await s.reserveSpend(reservation("model:2", 5_325n, { ...w, now: before })), "reserved");
+    assert.equal(await s.settleSpendAt(w.walletRef, "model:2", { amount: 5_080n, txHash: null }), true);
+    assert.equal(await s.dailySpent(w.walletRef, "arc-testnet", before), 5_080n);
+    assert.equal(await s.dailySpent(w.walletRef, "arc-testnet", after), 0n);
+  });
+}
 
 test("concurrent reservations cannot both pass the daily cap", async () => {
   const results = await Promise.all([1, 2, 3, 4].map((i) => store.reserveSpend(reservation(`p${i}`, 400_000n, { walletRef: "budget:race" }))));

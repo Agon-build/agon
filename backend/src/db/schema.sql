@@ -2846,3 +2846,48 @@ create table if not exists agon_shop_order_files (
   created_at   timestamptz not null default now()
 );
 create index if not exists agon_shop_order_files_order_idx on agon_shop_order_files(order_id);
+
+-- Model replies: one row per request, from quote to receipt. Kept apart from
+-- agon_jobs, whose repair job would close these by mistake.
+create table if not exists agon_model_requests (
+  id                  uuid primary key,
+  owner_ref           text not null,
+  wallet_ref          text not null,
+  network             text not null check (network in ('arc-testnet', 'arc')),
+  model               text not null,
+  rate_version        text not null,
+  input_per_m         numeric(78, 0) not null check (input_per_m >= 0),
+  output_per_m        numeric(78, 0) not null check (output_per_m >= 0),
+  fee                 numeric(78, 0) not null check (fee >= 0),
+  request_text        text,
+  text_hash           text not null check (text_hash ~ '^0x[0-9a-f]{64}$'),
+  input_bound         integer not null check (input_bound > 0),
+  reply_limit         integer not null check (reply_limit > 0),
+  maximum             numeric(78, 0) not null check (maximum > 0),
+  state               text not null check (state in ('quoted', 'expired', 'reserved', 'running', 'answered', 'charging', 'charged', 'not_charged')),
+  quote_expires_at    timestamptz not null,
+  payment             jsonb,
+  signature_nonce     numeric(78, 0),
+  signature_deadline  timestamptz,
+  payment_id          text,
+  provider_request_id text,
+  stop_reason         text,
+  input_tokens        integer,
+  output_tokens       integer,
+  provider_cost       numeric(78, 0) not null default 0 check (provider_cost >= 0),
+  charge              numeric(78, 0) check (charge is null or (charge >= 0 and charge <= maximum)),
+  tx_hash             text check (tx_hash is null or tx_hash ~ '^0x[0-9a-f]{64}$'),
+  reply               text,
+  reason              text,
+  created_at          timestamptz not null,
+  started_at          timestamptz,
+  dispatched_at       timestamptz,
+  finished_at         timestamptz,
+  updated_at          timestamptz not null
+);
+-- The gasless permit uses a counter on USDC, so a wallet has one open request.
+create unique index if not exists agon_model_requests_one_open on agon_model_requests(wallet_ref, network)
+  where state in ('reserved', 'running', 'answered', 'charging');
+create index if not exists agon_model_requests_owner_idx on agon_model_requests(owner_ref, created_at desc);
+create index if not exists agon_model_requests_started_idx on agon_model_requests(started_at) where started_at is not null;
+create index if not exists agon_model_requests_quoted_idx on agon_model_requests(quote_expires_at) where state = 'quoted';

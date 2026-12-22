@@ -52,6 +52,15 @@ export class MemoryPaymentsStore implements PaymentsStore {
     sp.state = outcome.state;
     sp.txHash = outcome.state === "settled" ? outcome.txHash : null;
   }
+  async settleSpendAt(walletRef: string, idempotencyKey: string, charged: { amount: bigint; txHash: Hex | null }) {
+    const sp = this.spends.get(`${walletRef}|${idempotencyKey}`);
+    if (!sp || sp.state !== "reserved" || charged.amount <= 0n || charged.amount > sp.amount) return false;
+    Object.assign(sp, { state: "settled", amount: charged.amount, txHash: charged.txHash });
+    return true;
+  }
+  async reservedTotal(walletRef: string, network: AgonNetworkId) {
+    return [...this.spends.values()].filter((sp) => sp.walletRef === walletRef && sp.network === network && sp.state === "reserved").reduce((sum, sp) => sum + sp.amount, 0n);
+  }
   async insertConfirmation(c: Confirmation) {
     this.confirmations.push({ ...c });
   }

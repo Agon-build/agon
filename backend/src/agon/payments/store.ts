@@ -121,6 +121,22 @@ export class PostgresPaymentsStore implements PaymentsStore {
     );
   }
 
+  async settleSpendAt(walletRef: string, idempotencyKey: string, charged: { amount: bigint; txHash: Hex | null }): Promise<boolean> {
+    if (charged.amount <= 0n) return false;
+    const { rowCount } = await this.pool.query(
+      `update agon_wallet_spends set state = 'settled', amount = $3, tx_hash = $4, updated_at = now()
+        where wallet_ref = $1 and idempotency_key = $2 and state = 'reserved' and amount >= $3`,
+      [walletRef, idempotencyKey, charged.amount.toString(), charged.txHash ? lower(charged.txHash) : null],
+    );
+    return rowCount === 1;
+  }
+
+  async reservedTotal(walletRef: string, network: AgonNetworkId): Promise<bigint> {
+    const { rows } = await this.pool.query<{ total: string }>(
+      "select coalesce(sum(amount), 0)::text as total from agon_wallet_spends where wallet_ref = $1 and network = $2 and state = 'reserved'", [walletRef, network]);
+    return BigInt(rows[0]!.total);
+  }
+
   async insertConfirmation(c: Confirmation): Promise<void> {
     await this.pool.query(
       `insert into agon_pay_confirmations (code_hash, wallet_ref, job_id, amount, payee, expires_at, used_at, attempts, created_at)

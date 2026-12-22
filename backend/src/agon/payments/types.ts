@@ -108,6 +108,10 @@ export interface PaymentsStore {
   /** Atomic per wallet and UTC day: reserved plus settled spends never exceed the daily cap. */
   reserveSpend(reservation: SpendReservation): Promise<ReserveResult>;
   finishSpend(walletRef: string, idempotencyKey: string, outcome: SpendOutcome): Promise<void>;
+  /** Settles a reservation at what was really charged, from 1 unit up to the reserved amount. False when it was not reserved. */
+  settleSpendAt(walletRef: string, idempotencyKey: string, charged: { amount: bigint; txHash: Hex | null }): Promise<boolean>;
+  /** Everything this wallet has reserved and not yet settled or released. */
+  reservedTotal(walletRef: string, network: AgonNetworkId): Promise<bigint>;
   insertConfirmation(confirmation: Confirmation): Promise<void>;
   latestConfirmation(walletRef: string): Promise<Confirmation | null>;
   updateConfirmation(codeHash: Hex, patch: { attempts?: number; usedAt?: Date }): Promise<void>;
