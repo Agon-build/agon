@@ -24,22 +24,23 @@ export function isLegacyArcRunRoute(pathname: string): boolean {
 }
 
 const startsWithAny = (pathname: string, roots: readonly string[]) => roots.some((r) => pathname === r || pathname.startsWith(`${r}/`));
-const WATCH_ID = /^[0-9a-f]{32}$/i;
-const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isAgonRoute(pathname: string): boolean {
   return pathname === "/" || startsWithAny(pathname, ["/agents", "/arena", "/list", "/playground", "/account", "/docs", "/cli", "/connect", "/login", "/operators", "/approve", "/r", "/watch", "/privacy", "/welcome", "/models", "/work"]);
 }
 
-/// Receipts, watches, approval links and the Arena are readable without an account.
-export function isStagePublicRoute(pathname: string): boolean {
-  if (pathname === "/" || pathname === "/approve" || pathname === "/privacy" || startsWithAny(pathname, ["/arena"])) return true;
-  if (pathname.startsWith("/watch/")) return WATCH_ID.test(pathname.slice(7));
-  return pathname.startsWith("/r/") && JOB_ID.test(pathname.slice(3));
+/// What a signed-out visitor may open (owner decision 2026-12-22): the agent market and nothing
+/// else. Sign-in, support and the privacy page stay open so a person can get in or get help.
+/// Receipts, watches and approval links ask for sign-in, then open. Admin keeps its own gate.
+export function isAgonPublicRoute(pathname: string): boolean {
+  return startsWithAny(pathname, ["/agents"]) || pathname === "/login" || pathname === "/privacy" || startsWithAny(pathname, ["/support"]);
 }
 
-/// Everything a signed-out visitor may read. Account, CLI approval and admin-like
-/// surfaces ask for sign-in (admin and support keep their own gates).
-export function isAgonPublicRoute(pathname: string): boolean {
-  return isStagePublicRoute(pathname) || pathname === "/login" || startsWithAny(pathname, ["/agents", "/list", "/playground", "/docs", "/operators", "/welcome", "/models"]);
+/// Where the gate sends a signed-out visitor: the front door opens the market; a page or
+/// a started hire (/?agent=...) asks for sign-in and comes back.
+export function signedOutDestination(pathname: string, search: string): "market" | "login" {
+  if (pathname === "/welcome") return "market";
+  if (pathname !== "/") return "login";
+  const params = new URLSearchParams(search);
+  return ["agent", "category", "job", "q", "ask"].some((k) => params.has(k)) ? "login" : "market";
 }

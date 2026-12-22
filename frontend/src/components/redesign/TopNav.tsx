@@ -22,7 +22,8 @@ import { useDisconnect } from "wagmi";
 import { isAgonRoute, isLegacyArcRunRoute } from "@/lib/agon/routes";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { networkHref } from "@/lib/agon/network";
-import { AGON_NAV, navActive } from "@/lib/agon/nav";
+import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
+import { AGON_NAV, navActive, navFor } from "@/lib/agon/nav";
 import { AgonTabBar } from "@/components/r2/AgonTabBar";
 import { useHydrated } from "@/hooks/useHydrated";
 
@@ -92,16 +93,18 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
 
   // R2 Agon header: mark, five destinations on wide screens, Theme, and sign-in or
   // Account. Phones and tablets get the same five destinations in the bottom tab bar.
+  // Signed out, only the market is open, so the header shows the market and Sign in.
+  const marketOnly = !settling && !isSignedIn && !AGON_PREVIEW_MODE;
   if (isAgon) return (
     <>
     <header className="sticky top-0 z-20 border-b border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)]">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-[22px] md:px-10">
-        <Link href={logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
+        <Link href={marketOnly ? "/agents" : logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
           <AgonMark />
         </Link>
         {!isLogin ? (
           <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
-            {AGON_NAV.map((r) => {
+            {navFor(!marketOnly).map((r) => {
               const active = navActive(r, pathname);
               return (
                 <Link key={r.href} href={networkHref(r.href, networkKey)} aria-current={active ? "page" : undefined}
@@ -122,7 +125,7 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
         </div>
       </div>
     </header>
-    {!isLogin ? <AgonTabBar /> : null}
+    {!isLogin && !marketOnly ? <AgonTabBar /> : null}
     <AgonHelpButton />
     </>
   );

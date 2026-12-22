@@ -14,6 +14,9 @@ export const AGON_NAV: readonly NavItem[] = [
   { href: "/account", label: "Account", exact: false, icon: "account" },
 ];
 
+/// Signed out, only the agent market is open.
+export const navFor = (signedIn: boolean): readonly NavItem[] => (signedIn ? AGON_NAV : AGON_NAV.filter((item) => item.href === "/agents"));
+
 /// Explore also owns the model pages; My work owns receipts; Home owns the developers copy of Hire.
 const ALSO_ACTIVE: Record<string, readonly string[]> = {
   "/agents": ["/models", "/operators", "/shop", "/playground"],

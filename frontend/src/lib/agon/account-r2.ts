@@ -29,9 +29,6 @@ const IDS = Object.keys(ACCOUNT_SCREENS);
 /// The screen an address opens. An unknown or empty part is the menu.
 export const accountView = (hash: string): AccountView => tabFromHash(hash, IDS, "home") as AccountView;
 
-/// Screens that work before sign-in.
-export const opensSignedOut = (view: AccountView): boolean => view === "help" || view === "appearance";
-
 export type WalletState = { kind: "loading" } | { kind: "none" } | { kind: "error" } | { kind: "ready"; wallet: StageWallet };
 
 /// The line under "Balance and limits" on the menu. A failed load never reads as an empty wallet.

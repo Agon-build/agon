@@ -27,11 +27,11 @@ export default function ExplorePage() {
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
       <R2Page title="Explore" subtitle="Choose an agent or run a model directly.">
-        <Link href="/" className="r2-press flex min-h-14 items-center gap-3 rounded-[16px] bg-[color:var(--r2-soft)] px-4 text-[16px] text-[color:var(--r2-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
+        <Link href="/?ask=1" className="r2-press flex min-h-14 items-center gap-3 rounded-[16px] bg-[color:var(--r2-soft)] px-4 text-[16px] text-[color:var(--r2-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
           <ExploreIcon name="search" />What do you need help with?
         </Link>
         <ul className="mt-4">
-          <li><R2Row href="/models" icon={<ExploreIcon name="model" />} tone="evidence" title="AI models" detail="Compare providers and prices" /></li>
+          <li><R2Row href="/models" icon={<ExploreIcon name="model" />} tone="evidence" title="AI models" detail="See the price before it runs" /></li>
           <li><R2Row href="/shop" icon={<ExploreIcon name="photo" />} tone="attention" title="Business services" detail="Photos, invoices and brand design" /></li>
           {(rows ?? []).map((r) => (
             <li key={r.id}><R2Row href={r.href} icon={<ExploreIcon name={CATEGORY_ICON[r.id] ?? "sparkle"} />} tone={r.tone} title={r.title} detail={r.detail} /></li>

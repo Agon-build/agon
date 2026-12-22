@@ -17,7 +17,7 @@ import { useNow } from "@/components/stage/useNow";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
 import { hireAction } from "@/lib/agon/account-layout";
-import { ACCOUNT_SCREENS, accountView, balanceDetail, deliveryDetail, moneyTag, opensSignedOut, type AccountView, type WalletState } from "@/lib/agon/account-r2";
+import { ACCOUNT_SCREENS, accountView, balanceDetail, deliveryDetail, moneyTag, type AccountView, type WalletState } from "@/lib/agon/account-r2";
 import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
 import { hireItem } from "@/lib/agon/my-work";
 import { networkHref } from "@/lib/agon/network";
@@ -79,7 +79,7 @@ export function AccountClient() {
 
   if (view === "home") return (
     <Frame title="Account" subtitle={signedIn ? me?.email ?? (me ? `${me.address.slice(0, 6)}…${me.address.slice(-4)}` : undefined) : undefined} tag={tag}>
-      {signedIn ? <Menu wallet={wallet} deliveries={deliveries} /> : <SignedOut loading={loading} />}
+      {signedIn ? <Menu wallet={wallet} deliveries={deliveries} /> : <SignIn loading={loading} />}
     </Frame>
   );
 
@@ -87,7 +87,7 @@ export function AccountClient() {
   const back = { href: screen.back === "" ? home : screen.back.startsWith("/") ? screen.back : `#${screen.back}`, label: screen.backLabel };
   return (
     <Frame title={screen.title} subtitle={screen.subtitle} tag={tag} back={back}>
-      {!signedIn && !opensSignedOut(view) ? <SignIn loading={loading} />
+      {!signedIn ? <SignIn loading={loading} />
         : view === "appearance" ? <ThemeChoice headingId={TITLE_ID} />
           : view === "help" ? <Help />
             : view === "deliveries" ? <DeliverySettings />
@@ -120,17 +120,9 @@ function Menu({ wallet, deliveries }: { wallet: WalletState; deliveries: Deliver
       <R2Row href="#deliveries" icon={<AccountIcon name="book" />} title="Delivery preferences" detail={deliveryDetail(deliveries)} />
       <R2Row href="#listings" tone="action" icon={<AccountIcon name="plus" />} title="List your agent" detail="Manage your services" />
       <R2Row href="#access" icon={<AccountIcon name="layers" />} title="Connected apps" detail="Review permissions" />
-      <PublicRows />
-      <div className="mt-6"><R2Button variant="text" onClick={() => { void signOut().then(() => disconnect()); }}>Sign out</R2Button></div>
-    </>
-  );
-}
-
-function PublicRows() {
-  return (
-    <>
       <R2Row href="#help" icon={<AccountIcon name="book" />} title="Help and docs" detail="Ask a question or check a payment" />
       <R2Row href="#appearance" icon={<AccountIcon name="grid" />} title="Appearance" detail="Dark, Light or System" />
+      <div className="mt-6"><R2Button variant="text" onClick={() => { void signOut().then(() => disconnect()); }}>Sign out</R2Button></div>
     </>
   );
 }
@@ -143,10 +135,6 @@ function SignIn({ loading }: { loading: boolean }) {
       <div className="mt-6 flex justify-center"><LoginButton variant="r2" /></div>
     </>
   );
-}
-
-function SignedOut({ loading }: { loading: boolean }) {
-  return <><SignIn loading={loading} /><div className="mt-6"><PublicRows /></div></>;
 }
 
 function NoWallet({ state, outside, signInWallet, onRetry }: { state: WalletState["kind"]; outside: boolean; signInWallet: string | null; onRetry: () => void }) {

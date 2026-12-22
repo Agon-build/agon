@@ -8,35 +8,36 @@ import { useOperatorAddress } from "@/hooks/useAuth";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { loginHref, networkHref } from "@/lib/agon/network";
-import { isAgonPublicRoute, isLegacyArcRunRoute } from "@/lib/agon/routes";
+import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
+import { isAgonPublicRoute, isLegacyArcRunRoute, signedOutDestination } from "@/lib/agon/routes";
 
 /**
- * Agon has a public discovery layer. Keep Hire, Agents, the Arena, List and
- * Docs readable without an account; individual
- * write/execute surfaces remain protected and ask for sign-in at the action.
+ * Signed-out visitors may open the agent market and nothing else (lib/agon/routes.ts).
+ * The front door leads to the market; every other page asks for sign-in and comes back.
+ * This decides what a page shows; the API makes its own check on every private call.
  */
 export function AgonAccessGate({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const { isSignedIn, settling } = useOperatorAddress();
   const { networkKey } = useAgonNetwork();
-  const isLogin = pathname === "/login";
   const isProtocolDocument = pathname.startsWith("/.well-known/");
-  const isPublic = isAgonPublicRoute(pathname);
   // Admin has its own in-memory ADMIN_TOKEN gate. It must reach the token
   // screen without entering the wallet/email session flow.
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isSupportRoute = pathname === "/support" || pathname.startsWith("/support/");
   const isLegacyRoute = isLegacyArcRunRoute(pathname);
-  const isPublicDiscovery = isPublic || isLogin || isProtocolDocument || isAdminRoute || isSupportRoute;
-  const shouldGate = IS_AGON_DEPLOYMENT && !isPublicDiscovery;
+  const isOpen = isAgonPublicRoute(pathname) || isProtocolDocument || isAdminRoute;
+  // Local preview runs on fixtures only and has no accounts.
+  const shouldGate = IS_AGON_DEPLOYMENT && !AGON_PREVIEW_MODE && !isOpen;
 
   useEffect(() => {
     if (IS_AGON_DEPLOYMENT && isLegacyRoute) {
       router.replace(networkHref("/", networkKey));
       return;
     }
-    if (shouldGate && !settling && !isSignedIn) router.replace(loginHref(networkKey, `${pathname}${window.location.search}`));
+    if (!shouldGate || settling || isSignedIn) return;
+    const { search, hash } = window.location;
+    router.replace(signedOutDestination(pathname, search) === "market" ? networkHref("/agents", networkKey) : loginHref(networkKey, `${pathname}${search}${hash}`));
   }, [isLegacyRoute, isSignedIn, networkKey, pathname, router, settling, shouldGate]);
 
   if (IS_AGON_DEPLOYMENT && isLegacyRoute) {
@@ -55,16 +56,8 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
   if (!shouldGate || isSignedIn) return <>{children}</>;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-      <div className="w-full max-w-[560px] border border-[color:var(--hairline-strong)] bg-canvas-2 p-8 text-center">
-        <AgonMark />
-        <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3">SIGN IN REQUIRED</p>
-        <h1 className="mt-3 font-stencil text-[42px] uppercase leading-none">SIGN IN TO ENTER AGON</h1>
-        <p className="mx-auto mt-5 max-w-[42ch] font-mono text-[12px] leading-relaxed text-ink-2">
-          Connect a wallet or continue with email to publish a service or approve a protected action.
-        </p>
-        <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">Redirecting to sign in...</p>
-      </div>
+    <main className="grid min-h-screen place-items-center bg-canvas px-[22px] text-ink">
+      <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{settling ? "Loading" : "Opening sign in"}</p>
     </main>
   );
 }
