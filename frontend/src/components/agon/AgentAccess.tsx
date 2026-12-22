@@ -64,7 +64,7 @@ export function AgentAccess() {
       <R2Section title="Add Agon to your agent" id="access-setup">
         <p className="mb-4 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">Run this once, then confirm in your browser.</p>
         <Snippets items={setupSnippets(MCP_URL)} label="Client" />
-        <dl className="mt-6 grid gap-4">
+        <dl className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4">
           {LEVELS.map((l) => (
             <div key={l.level}>
               <dt className="text-[15px] font-semibold leading-[22px] text-ink">{l.label}</dt>
@@ -105,9 +105,9 @@ function TokenAccess() {
   useEffect(load, [load]);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <form
-        className="grid gap-5"
+        className="grid grid-cols-[minmax(0,1fr)] gap-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) { setError("Give the token a name, for example Claude Code on laptop."); return; }
@@ -122,7 +122,7 @@ function TokenAccess() {
         }}
       >
         <R2Field label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Claude Code on laptop" autoComplete="off" />
-        <fieldset className="grid gap-1">
+        <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-1">
           <legend className="text-[15px] font-semibold text-ink">Access</legend>
           {ACCESS_LEVELS.map((l) => (
             <label key={l.level} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
@@ -132,7 +132,7 @@ function TokenAccess() {
           ))}
         </fieldset>
         {level === "budget" ? (
-          <fieldset className="grid gap-3">
+          <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <legend className="mb-2 text-[15px] font-semibold text-ink">Spending limits</legend>
             <div className="grid grid-cols-2 gap-3">
               <R2Field label="One hire, USDC" inputMode="decimal" value={perHire} onChange={(e) => setPerHire(e.target.value)} maxLength={10} autoComplete="off" />

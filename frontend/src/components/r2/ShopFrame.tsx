@@ -79,7 +79,7 @@ export function ShopPreviewCard({ headline, label, href, onClick, action }: { he
     <>
       <WarmFan className="pointer-events-none absolute -right-6 top-2 h-[150px] w-[200px]" />
       <span className="relative block max-w-[60%] text-[33px] font-bold leading-[36px] tracking-[-0.045em] text-[#5B2C1B] [overflow-wrap:anywhere]">{headline}</span>
-      <span className="relative mt-4 block whitespace-pre text-[14px] font-medium leading-[19px] text-[#5B2C1B]">{label}</span>
+      <span className="relative mt-4 block max-w-[72%] whitespace-pre-wrap text-[14px] font-medium leading-[19px] text-[#5B2C1B]">{label}</span>
       <span className="sr-only">{action}</span>
       <span aria-hidden className="absolute bottom-[19px] right-[20px] grid size-[49px] place-items-center rounded-full bg-[#FFF8FA] text-[#211C21]"><ShopIcon name="photo" /></span>
     </>

@@ -36,7 +36,7 @@ function BackIcon() {
 export function R2Button({ children, onClick, href, disabled, variant = "primary", type = "button", busy = false }: {
   children: ReactNode; onClick?: () => void; href?: string; disabled?: boolean; variant?: "primary" | "danger" | "text"; type?: "button" | "submit"; busy?: boolean;
 }) {
-  const solid = "r2-press inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[16px] px-5 text-[16px] font-semibold disabled:cursor-not-allowed disabled:bg-[color:var(--r2-action-disabled)] disabled:text-[color:var(--r2-on-action-disabled)]";
+  const solid = "r2-press inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[16px] px-5 py-2 text-center text-[16px] font-semibold [overflow-wrap:anywhere] disabled:cursor-not-allowed disabled:bg-[color:var(--r2-action-disabled)] disabled:text-[color:var(--r2-on-action-disabled)]";
   const base = variant === "primary"
     ? `${solid} bg-[color:var(--r2-action)] text-[color:var(--r2-on-action)] hover:bg-[color:var(--r2-action-hover)] active:bg-[color:var(--r2-action-press)]`
     : variant === "danger"
@@ -50,7 +50,7 @@ export function R2Button({ children, onClick, href, disabled, variant = "primary
 }
 
 export function Arrow() {
-  return <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg>;
+  return <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg>;
 }
 
 export function Chevron() {
@@ -106,8 +106,8 @@ export function R2Line({ label, value, strong = false, divider = false }: { labe
   // dt/dd stay direct children of this div, which is a direct child of the <dl>.
   return (
     <div className={`flex items-baseline justify-between gap-4 py-2.5${divider ? " border-t border-[color:var(--r2-edge)]" : ""}`}>
-      <dt className={strong ? "text-[17px] font-semibold text-ink" : "text-[15px] text-[color:var(--r2-muted)]"}>{label}</dt>
-      <dd className={`r2-num text-right ${strong ? "text-[17px] font-semibold" : "text-[15px] font-medium"} text-ink`}>{value}</dd>
+      <dt className={`max-w-[60%] shrink-0 ${strong ? "text-[17px] font-semibold text-ink" : "text-[15px] text-[color:var(--r2-muted)]"}`}>{label}</dt>
+      <dd className={`r2-num min-w-0 text-right ${strong ? "text-[17px] font-semibold" : "text-[15px] font-medium"} text-ink`}>{value}</dd>
     </div>
   );
 }

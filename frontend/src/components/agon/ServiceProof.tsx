@@ -31,8 +31,8 @@ export function ServiceProof({ listing, proof, assurance, identityRegistry, curr
         <VerificationBadge status={listing.verification.status} quarantined={Boolean(listing.risk.quarantineReason)} />
       </header>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
-        <dl className="divide-y divide-[color:var(--hairline)] lg:border-r lg:border-[color:var(--hairline)]">
+      <div>
+        <dl className="divide-y divide-[color:var(--hairline)]">
           <ProofRow label="MANIFEST HASH / ONCHAIN" value={listing.manifest.hash} />
           <ProofRow
             label="MANIFEST HASH / RECOMPUTED"
@@ -48,7 +48,7 @@ export function ServiceProof({ listing, proof, assurance, identityRegistry, curr
           <ProofRow label="LISTING VERSION" value={listing.version} />
         </dl>
 
-        <div className="flex flex-col p-5 sm:p-6">
+        <div className="flex flex-col border-t border-[color:var(--hairline)] p-5 sm:p-6">
           <div className="border-l-[3px] pl-4" style={{ borderColor: proofTone }}>
             <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">ASSURANCE STATE</div>
             <div className="mt-2 font-stencil text-[24px] leading-none text-ink">{assurance.label}</div>

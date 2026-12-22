@@ -35,6 +35,9 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
+  /* Names, questions and addresses come from other people and can be one long word.
+     The page clips sideways overflow, so without this their end is lost. */
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 

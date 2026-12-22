@@ -97,7 +97,7 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
           <R2Button variant="text" onClick={onCancel}>{cancelLabel}</R2Button>
         </div>
       ) : (
-        <div className="mt-6 grid gap-2 max-lg:sticky max-lg:bottom-[72px] max-lg:z-10 max-lg:-mx-[22px] max-lg:bg-[color:var(--r2-surface)] max-lg:px-[22px] max-lg:py-3">
+        <div className="mt-6 grid gap-2 max-lg:sticky max-lg:bottom-[72px] max-lg:z-10 max-lg:-mx-4 sm:max-lg:-mx-6 max-lg:bg-[color:var(--r2-surface)] max-lg:px-4 sm:max-lg:px-6 max-lg:py-3">
           <R2Button onClick={onPay} busy={paying}>{paying ? "Paying" : `Pay ${n(total)} ${unit}`} {paying ? null : <Arrow />}</R2Button>
           <R2Button variant="text" onClick={onCancel} disabled={paying}>{cancelLabel}</R2Button>
         </div>

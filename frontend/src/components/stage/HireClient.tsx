@@ -320,7 +320,7 @@ export function HireClient() {
                 {heading.lines.map((line, i) => <li key={i}>{line}</li>)}
               </ul>
             ) : null}
-            <div className={`mt-6 grid gap-6 ${hasPanel && listed ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""}`}>
+            <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 ${hasPanel && listed ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""}`}>
               <div className="min-w-0">
                 {listed ? (
                   <ChoiceList
