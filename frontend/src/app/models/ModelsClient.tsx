@@ -13,11 +13,12 @@ import { canAfford, topUpAmount } from "@/lib/agon/hire-panel";
 import { confirmRequest, createQuote, getOffer, type ModelOffer, type ModelRequestView } from "@/lib/agon/model-api";
 import { quoteExpired, refusalLine, stepFrom, textProblem, troubleLine, type Step } from "@/lib/agon/model-view";
 import { reviewEnter } from "@/lib/agon/motion";
+import { plainMoney } from "@/lib/agon/plain-money";
 import { acceptTerms, getTerms, getWallet, StageApiError, type WalletTerms } from "@/lib/agon/stage";
 import type { StageWallet } from "@/lib/agon/stage-types";
 import { ReplyView } from "./ReplyView";
 
-const TAG = "Test USDC on Arc Testnet";
+const TAG = "Test money";
 const LENGTH: Record<number, string> = { 150: "Short", 300: "Medium", 600: "Long" };
 const codeOf = (e: unknown) => (e instanceof StageApiError ? e.code : "request_failed");
 const show = (v: string) => amount(v) ?? v;
@@ -174,7 +175,7 @@ export function ModelsClient() {
             <FoldedFan className="hidden h-20 w-24 shrink-0 sm:block" />
           </div>
           <dl className="mt-5">
-            <R2Line label="Agon fee per reply" value={`${show(offer.fee)} test USDC`} />
+            <R2Line label="Agon fee per reply" value={`${show(offer.fee)} test money`} />
             <R2Line label="Your text, per million tokens" value={show(offer.inputPerM)} />
             <R2Line label="The reply, per million tokens" value={show(offer.outputPerM)} />
           </dl>
@@ -226,13 +227,13 @@ export function ModelsClient() {
             <motion.div {...reviewEnter(reduced)}>
               <div className="rounded-[20px] bg-[color:var(--r2-evidence-surface)] p-5">
                 <p className="text-[15px] text-[color:var(--r2-evidence)]">The most it can cost</p>
-                <p className="mt-2 flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(q.maximum)}</span><span className="text-[15px] text-[color:var(--r2-evidence)]">test USDC</span></p>
+                <p className="mt-2 flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(q.maximum)}</span><span className="text-[15px] text-[color:var(--r2-evidence)]">test money</span></p>
               </div>
               <dl className="mt-4">
                 <R2Line label="Your text" value={show(q.lines.input)} />
                 <R2Line label={`Reply, up to ${q.replyLimit} tokens`} value={show(q.lines.reply)} />
                 <R2Line label="Agon fee" value={show(q.lines.fee)} />
-                {wallet?.balance ? <R2Line divider label="In your agent wallet" value={`${show(wallet.balance)} test USDC`} /> : null}
+                {wallet?.balance ? <R2Line divider label="In your agent wallet" value={`${show(wallet.balance)} test money`} /> : null}
               </dl>
               <details>
                 <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-[12px] text-[15px] font-medium text-[color:var(--r2-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">Read your request</summary>
@@ -255,8 +256,8 @@ export function ModelsClient() {
         const enough = canAfford(need, wallet?.balance ?? null);
         return (
           <R2Page title={enough ? "Your money arrived" : "Balance too low"} subtitle="Your request is kept." tag={TAG} back={{ onClick: () => go("review", true), label: "Back to the price" }}>
-            <R2Notice tone={enough ? "ok" : "attention"} title={enough ? "You have enough" : `This can cost up to ${show(need)} test USDC`} role="status">
-              {wallet?.balance ? `In your agent wallet: ${show(wallet.balance)} test USDC. ` : ""}Nothing was charged.
+            <R2Notice tone={enough ? "ok" : "attention"} title={enough ? "You have enough" : `This can cost up to ${show(need)} test money`} role="status">
+              {wallet?.balance ? `In your agent wallet: ${show(wallet.balance)} test money. ` : ""}Nothing was charged.
             </R2Notice>
             {wallet && !enough ? <div className="mt-5"><AddFunds key={need} wallet={wallet} onDone={readWallet} suggested={topUpAmount(need, wallet.balance)} /></div> : null}
             <div className="mt-8 grid gap-2">
@@ -286,7 +287,7 @@ function TermsStep({ onAgreed, onBack, busy }: { onAgreed: () => void; onBack: (
   }
   return (
     <R2Page title="Your agent wallet" subtitle="Agree once. The price comes next." tag={TAG} back={{ onClick: onBack, label: "Back to your request" }}>
-      {terms ? <ul className="list-disc space-y-2 pl-5 text-[15px] leading-[22px] text-ink">{terms.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {terms ? <ul className="list-disc space-y-2 pl-5 text-[15px] leading-[22px] text-ink">{terms.lines.map((l) => <li key={l}>{plainMoney(l, "test")}</li>)}</ul>
         : error ? null : <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">Loading the terms.</p>}
       {error ? <div className="mt-4"><R2Notice tone="error" title="Try again" role="alert">{error}</R2Notice></div> : null}
       <div className="mt-8 grid gap-2">

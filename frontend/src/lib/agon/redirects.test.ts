@@ -383,3 +383,13 @@ test("the price limit and the picked category hold through every way into a hire
   assert.match(hire, /quote\.ok && overLimit\(quote\.total \?\? quote\.amount, cap\)\) setMode\(\{ kind: "refused", question: r\.question/, "a chosen agent's exact price is held to the limit");
   assert.match(read("components/stage/ChoiceList.tsx"), /disabled=\{busy \|\| blocked\}/, "an agent over the limit cannot be continued with");
 });
+
+test("the AI model screens speak of test money, never of a currency or a network", () => {
+  for (const f of ["ModelsClient", "ReplyView"]) {
+    const src = readFileSync(new URL(`../../app/models/${f}.tsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /USDC|\bArc\b|estnet/, f);
+    assert.match(src, /const TAG = "Test money"/, f);
+  }
+  // Terms are written by the server, so both places that show them put them in plain words.
+  for (const f of ["app/models/ModelsClient.tsx", "components/stage/TermsPanel.tsx"]) assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"), /\{plainMoney\(/, f);
+});

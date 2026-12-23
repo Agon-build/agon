@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LoginButton } from "@/components/pengu/LoginButton";
-import { Arrow, R2Button, R2Copy, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
+import { Arrow, Chevron, R2Button, R2Copy, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
 import { amount } from "@/lib/agon/explore-r2";
 import { getRequest, type ModelRequestView } from "@/lib/agon/model-api";
 import { pollDelay, screenFor } from "@/lib/agon/model-view";
@@ -12,7 +12,7 @@ import { StageApiError } from "@/lib/agon/stage";
 import { ReplyText } from "./ReplyText";
 
 const show = (v: string) => amount(v) ?? v;
-const TAG = "Test USDC on Arc Testnet";
+const TAG = "Test money";
 const BACK = { href: "/work", label: "Back to My work" };
 
 /// One request, read from the server until nothing more will change. Opening or leaving this
@@ -88,7 +88,7 @@ export function ReplyView({ id, seed, signedIn, checking, onNew, onReview }: {
     return (
       <div ref={box}>
         <R2Page title="Receipt" subtitle={subtitle} tag={TAG} back={{ onClick: () => setReceipt(false), label: "Back to your reply" }}>
-          <p className="flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(x.charged)}</span><span className="text-[15px] text-[color:var(--r2-ok)]">test USDC charged</span></p>
+          <p className="flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(x.charged)}</span><span className="text-[15px] text-[color:var(--r2-ok)]">test money charged</span></p>
           <dl className="mt-6">
             <R2Line label={`Your text, ${x.inputTokens} tokens`} value={show(x.input)} />
             <R2Line label={`Reply, ${x.outputTokens} tokens`} value={show(x.reply)} />
@@ -99,9 +99,14 @@ export function ReplyView({ id, seed, signedIn, checking, onNew, onReview }: {
           </dl>
           <div className="mt-8 grid gap-2">
             <R2Button onClick={() => setReceipt(false)}>Back to your reply</R2Button>
-            {x.txUrl ? <a href={x.txUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] px-4 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">See the payment on Arc</a> : null}
             <R2Button variant="text" href="/support">Payment help</R2Button>
           </div>
+          {x.txUrl ? (
+            <details className="group mt-8 border-t border-[color:var(--r2-edge)]">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] [&::-webkit-details-marker]:hidden">Technical details<span className="rotate-90 group-open:-rotate-90"><Chevron /></span></summary>
+              <a href={x.txUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-[12px] text-[15px] font-medium text-[color:var(--r2-action)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">See the payment record</a>
+            </details>
+          ) : null}
         </R2Page>
       </div>
     );
