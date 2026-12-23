@@ -361,7 +361,9 @@ test("any listed agent is hired from its page through the same Hire flow, with n
   const hire = read("components/stage/HireClient.tsx");
   assert.match(hire, /params\?\.get\("agent"\)/);
   assert.match(hire, /routeDirect\(/);
-  assert.match(read("components/stage/Composer.tsx"), /Your task for/);
+  // 2026-12-23: a chosen agent has its own start screen; the question box is for Home only.
+  assert.match(hire, /if \(start && agentRef\)[\s\S]*<AgentStart/);
+  assert.match(read("components/stage/AgentStart.tsx"), /label="Your task"/);
   assert.match(read("components/stage/QuoteCard.tsx"), /hasFee\(quote\.fee\)/);
   assert.match(read("lib/agon/stage-copy.ts"), /not_hireable/);
 });

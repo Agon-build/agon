@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { AgentStart } from "@/components/stage/AgentStart";
 import { CategorySelect } from "@/components/stage/CategorySelect";
 import { LiveMarkets } from "@/components/stage/LiveMarkets";
 import { ChoiceList } from "@/components/stage/ChoiceList";
@@ -21,8 +22,8 @@ import { useNow } from "@/components/stage/useNow";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { useAuth } from "@/hooks/useAuth";
 import { confirmHire, getCategories, getHistory, getStageConfig, getWallet, quoteRoute, routeDirect, routeRequest, StageApiError } from "@/lib/agon/stage";
-import { presentListing } from "@/lib/agon/catalog";
-import { getListing, inspectManifest } from "@/lib/agon/client";
+import { AgonApiError, getListing, inspectManifest } from "@/lib/agon/client";
+import { hireStart, type HireStart } from "@/lib/agon/hire-start";
 import { canAfford } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
 import { clarifyFor, unitFor } from "@/lib/agon/explore-r2";
@@ -53,7 +54,10 @@ export function HireClient() {
   const resumeJob = params?.get("job") ?? null;
   // An agent the person chose on its page: their task goes to it, with no routing fee.
   const agentRef = params?.get("agent") ?? null;
-  const [agentName, setAgentName] = useState<string | null>(null);
+  const [agent, setAgent] = useState<HireStart>({ state: "loading" });
+  const [agentTry, setAgentTry] = useState(0);
+  // The task stays in the box when the person steps back from the price.
+  const [draft, setDraft] = useState("");
   const stageQuery = params?.get("stage") === "1" ? "&stage=1" : "";
   const [config, setConfig] = useState<StageConfig | null>(null);
   const [wallet, setWallet] = useState<StageWallet | null>(null);
@@ -86,20 +90,20 @@ export function HireClient() {
   }, []);
   useEffect(() => { refreshWallet(); }, [refreshWallet]);
   useEffect(() => {
-    if (!agentRef) { setAgentName(null); return; }
-    setAgentName(null);
+    setAgent({ state: "loading" });
+    if (!agentRef) return;
     let live = true;
     // The catalog may return the listing without its service file; read the file for the name, as the agent page does.
     getListing(agentRef)
       .then(async (l) => {
-        if (l.manifest.body !== undefined) return presentListing(l).name;
+        if (l.manifest.body !== undefined) return hireStart(l, l.manifest.body);
         const read = await inspectManifest(l.manifest.uri).catch(() => null);
-        return presentListing(read?.validation.ok ? { ...l, manifest: { ...l.manifest, body: read.body } } : l).name;
+        return hireStart(l, read?.validation.ok ? read.body : undefined);
       })
-      .then((name) => { if (live) setAgentName(name); })
-      .catch(() => { if (live) setAgentName("this agent"); });
+      .then((view) => { if (live) setAgent(view); })
+      .catch((e) => { if (live) setAgent({ state: e instanceof AgonApiError && e.status === 404 ? "missing" : "failed" }); });
     return () => { live = false; };
-  }, [agentRef]);
+  }, [agentRef, agentTry]);
 
   const refreshMainnet = useCallback(() => { getWallet("arc").then(setMainnetWallet).catch(() => {}); }, []);
 
@@ -238,7 +242,7 @@ export function HireClient() {
   // While the payment is in flight the job can still read "quoted"; show it as paying, not as unpaid.
   const shown = live && mode.kind === "run" && mode.paying && live.phase === "quoted" ? { ...live, phase: "paying" as const } : live;
   const question = mode.kind === "idle" ? null : mode.kind === "run" ? (mode.question ?? live?.question ?? null) : mode.question;
-  const heading = hireHeading(question, live?.receipt?.label ?? agentName ?? null);
+  const heading = hireHeading(question, live?.receipt?.label ?? (agent.state === "ready" ? agent.name : null));
   // Real money is named in the top bar while a mainnet service is on screen.
   const onMainnet = mainnetInView({
     kind: mode.kind,
@@ -265,11 +269,22 @@ export function HireClient() {
   const start = mode.kind === "idle" || mode.kind === "quoting";
   const hasPanel = mode.kind === "routed" || mode.kind === "quote" || (mode.kind === "refused" && (mode.code === "terms_required" || Boolean(shortOf)));
 
+  if (start && agentRef) {
+    return (
+      <StageShell network={config?.network ?? null} preview={config?.preview}>
+        <AgentStart
+          key={agentRef} agent={agent} reference={agentRef} signedIn={canAct} busy={mode.kind === "quoting"} draft={draft}
+          onSubmit={(task) => { setDraft(task); void ask(task, null); }} onRetry={() => setAgentTry((n) => n + 1)}
+        />
+      </StageShell>
+    );
+  }
+
   return (
     <StageShell network={config?.network ?? null} preview={config?.preview}>
       <div className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
         {/* R2 top bar (frames pay 41:2015, pending 41:2115, result 41:2169): Back, and which money this is. */}
-        {!start || agentRef ? (
+        {!start ? (
           <div className="flex min-h-11 items-center justify-between gap-3">
             <button type="button" onClick={goBack} disabled={backLocked} aria-label="Back" className="disabled:cursor-not-allowed disabled:text-[color:var(--r2-on-action-disabled)] -ml-2 grid size-11 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
               <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 12H6M11.5 6 5.5 12l6 6" /></svg>
@@ -279,35 +294,18 @@ export function HireClient() {
         ) : null}
 
         {start ? (
-          agentRef ? (
-          <div className="mx-auto mt-16 max-w-[800px] text-center sm:mt-20">
-            <h1 className="mt-5 text-balance text-[clamp(2.4rem,5.4vw,4.25rem)] font-medium leading-[1] tracking-[-.045em] text-ink">
-              {`Hire ${agentName ?? "this agent"}`}
-            </h1>
-            <div className="mt-6 text-left">
-              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={[]} onSubmit={(q, max, cat) => void ask(q, max, cat)} agentName={agentName ?? "this agent"} />
-            </div>
-            {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
-            <aside aria-labelledby="chosen-heading" className="mt-8 border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 text-left">
-              <h2 id="chosen-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">You chose {agentName ?? "this agent"}</h2>
-              <p className="mt-3 text-sm leading-6 text-ink-2">You pay its price and no Agon routing fee. You see the price before anything is paid.</p>
-              <a href={`/agents/${encodeURIComponent(agentRef)}`} className="mt-2 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 underline underline-offset-4 hover:text-accent">Back to the agent</a>
-            </aside>
-          </div>
-          ) : (
           // R2 Home (frames home 41:1093 / 38:89, home768 41:5394 / 38:4128, home1440 41:1243 / 38:3631).
           <div className="mx-auto mt-6 max-w-[880px] sm:mt-10">
             <h1 className="text-balance text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink md:text-[53px] md:leading-[58px]">Find an agent or use a model</h1>
             <div className="mt-6">
-              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} onSubmit={(q, max, cat) => void ask(q, max, cat)} agentName={null} />
+              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} onSubmit={(q, max, cat) => void ask(q, max, cat)} />
             </div>
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
             <HomeChoices />
           </div>
-          )
         ) : null}
-        {start && !agentRef ? <div className="mx-auto max-w-[880px]"><CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /></div> : null}
-        {start && !agentRef && categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
+        {start ? <div className="mx-auto max-w-[880px]"><CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /></div> : null}
+        {start && categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
 
         {!start && mode.kind !== "run" ? (
           <div className="mt-10">
