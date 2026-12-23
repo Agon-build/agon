@@ -72,8 +72,8 @@ export function IconTile({ tone = "waiting", children }: { tone?: Tone; children
 }
 
 /// One row in a continuous list: icon, title, one line of detail, chevron.
-export function R2Row({ href, onClick, icon, tone, title, detail, trailing }: {
-  href?: string; onClick?: () => void; icon: ReactNode; tone?: Tone; title: ReactNode; detail?: ReactNode; trailing?: ReactNode;
+export function R2Row({ href, onClick, icon, tone, title, detail, trailing, disabled = false }: {
+  href?: string; onClick?: () => void; disabled?: boolean; icon: ReactNode; tone?: Tone; title: ReactNode; detail?: ReactNode; trailing?: ReactNode;
 }) {
   const inner = (
     <>
@@ -87,7 +87,7 @@ export function R2Row({ href, onClick, icon, tone, title, detail, trailing }: {
   );
   const cls = "r2-press flex min-h-[72px] w-full items-center gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]";
   if (href) return <Link href={href} className={cls}>{inner}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+  if (onClick) return <button type="button" onClick={onClick} disabled={disabled} className={`${cls} disabled:cursor-not-allowed disabled:opacity-60`}>{inner}</button>;
   return <div className="flex min-h-[72px] items-center gap-4">{inner}</div>;
 }
 

@@ -1,27 +1,27 @@
 "use client";
 import { useState } from "react";
 
-import { TagButton } from "@/components/redesign/TagButton";
+import { LimitSelect } from "@/components/stage/LimitSelect";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { HIRE_TODAY_NOTE } from "@/lib/agon/docs-content";
 import { HIRE_EXAMPLES } from "@/lib/agon/hire-layout";
 import type { HireCategory, HireCategoryId } from "@/lib/agon/stage-types";
 
-const MAX_PRICES = [["0.50", "0.50 USDC"], ["1.00", "1.00 USDC"], ["", "No limit"]] as const;
-
 /// The question box on Home.
 /// A category chosen here goes with the question, so the choices stay inside it.
-export function Composer({ disabled, signedIn, onSubmit, categories = [] }: {
+export function Composer({ disabled, signedIn, draft, limit, onLimit, onSubmit, categories = [] }: {
   disabled: boolean;
   signedIn: boolean;
-  onSubmit: (question: string, maxPrice: string | null, category?: HireCategoryId) => void;
+  draft: string;
+  limit: string;
+  onLimit: (max: string) => void;
+  onSubmit: (question: string, category?: HireCategoryId) => void;
   categories?: HireCategory[];
 }) {
-  const [question, setQuestion] = useState("");
-  const [maxPrice, setMaxPrice] = useState<string>("0.50");
+  const [question, setQuestion] = useState(draft);
   const [category, setCategory] = useState<HireCategoryId | "">("");
   const ready = question.trim().length >= 8 && question.trim().length <= 300;
-  const submit = () => { if (ready && !disabled) onSubmit(question.trim(), maxPrice || null, category || undefined); };
+  const submit = () => { if (ready && !disabled) onSubmit(question.trim(), category || undefined); };
   const action = disabled ? "Finding agents" : "Find agents";
   return (
     <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="stage-print">
@@ -52,7 +52,7 @@ export function Composer({ disabled, signedIn, onSubmit, categories = [] }: {
             </select>
           </label>
         ) : null}
-        {signedIn ? <span className="sm:shrink-0"><TagButton type="submit" disabled={!ready || disabled}>{action}</TagButton></span> : null}
+        {signedIn ? <button type="submit" disabled={!ready || disabled} aria-busy={disabled || undefined} className="r2-press min-h-11 rounded-[12px] bg-[color:var(--r2-action)] px-5 text-[15px] font-semibold text-[color:var(--r2-on-action)] hover:bg-[color:var(--r2-action-hover)] active:bg-[color:var(--r2-action-press)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--r2-surface)] disabled:cursor-not-allowed disabled:bg-[color:var(--r2-action-disabled)] disabled:text-[color:var(--r2-on-action-disabled)] sm:shrink-0">{action}</button> : null}
       </div>
       {!signedIn ? null : <p className="mt-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{HIRE_TODAY_NOTE}</p>}
       {!signedIn ? (
@@ -63,12 +63,7 @@ export function Composer({ disabled, signedIn, onSubmit, categories = [] }: {
         {HIRE_EXAMPLES.map((ex) => (
           <button key={ex} type="button" onClick={() => setQuestion(ex)} className="r2-press min-h-11 rounded-[12px] border border-[color:var(--r2-edge)] px-3 text-left text-[13px] leading-5 text-ink hover:border-[color:var(--r2-stroke)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">{ex}</button>
         ))}
-        <label className="ml-auto flex items-center gap-2 text-[13px] text-[color:var(--r2-muted)]">
-          Most I'll pay
-          <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="r2-num min-h-11 rounded-[12px] border border-[color:var(--r2-stroke)] bg-[color:var(--r2-surface)] px-2 text-[13px] text-ink">
-            {MAX_PRICES.map(([value, label]) => <option key={label} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <span className="ml-auto"><LimitSelect value={limit} disabled={disabled} onChange={onLimit} /></span>
       </div>
     </form>
   );

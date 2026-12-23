@@ -9,7 +9,8 @@ import { ChoiceList } from "@/components/stage/ChoiceList";
 import { Composer } from "@/components/stage/Composer";
 import { RatePanel } from "@/components/stage/RatePanel";
 import { Pager } from "@/components/redesign/Pager";
-import { Arrow, R2Button, R2Notice, R2Row } from "@/components/r2/ui";
+import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { Arrow, Chevron, R2Button, R2Inline, R2Notice, R2Row, R2Section } from "@/components/r2/ui";
 import { QuoteCard } from "@/components/stage/QuoteCard";
 import { RouteCard } from "@/components/stage/RouteCard";
 import { RunView } from "@/components/stage/RunView";
@@ -24,13 +25,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { confirmHire, getCategories, getHistory, getStageConfig, getWallet, quoteRoute, routeDirect, routeRequest, StageApiError } from "@/lib/agon/stage";
 import { AgonApiError, getListing, inspectManifest } from "@/lib/agon/client";
 import { hireStart, type HireStart } from "@/lib/agon/hire-start";
-import { canAfford } from "@/lib/agon/hire-panel";
+import { canAfford, DEFAULT_MAX, overLimit } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
-import { clarifyFor, unitFor } from "@/lib/agon/explore-r2";
+import { amount, clarifyFor, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { receiptRowText } from "@/lib/agon/receipt-r2";
-import { hireLabel, hireStateText, isTerminal } from "@/lib/agon/stage-view";
+import { hireItem } from "@/lib/agon/my-work";
+import { hireLabel, isTerminal } from "@/lib/agon/stage-view";
 
 type Quote = Extract<AskResponse, { ok: true }>;
 /// Agon's pick for a request, before the exact price is asked for.
@@ -43,7 +45,7 @@ type Mode =
   | Choices
   | Routed
   | { kind: "quote"; question: string; quote: Quote; back?: Routed }
-  | { kind: "refused"; question: string; maxPrice: string | null; code: string; amount?: string; network?: "arc-testnet" | "arc"; back?: Routed; note?: string | null }
+  | { kind: "refused"; question: string; typed?: string | null; category?: HireCategoryId; code: string; amount?: string; network?: "arc-testnet" | "arc"; back?: Routed; note?: string | null }
   | { kind: "run"; jobId: string; question: string | null; paying: boolean; confirmError: string | null; mainnet: boolean };
 
 export function HireClient() {
@@ -58,6 +60,9 @@ export function HireClient() {
   const [agentTry, setAgentTry] = useState(0);
   // The task stays in the box when the person steps back from the price.
   const [draft, setDraft] = useState("");
+  // The most one hire may cost. An agent picked on its page shows its price first, so no limit applies there.
+  const [limit, setLimit] = useState<string>(DEFAULT_MAX);
+  const max = agentRef ? "" : limit;
   const stageQuery = params?.get("stage") === "1" ? "&stage=1" : "";
   const [config, setConfig] = useState<StageConfig | null>(null);
   const [wallet, setWallet] = useState<StageWallet | null>(null);
@@ -108,7 +113,9 @@ export function HireClient() {
   const refreshMainnet = useCallback(() => { getWallet("arc").then(setMainnetWallet).catch(() => {}); }, []);
 
   // Agon reads the request and picks: forecasts go to the Lead, anything else to the best fit across Agon and Circle.
-  async function ask(question: string, maxPrice: string | null, category?: HireCategoryId, typed: string | null = question) {
+  async function ask(question: string, category?: HireCategoryId, typed: string | null = question, cap: string = max) {
+    setDraft(typed ?? "");
+    window.scrollTo({ top: 0 });
     setMode({ kind: "quoting", question });
     try {
       const routed = agentRef ? await routeDirect(agentRef, question) : await routeRequest(typed, category);
@@ -119,40 +126,41 @@ export function HireClient() {
         setMode({ kind: "routed", question, routeId: routed.routeId, pick: routed.pick, alternatives: routed.alternatives, missing: [], prompt: null, busy: false, answers: {}, note: sourcesNote(routed.sources) });
         if (routed.pick.network === "arc" || routed.alternatives.some((a) => a.network === "arc")) refreshMainnet();
       } else if (routed.kind === "none") {
-        setMode({ kind: "refused", question, maxPrice, code: "no_match", note: sourcesNote(routed.sources) });
+        setMode({ kind: "refused", question, typed, category, code: "no_match", note: sourcesNote(routed.sources) });
       } else if (routed.kind === "lead") {
         const quote = routed as AskResponse;
-        if (quote.ok && maxPrice && !canAfford(quote.total ?? quote.amount, maxPrice)) setMode({ kind: "refused", question, maxPrice, code: "over_your_max", amount: quote.total ?? quote.amount });
+        if (quote.ok && overLimit(quote.total ?? quote.amount, cap)) setMode({ kind: "refused", question, typed, category, code: "over_your_max", amount: quote.total ?? quote.amount });
         else if (quote.ok) setMode({ kind: "quote", question, quote });
-        else setMode({ kind: "refused", question, maxPrice, code: quote.code ?? "network_unavailable", amount: quote.amount });
+        else setMode({ kind: "refused", question, typed, category, code: quote.code ?? "network_unavailable", amount: quote.amount });
       } else {
-        setMode({ kind: "refused", question, maxPrice, code: routed.code });
+        setMode({ kind: "refused", question, typed, category, code: routed.code });
       }
       refreshWallet();
     } catch (e) {
       const code = e instanceof StageApiError ? e.code : "network_unavailable";
       // A lapsed session: show the page signed out so the sign-in button appears.
       if (code === "unauthorized") void refresh();
-      setMode({ kind: "refused", question, maxPrice, code });
+      setMode({ kind: "refused", question, typed, category, code });
     }
   }
 
   // The exact price for the chosen service, with the person's answer laid over the filled input.
-  async function quoteRouted(prev: Routed, add?: Record<string, string>) {
+  async function quoteRouted(prev: Routed, add?: Record<string, string>, cap: string = max) {
     // Every answer given so far goes with each quote, so a second question never undoes the first.
     const r = { ...prev, answers: mergeAnswers(prev.answers, add), busy: false };
     setMode({ ...r, busy: true });
     try {
       const quote = await quoteRoute(r.routeId, r.pick.reference, Object.keys(r.answers).length > 0 ? r.answers : undefined);
-      if (quote.ok) setMode({ kind: "quote", question: r.question, quote, back: r });
+      if (quote.ok && overLimit(quote.total ?? quote.amount, cap)) setMode({ kind: "refused", question: r.question, code: "over_your_max", amount: quote.total ?? quote.amount, back: r });
+      else if (quote.ok) setMode({ kind: "quote", question: r.question, quote, back: r });
       else if (quote.code === "missing_input") setMode({ ...r, missing: quote.missing ?? [], prompt: quote.question ?? null });
       // A refusal one detail fixes (Quote compare's currency or quantity) asks for it here; nothing was charged.
       else if (quote.code && clarifyFor(quote.code)) setMode({ ...r, missing: [clarifyFor(quote.code)!.field], prompt: clarifyFor(quote.code)!.question });
-      else setMode({ kind: "refused", question: r.question, maxPrice: null, code: quote.code, amount: quote.amount, network: quote.network, back: r });
+      else setMode({ kind: "refused", question: r.question, code: quote.code, amount: quote.amount, network: quote.network, back: r });
     } catch (e) {
       const code = e instanceof StageApiError ? e.code : "network_unavailable";
       if (code === "unauthorized") void refresh();
-      setMode({ kind: "refused", question: r.question, maxPrice: null, code, back: r });
+      setMode({ kind: "refused", question: r.question, code, back: r });
     }
     refreshWallet();
     if (r.pick.network === "arc") refreshMainnet();
@@ -161,7 +169,7 @@ export function HireClient() {
   // Browse a category with nothing typed, or move a typed request to another category.
   function browse(category: HireCategoryId, typed: string | null = null) {
     const label = categories.find((c) => c.id === category)?.label ?? "Agents";
-    void ask(typed ?? label, null, category, typed);
+    void ask(typed ?? label, category, typed);
   }
 
   // Explore opens a category with ?category=<id>; only a category the backend offers now is browsed.
@@ -185,9 +193,9 @@ export function HireClient() {
     if (next.network === "arc") refreshMainnet();
   }
 
-  function retry(m: Extract<Mode, { kind: "refused" }>) {
-    if (m.back) void quoteRouted(m.back);
-    else void ask(m.question, m.maxPrice);
+  function retry(m: Extract<Mode, { kind: "refused" }>, cap: string = max) {
+    if (m.back) void quoteRouted(m.back, undefined, cap);
+    else void ask(m.question, m.category, m.typed, cap);
   }
 
   // Signed in again after a lapsed session: ask the same question once more (once per question).
@@ -222,6 +230,7 @@ export function HireClient() {
   async function pay(quote: Quote, question: string) {
     if (quote.step !== "confirm_code") return;
     const mainnet = !quote.testnet;
+    setDraft("");
     setMode({ kind: "run", jobId: quote.jobId, question, paying: true, confirmError: null, mainnet });
     router.replace(`/?job=${quote.jobId}${stageQuery}`, { scroll: false });
     try {
@@ -234,6 +243,7 @@ export function HireClient() {
     if (mainnet) refreshMainnet();
   }
 
+  /// Back to the first screen. The request stays in the box unless the person asked for a new one.
   function reset() {
     setMode({ kind: "idle" });
     router.replace(agentRef ? `/?agent=${encodeURIComponent(agentRef)}` : `/${stageQuery ? "?stage=1" : ""}`, { scroll: false });
@@ -274,7 +284,7 @@ export function HireClient() {
       <StageShell network={config?.network ?? null} preview={config?.preview}>
         <AgentStart
           key={agentRef} agent={agent} reference={agentRef} signedIn={canAct} busy={mode.kind === "quoting"} draft={draft}
-          onSubmit={(task) => { setDraft(task); void ask(task, null); }} onRetry={() => setAgentTry((n) => n + 1)}
+          onSubmit={(task) => void ask(task)} onRetry={() => setAgentTry((n) => n + 1)}
         />
       </StageShell>
     );
@@ -298,14 +308,18 @@ export function HireClient() {
           <div className="mx-auto mt-6 max-w-[880px] sm:mt-10">
             <h1 className="text-balance text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink md:text-[53px] md:leading-[58px]">Find an agent or use a model</h1>
             <div className="mt-6">
-              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} onSubmit={(q, max, cat) => void ask(q, max, cat)} />
+              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} draft={draft} limit={limit} onLimit={setLimit} onSubmit={(q, cat) => void ask(q, cat)} />
             </div>
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
             <HomeChoices />
           </div>
         ) : null}
-        {start ? <div className="mx-auto max-w-[880px]"><CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} /></div> : null}
-        {start && categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, null, "prediction")} /> : null}
+        {start ? (
+          <div className="mx-auto max-w-[880px]">
+            <CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
+            {categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, "prediction")} /> : null}
+          </div>
+        ) : null}
 
         {!start && mode.kind !== "run" ? (
           <div className="mt-10">
@@ -322,7 +336,7 @@ export function HireClient() {
               <div className="min-w-0">
                 {listed ? (
                   <ChoiceList
-                    category={listed.category} categories={categories} groups={listed.groups} sources={listed.sources} busy={listed.busy || (mode.kind === "routed" && mode.busy)} selected={selected}
+                    category={listed.category} categories={categories} groups={listed.groups} sources={listed.sources} busy={listed.busy || (mode.kind === "routed" && mode.busy)} selected={selected} limit={limit} onLimit={setLimit}
                     onChoose={(p) => choose(listed, p)} onCategory={(id) => browse(id, listed.typed)} onCancel={reset}
                   />
                 ) : null}
@@ -336,7 +350,8 @@ export function HireClient() {
                     {mode.code === "unauthorized" && !me ? <div className="mt-4"><LoginButton /></div> : null}
                     <div className="mt-6 grid gap-2">
                       {mode.back ? <R2Button onClick={() => setMode(mode.back!.choices ?? { ...mode.back!, busy: false })}>{mode.back.choices ? "Compare agents" : "Back"} <Arrow /></R2Button> : null}
-                      <R2Button variant={mode.back ? "text" : "primary"} onClick={reset}>Describe something else</R2Button>
+                      {mode.code === "over_your_max" ? <R2Button variant={mode.back ? "text" : "primary"} onClick={() => { setLimit(""); retry(mode, ""); }}>Remove my limit and show the price</R2Button> : null}
+                      <R2Button variant={mode.back || mode.code === "over_your_max" ? "text" : "primary"} onClick={() => { setDraft(""); reset(); }}>Describe something else</R2Button>
                     </div>
                   </div>
                 ) : null}
@@ -401,29 +416,22 @@ export function HireClient() {
         ) : null}
 
         {canAct && history.length > 0 && start ? (
-          <section aria-labelledby="history-heading" className="mt-14">
-            <div className="flex items-baseline justify-between gap-4 border-b border-[color:var(--hairline-strong)] pb-3">
-              <h2 id="history-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Your recent hires</h2>
-              <a href="/work" className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-ink-2 hover:text-accent">My work →</a>
-            </div>
-            <ul className="divide-y divide-[color:var(--hairline)]">
-              {history.map((h) => (
-                <li key={h.jobId}>
-                  <a href={`/r/${h.jobId}`} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-4 hover:text-accent">
-                    <span className="min-w-0 break-words text-sm text-ink">{hireLabel(h)}</span>
-                    <span className="flex items-center gap-4 justify-self-end">
-                      <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
-                        <span aria-hidden className={`inline-block size-2 ${STATE_DOT[h.state] ?? "border border-[color:var(--ink-3)]"}`} />
-                        {hireStateText(h.state)}
-                      </span>
-                      <span className="font-mono text-[13px] tabular-nums text-ink">{h.price} USDC</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <Pager page={historyPage} hasMore={historyMore} onPage={setHistoryPage} label="Recent hire pages" />
-          </section>
+          <div className="mx-auto max-w-[880px]">
+            <R2Section id="history-heading" title="Your recent hires" action={<R2Inline href="/work">My work</R2Inline>}>
+              <ul>
+                {history.map((h) => {
+                  const item = hireItem(h);
+                  return (
+                    <li key={h.jobId}>
+                      <R2Row href={item.href} icon={<ExploreIcon name="sparkle" />} tone={item.tone} title={hireLabel(h)} detail={item.status}
+                        trailing={<span className="flex items-center gap-2"><span className="r2-num whitespace-nowrap text-[15px] font-medium text-ink">{amount(h.price) ?? h.price}</span><Chevron /></span>} />
+                    </li>
+                  );
+                })}
+              </ul>
+              <Pager page={historyPage} hasMore={historyMore} onPage={setHistoryPage} label="Recent hire pages" />
+            </R2Section>
+          </div>
         ) : null}
       </div>
     </StageShell>
@@ -444,7 +452,8 @@ function runTitle(phase: string | undefined): string {
 function refusalTitle(code: string): string {
   if (code === "unauthorized") return "Sign in to continue";
   if (code === "no_match") return "No agent for this yet";
-  if (code === "over_your_max" || code === "over_per_payment" || code === "over_daily") return "Payment declined";
+  if (code === "over_your_max") return "Over your limit";
+  if (code === "over_per_payment" || code === "over_daily") return "Payment declined";
   return "Nothing was charged";
 }
 
@@ -454,5 +463,3 @@ function ReceiptIcon() {
 function PenIcon() {
   return <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m4 20 4-1 11-11-3-3L5 16zM14 6l3 3" /></svg>;
 }
-
-const STATE_DOT: Record<string, string> = { delivered: "bg-[color:var(--ok)]", refunded: "bg-[color:var(--warn)]", failed: "bg-[color:var(--err)]" };

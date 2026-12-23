@@ -1,5 +1,4 @@
 import { hasFee } from "./route-view.ts";
-import type { HireCategory } from "./stage-types.ts";
 import { formatUsdcAtomic, parseUsdcText } from "./stage-view.ts";
 
 /// The four steps of a hire, as the rail above the Hire page names them.
@@ -26,15 +25,6 @@ export function moneyLine(network: string): "Test USDC on Arc Testnet" | "Real U
 export function feeLine(direct: boolean, fee: string): string {
   if (direct) return "None, you picked it";
   return hasFee(fee) ? `${fee} USDC (5%)` : "None";
-}
-
-/// The count under a category tile, from the live catalog. Empty when the counts could not be read.
-export function categoryTileLine(c: HireCategory): string {
-  if (c.agon === null && c.outside === null) return "";
-  const parts: string[] = [];
-  if ((c.agon ?? 0) > 0) parts.push(`${c.agon} on Agon`);
-  if ((c.outside ?? 0) > 0) parts.push(`${c.outside} outside`);
-  return parts.length > 0 ? parts.join(" · ") : "No services yet";
 }
 
 /// How much more the agent wallet needs for a price, exactly. Null when the price is covered

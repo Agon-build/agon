@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { categoryTileLine, feeLine, HIRE_EXAMPLES, HIRE_STEPS_RAIL, moneyLine, shortfall } from "./hire-layout.ts";
-import type { HireCategory } from "./stage-types.ts";
+import { feeLine, HIRE_EXAMPLES, HIRE_STEPS_RAIL, moneyLine, shortfall } from "./hire-layout.ts";
 
 test("money is named from the record's own network", () => {
   assert.equal(moneyLine("Arc Testnet"), "Test USDC on Arc Testnet");
@@ -24,15 +23,6 @@ test("a direct hire shows no routing fee", () => {
 });
 
 test("the rail has four steps", () => assert.deepEqual([...HIRE_STEPS_RAIL], ["Ask", "Choose", "Pay", "Answer"]));
-
-test("category tiles count Agon and outside services from live data", () => {
-  const c = (agon: number | null, outside: number | null) => ({ id: "prediction", label: "Prediction markets", agon, outside }) as HireCategory;
-  assert.equal(categoryTileLine(c(3, 10)), "3 on Agon · 10 outside");
-  assert.equal(categoryTileLine(c(0, 114)), "114 outside");
-  assert.equal(categoryTileLine(c(2, 0)), "2 on Agon");
-  assert.equal(categoryTileLine(c(0, 0)), "No services yet");
-  assert.equal(categoryTileLine(c(null, null)), "");
-});
 
 test("examples cover more than prediction markets and never name Polymarket", () => {
   assert.ok(HIRE_EXAMPLES.length >= 3);

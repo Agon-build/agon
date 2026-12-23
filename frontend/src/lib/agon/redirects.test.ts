@@ -380,3 +380,11 @@ test("the welcome story shows only the AGON logo in its header, no navigation", 
   assert.match(nav, /bare = false/);
   assert.match(nav, /if \(bare\) return/, "bare mode returns before the routes, bell, network and account");
 });
+
+test("the price limit and the picked category hold through every way into a hire", () => {
+  const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+  const hire = read("components/stage/HireClient.tsx");
+  assert.match(hire, /ask\(m\.question, m\.category, m\.typed, cap\)/, "a retry after the terms keeps the category");
+  assert.match(hire, /quote\.ok && overLimit\(quote\.total \?\? quote\.amount, cap\)\) setMode\(\{ kind: "refused", question: r\.question/, "a chosen agent's exact price is held to the limit");
+  assert.match(read("components/stage/ChoiceList.tsx"), /disabled=\{busy \|\| blocked\}/, "an agent over the limit cannot be continued with");
+});
