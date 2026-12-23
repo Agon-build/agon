@@ -26,9 +26,24 @@ test("alert times are relative, newest first, and the summary counts settled mar
     alerts: [{ kind: "challenged", title: "First", body: "b", at: "2026-10-23T00:10:00Z" }, { kind: "settled", title: "Second", body: "b", at: "2026-10-23T00:50:00Z" }],
   }, now);
   assert.equal(view.alerts[0]!.title, "Second");
-  assert.match(view.summary, /^Watching 2 markets, 1 settled\./);
-  assert.match(view.summary, /22 December/);
-  for (const s of [view.summary, ...view.markets.map((m) => m.detail)]) assert.ok(!s.includes("—") && !/ \+ /.test(s), s);
+  assert.deepEqual(view.alerts.map((a) => a.tone), ["ok", "error"]);
+  assert.equal(view.notice.title, "Watching 2 markets");
+  assert.match(view.notice.body, /^1 settled so far\. Ends when every market settles, or on 22 December\./);
+  for (const s of [view.notice.body, ...view.markets.map((m) => m.detail)]) assert.ok(!s.includes("—") && !/ \+ /.test(s), s);
+});
+
+test("an ended watch says how many markets settled, and is green only when all did", () => {
+  const at = new Date("2026-12-23T00:00:00Z");
+  const done = { watchId: "w", status: "done", endsAt: "2026-12-22T00:26:46Z", alerts: [] };
+  const all = watchPageView({ ...done, markets: [{ ...base, status: "settled", outcome: "yes" }] }, at);
+  assert.deepEqual([all.ended, all.notice], [true, { tone: "ok", title: "This watch has ended", body: "1 of 1 market settled." }]);
+  const some = watchPageView({ ...done, markets: [{ ...base, status: "settled", outcome: "yes" }, { ...base, status: "open" }] }, at);
+  assert.deepEqual([some.notice.tone, some.notice.body], ["waiting", "1 of 2 markets settled."]);
+});
+
+test("an alert kind this page does not know still shows", () => {
+  const view = watchPageView({ watchId: "w", status: "active", endsAt: "2026-12-22T00:26:46Z", markets: [], alerts: [{ kind: "new_kind", title: "T", body: "b", at: "2026-10-23T00:50:00Z" }] }, new Date("2026-10-23T01:00:00Z"));
+  assert.deepEqual([view.alerts[0]!.title, view.alerts[0]!.tone], ["T", "waiting"]);
 });
 
 test("a watched market between two named sides reads by name", () => {

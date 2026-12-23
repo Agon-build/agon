@@ -1,5 +1,5 @@
 /// Line icons for Explore and Hire rows, drawn on the 24 px grid the R2 frames use.
-export type ExploreIconName = "search" | "model" | "photo" | "pen" | "arena" | "play" | "book" | "check" | "chart" | "news" | "code" | "briefcase" | "globe" | "sparkle";
+export type ExploreIconName = "search" | "model" | "photo" | "pen" | "arena" | "play" | "book" | "check" | "chart" | "news" | "code" | "briefcase" | "globe" | "sparkle" | "flag";
 
 const PATHS: Record<ExploreIconName, string> = {
   search: "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM16 16l4.5 4.5",
@@ -16,6 +16,7 @@ const PATHS: Record<ExploreIconName, string> = {
   briefcase: "M4 8h16v10.5H4zM9 8V5.5h6V8M4 12.5h16",
   globe: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM3.5 12h17M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5S14.3 18.2 12 20.5M12 3.5C9.7 5.8 8.5 8.7 8.5 12s1.2 6.2 3.5 8.5",
   sparkle: "M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2",
+  flag: "M6 20.5v-16h11.5L15 8.75 17.5 13H6",
 };
 
 export function ExploreIcon({ name }: { name: ExploreIconName }) {

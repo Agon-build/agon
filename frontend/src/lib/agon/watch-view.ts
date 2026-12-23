@@ -5,8 +5,11 @@ export type WatchApiMarket = { question: string; url: string; status: string; ou
 export type WatchApiAlert = { kind: string; title: string; body: string; at: string };
 export type WatchApi = { watchId: string; status: string; endsAt: string; markets: WatchApiMarket[]; alerts: WatchApiAlert[] };
 
-export type WatchMarketRow = { question: string; url: string; state: string; detail: string; tone: "open" | "busy" | "warn" | "done" };
-export type WatchPageView = { title: string; summary: string; markets: WatchMarketRow[]; alerts: { title: string; body: string; when: string }[] };
+export type WatchTone = "ok" | "attention" | "error" | "evidence" | "waiting";
+export type WatchIcon = "chart" | "news" | "flag" | "check" | "book";
+export type WatchMarketRow = { question: string; url: string; state: string; detail: string; tone: WatchTone; icon: WatchIcon };
+export type WatchAlertRow = { title: string; body: string; when: string; tone: WatchTone; icon: WatchIcon };
+export type WatchPageView = { ended: boolean; notice: { tone: WatchTone; title: string; body: string }; markets: WatchMarketRow[]; alerts: WatchAlertRow[] };
 
 const OUTCOME: Record<string, string> = { yes: "Yes", no: "No", split: "50-50" };
 
@@ -26,10 +29,10 @@ function resultName(m: WatchApiMarket): string {
 }
 
 export function marketRow(m: WatchApiMarket): WatchMarketRow {
-  if (m.status === "settled") return { question: m.question, url: m.url, state: `Settled: ${resultName(m)}`, detail: "The result is final.", tone: "done" };
-  if (m.status === "disputed") return { question: m.question, url: m.url, state: "Result challenged", detail: "Someone disputed the proposed result. A second proposal follows, and a vote if that is disputed too.", tone: "warn" };
-  if (m.status === "proposed") return { question: m.question, url: m.url, state: "Result proposed", detail: "Anyone can challenge it for about 2 hours, then it settles.", tone: "busy" };
-  return { question: m.question, url: m.url, state: "Open", detail: chance(m.yesBps, m.labels?.[0] ?? "Yes") || "Still trading.", tone: "open" };
+  if (m.status === "settled") return { question: m.question, url: m.url, state: `Settled: ${resultName(m)}`, detail: "The result is final.", tone: "ok", icon: "check" };
+  if (m.status === "disputed") return { question: m.question, url: m.url, state: "Result challenged", detail: "Someone disputed the proposed result. A second proposal follows, and a vote if that is disputed too.", tone: "error", icon: "flag" };
+  if (m.status === "proposed") return { question: m.question, url: m.url, state: "Result proposed", detail: "Anyone can challenge it for about 2 hours, then it settles.", tone: "attention", icon: "news" };
+  return { question: m.question, url: m.url, state: "Open", detail: chance(m.yesBps, m.labels?.[0] ?? "Yes") || "Still trading.", tone: "evidence", icon: "chart" };
 }
 
 export function whenText(iso: string, now: Date): string {
@@ -41,17 +44,25 @@ export function whenText(iso: string, now: Date): string {
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+const ALERT_LOOK: Record<string, { tone: WatchTone; icon: WatchIcon }> = {
+  settlement_started: { tone: "attention", icon: "news" },
+  challenged: { tone: "error", icon: "flag" },
+  settled: { tone: "ok", icon: "check" },
+  rules_changed: { tone: "attention", icon: "book" },
+};
+
 export function watchPageView(w: WatchApi, now: Date): WatchPageView {
   const settled = w.markets.filter((m) => m.status === "settled").length;
   const until = new Date(w.endsAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
   const n = w.markets.length;
-  const summary = w.status === "active"
-    ? `Watching ${n} ${n === 1 ? "market" : "markets"}${settled ? `, ${settled} settled` : ""}. Alerts go to your bell, and to Telegram if it is linked. The watch ends when every market settles, or on ${until}.`
-    : `This watch has ended. ${settled} of ${n} ${n === 1 ? "market" : "markets"} settled.`;
+  const markets = n === 1 ? "market" : "markets";
+  const ended = w.status !== "active";
   return {
-    title: "Resolution Watch",
-    summary,
+    ended,
+    notice: ended
+      ? { tone: settled === n ? "ok" : "waiting", title: "This watch has ended", body: `${settled} of ${n} ${markets} settled.` }
+      : { tone: "ok", title: `Watching ${n} ${markets}`, body: `${settled ? `${settled} settled so far. ` : ""}Ends when every market settles, or on ${until}. Alerts go to your bell, and to Telegram if it is linked.` },
     markets: w.markets.map(marketRow),
-    alerts: [...w.alerts].reverse().map((a) => ({ title: a.title, body: a.body, when: whenText(a.at, now) })),
+    alerts: [...w.alerts].reverse().map((a) => ({ title: a.title, body: a.body, when: whenText(a.at, now), ...(ALERT_LOOK[a.kind] ?? { tone: "waiting" as const, icon: "news" as const }) })),
   };
 }
