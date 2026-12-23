@@ -4,7 +4,7 @@
 /// appearance, access and builder tools. Docs and Help stay reachable from
 /// Account and the footer.
 export type NavItem = { href: string; label: string; exact: boolean; icon: NavIcon };
-export type NavIcon = "home" | "explore" | "work" | "arena" | "account";
+export type NavIcon = "home" | "explore" | "work" | "arena" | "account" | "docs";
 
 export const AGON_NAV: readonly NavItem[] = [
   { href: "/", label: "Home", exact: true, icon: "home" },
@@ -14,8 +14,13 @@ export const AGON_NAV: readonly NavItem[] = [
   { href: "/account", label: "Account", exact: false, icon: "account" },
 ];
 
-/// Signed out, only the agent market is open.
-export const navFor = (signedIn: boolean): readonly NavItem[] => (signedIn ? AGON_NAV : AGON_NAV.filter((item) => item.href === "/agents"));
+/// Signed out: the landing page, the agent market and the docs.
+export const PUBLIC_NAV: readonly NavItem[] = [
+  { href: "/welcome", label: "Home", exact: true, icon: "home" },
+  { href: "/agents", label: "Explore", exact: false, icon: "explore" },
+  { href: "/docs", label: "Docs", exact: false, icon: "docs" },
+];
+export const navFor = (signedIn: boolean): readonly NavItem[] => (signedIn ? AGON_NAV : PUBLIC_NAV);
 
 /// Explore also owns the model pages; My work owns receipts; Home owns the developers copy of Hire.
 const ALSO_ACTIVE: Record<string, readonly string[]> = {

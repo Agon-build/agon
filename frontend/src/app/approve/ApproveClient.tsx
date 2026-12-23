@@ -9,6 +9,7 @@ import { StageShell } from "@/components/stage/StageShell";
 import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useAuth } from "@/hooks/useAuth";
 import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
+import { approvalRows } from "@/lib/agon/plain-money";
 import { approvalExpiry, approvalHome } from "@/lib/agon/sign-in-copy";
 import { approve, getApproval, StageApiError } from "@/lib/agon/stage";
 import { APPROVE_TELEGRAM_NOTE, approvalDoneText, approvalFailureText } from "@/lib/agon/stage-copy";
@@ -83,13 +84,13 @@ export function ApproveClient() {
           <R2Notice tone="waiting" title="Check before you approve">{approvalExpiry(view.action, view.expiresAt)}</R2Notice>
         )}
         <dl className="mt-6">
-          {view.rows.map((row) => (
+          {approvalRows(view.rows, view.action, view.testnet).map((row) => (
             <R2Line key={row.label} strong={row.label === "Total"} divider={row.label === "Total"} label={row.label}
               value={<span className={`block max-w-[30ch] ${row.label === "To" ? "break-all" : "break-words"}`}>{row.value}</span>} />
           ))}
           {me ? <R2Line label="Signed in as" value={`${me.address.slice(0, 6)}…${me.address.slice(-4)}`} /> : null}
         </dl>
-        {!view.testnet && view.action !== "unfreeze" ? <p className="mt-3 text-[15px] leading-[22px] text-ink">This moves real USDC on Arc.</p> : null}
+        {!view.testnet && view.action !== "unfreeze" ? <p className="mt-3 text-[15px] leading-[22px] text-ink">This moves real money.</p> : null}
         {view.owner === "telegram" && !done ? <p className="mt-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{APPROVE_TELEGRAM_NOTE}</p> : null}
         {error ? <div className="mt-5"><R2Notice tone="error" role="alert" title="Not approved">{approvalFailureText(error)}</R2Notice></div> : null}
 

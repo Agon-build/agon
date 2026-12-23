@@ -12,8 +12,8 @@ import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
 import { isAgonPublicRoute, isLegacyArcRunRoute, signedOutDestination } from "@/lib/agon/routes";
 
 /**
- * Signed-out visitors may open the agent market and nothing else (lib/agon/routes.ts).
- * The front door leads to the market; every other page asks for sign-in and comes back.
+ * Signed-out visitors may open the landing page, the agent market and the docs (lib/agon/routes.ts).
+ * The front door leads to the landing page; every other page asks for sign-in and comes back.
  * This decides what a page shows; the API makes its own check on every private call.
  */
 export function AgonAccessGate({ children }: { children: ReactNode }) {
@@ -37,7 +37,7 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
     }
     if (!shouldGate || settling || isSignedIn) return;
     const { search, hash } = window.location;
-    router.replace(signedOutDestination(pathname, search) === "market" ? networkHref("/agents", networkKey) : loginHref(networkKey, `${pathname}${search}${hash}`));
+    router.replace(signedOutDestination(pathname, search) === "welcome" ? networkHref("/welcome", networkKey) : loginHref(networkKey, `${pathname}${search}${hash}`));
   }, [isLegacyRoute, isSignedIn, networkKey, pathname, router, settling, shouldGate]);
 
   if (IS_AGON_DEPLOYMENT && isLegacyRoute) {
@@ -57,7 +57,7 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
 
   return (
     <main className="grid min-h-screen place-items-center bg-canvas px-[22px] text-ink">
-      <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{settling ? "Loading" : "Opening sign in"}</p>
+      <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{settling || pathname === "/" ? "Loading" : "Opening sign in"}</p>
     </main>
   );
 }

@@ -5,18 +5,18 @@ import { usePathname } from "next/navigation";
 
 import { NavIcon } from "@/components/r2/NavIcon";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
-import { AGON_NAV, navActive } from "@/lib/agon/nav";
+import { navActive, type NavItem } from "@/lib/agon/nav";
 import { networkHref } from "@/lib/agon/network";
 
 /// The phone and tablet tab bar (R2 frames home 41:1093 / 38:89 and every 390 frame).
 /// Fixed to the bottom with the safe area below it; wider screens use the header links.
-export function AgonTabBar() {
+export function AgonTabBar({ items }: { items: readonly NavItem[] }) {
   const pathname = usePathname() ?? "/";
   const { networkKey } = useAgonNetwork();
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)] pb-[env(safe-area-inset-bottom)] xl:hidden">
-      <ul className="mx-auto grid max-w-[640px] grid-cols-5">
-        {AGON_NAV.map((item) => {
+      <ul className="mx-auto grid max-w-[640px]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((item) => {
           const active = navActive(item, pathname);
           return (
             <li key={item.href}>

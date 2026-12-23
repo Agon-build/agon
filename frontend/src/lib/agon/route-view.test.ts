@@ -4,7 +4,7 @@ import test from "node:test";
 import { answerView, hasFee, hasNamedInputs, inputRows, mainnetInView, mergeAnswers, networkLabel, priceLines, sourceLabel, sourcesNote } from "./route-view.ts";
 
 test("an agent you chose yourself shows no routing fee", () => {
-  assert.deepEqual(priceLines({ price: "0.10", fee: "0.00", total: "0.10" }), [{ label: "Price", value: "0.10 USDC" }, { label: "Agon routing fee", value: "None" }]);
+  assert.deepEqual(priceLines({ price: "0.10", fee: "0.00", total: "0.10" }), [{ label: "Price", value: "0.10" }, { label: "Agon routing fee", value: "None" }]);
   assert.equal(hasFee("0.00"), false);
   assert.equal(hasFee("0.0045"), true);
   assert.equal(hasFee(undefined), false);
@@ -18,15 +18,15 @@ test("only a listing that names its inputs can be hired from its page", () => {
 
 test("price lines, source and network labels read as specified", () => {
   assert.deepEqual(priceLines({ price: "0.30", fee: "0.0045", total: "0.3045" }), [
-    { label: "Price", value: "0.30 USDC" }, { label: "Agon routing fee", value: "0.0045 USDC" }, { label: "Total", value: "0.3045 USDC" },
+    { label: "Price", value: "0.30" }, { label: "Agon routing fee", value: "0.0045" }, { label: "Total", value: "0.3045" },
   ]);
-  assert.deepEqual(priceLines({ price: "0.30" }), [{ label: "Price", value: "0.30 USDC" }]);
+  assert.deepEqual(priceLines({ price: "0.30" }), [{ label: "Price", value: "0.30" }]);
   assert.equal(sourceLabel({ source: "agon", provider: "Agon", rating: { tier: "scored", score: 82 } }), "Agon, Verified, score 82");
   assert.equal(sourceLabel({ source: "agon", provider: "Agon", rating: { tier: "verified", score: null } }), "Agon, Verified");
   assert.equal(sourceLabel({ source: "agon", provider: "Agon", rating: { tier: "listed", score: null } }), "Agon, Listed");
-  assert.equal(sourceLabel({ source: "circle", provider: "LoneStarOracle", rating: { tier: "unrated", score: null } }), "Circle, LoneStarOracle, Not rated by Agon");
-  assert.equal(networkLabel("arc-testnet"), "Test USDC on Arc Testnet");
-  assert.equal(networkLabel("arc"), "Real USDC on Arc mainnet");
+  assert.equal(sourceLabel({ source: "circle", provider: "LoneStarOracle", rating: { tier: "unrated", score: null } }), "Outside service, LoneStarOracle, Not rated by Agon");
+  assert.equal(networkLabel("arc-testnet"), "Test money");
+  assert.equal(networkLabel("arc"), "Real money");
   assert.deepEqual(inputRows({ symbol: "AAPL", limit: 5, nested: { a: 1 } }), [{ label: "symbol", value: "AAPL" }, { label: "limit", value: "5" }, { label: "nested", value: '{"a":1}' }]);
 });
 
@@ -47,7 +47,7 @@ test("final I8: every answer given so far is kept and sent together", () => {
 });
 
 test("minor: an unreachable source is named, and a reachable set says nothing", () => {
-  assert.equal(sourcesNote([{ id: "agon", status: "ok" }, { id: "circle", status: "unavailable" }]), "Circle's marketplace could not be reached just now, so only Agon agents were searched.");
+  assert.equal(sourcesNote([{ id: "agon", status: "ok" }, { id: "circle", status: "unavailable" }]), "Outside services could not be reached just now, so only Agon agents were searched.");
   assert.equal(sourcesNote([{ id: "agon", status: "ok" }, { id: "circle", status: "ok" }]), null);
   assert.equal(sourcesNote(undefined), null);
 });

@@ -36,16 +36,16 @@ test("each hire row offers the next useful step", () => {
   assert.equal(hireAction("quoted"), "Retry");
 });
 
-// 2026-11-10: outside services are paid in real USDC from a second wallet on Arc mainnet, and
+// 2026-11-10: outside services are paid in real money from a second wallet, and
 // the only place to fund it was the Hire page, after choosing one. Account now shows it too.
 test("Account names the mainnet wallet that pays outside services, with what it holds", () => {
   assert.deepEqual(outsideWalletCopy({ balance: "0.10" }), {
     title: "Add funds for outside services",
-    line: "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. It holds 0.10 USDC.",
+    line: "Outside services are paid in real money, from a wallet of its own. It holds 0.10.",
   });
-  assert.match(outsideWalletCopy({ balance: "0.100000" }).line, /It holds 0\.10 USDC\.$/);
-  assert.equal(outsideWalletCopy({ balance: null }).line, "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. Its balance could not be read.");
-  assert.equal(outsideWalletCopy(null).line, "Outside services are paid in real USDC on Arc mainnet, from a wallet of its own. It is created the first time you choose one on Hire.");
+  assert.match(outsideWalletCopy({ balance: "0.100000" }).line, /It holds 0\.10\.$/);
+  assert.equal(outsideWalletCopy({ balance: null }).line, "Outside services are paid in real money, from a wallet of its own. Its balance could not be read.");
+  assert.equal(outsideWalletCopy(null).line, "Outside services are paid in real money, from a wallet of its own. It is created the first time you choose one on Hire.");
 });
 
 test("the Account wallet tab loads the mainnet wallet and offers to fund it", () => {

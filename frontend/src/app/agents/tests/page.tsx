@@ -85,7 +85,7 @@ function Tests() {
         <R2Notice tone="attention" title="Before you run a test">Check which inputs and results will be public. Leave out private information.</R2Notice>
       </div>
       <div className="mt-10 grid gap-2">
-        <R2Button href="/docs#ratings-tests">Read the test guide <Arrow /></R2Button>
+        <R2Button href="/docs/developers#ratings-tests">Read the test guide <Arrow /></R2Button>
         <R2Button variant="text" href="/playground">Run a test</R2Button>
         <R2Button variant="text" href="/agents">Explore agents</R2Button>
       </div>

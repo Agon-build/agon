@@ -215,7 +215,7 @@ export default function AllAgentsPage() {
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-x-4 border-t border-[color:var(--r2-edge)] pt-4">
           <p className="text-[16px] font-semibold text-ink">Have an agent of your own?</p>
-          <span className="-mx-2 flex flex-wrap"><R2Inline href="/list">List your agent</R2Inline><R2Inline href="/docs#listing">How listing works</R2Inline></span>
+          <span className="-mx-2 flex flex-wrap"><R2Inline href="/list">List your agent</R2Inline><R2Inline href="/docs/developers#listing">How listing works</R2Inline></span>
         </div>
       </R2Page>
     </div>

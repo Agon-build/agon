@@ -31,6 +31,26 @@ export function cleanReference(value: string | null | undefined): string | null 
   return /^[A-Za-z0-9_:-]{4,100}$/.test(v) ? v : null;
 }
 
+/// How this browser opens a conversation. Without a token, the signed-in account is checked instead.
+export type SupportAccess = { ticketId: string; reference: string | null; accessToken: string | null };
+
+/// The conversation an address points at: /support?ticket=<id> from the bell, with #key=<key> from an email.
+export function supportLink(search: string, hash: string): { ticketId: string; key: string | null } | null {
+  const ticketId = new URLSearchParams(search).get("ticket")?.trim().toLowerCase() ?? "";
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ticketId)) return null;
+  const key = new URLSearchParams(hash.replace(/^#/, "")).get("key") ?? "";
+  return { ticketId, key: /^[A-Za-z0-9_-]{20,200}$/.test(key) ? key : null };
+}
+
+/// The address wins over what this tab kept; the kept token still opens the same conversation.
+export function openAccess(link: ReturnType<typeof supportLink>, saved: SupportAccess | null): SupportAccess | null {
+  const kept = saved?.ticketId && saved.accessToken ? saved : null;
+  if (!link) return kept;
+  const same = kept?.ticketId.toLowerCase() === link.ticketId ? kept : null;
+  if (!link.key) return same ?? { ticketId: link.ticketId, reference: null, accessToken: null };
+  return { ticketId: link.ticketId, reference: same?.reference ?? null, accessToken: link.key };
+}
+
 /// The team reads the reference at the end of the first message.
 export function withReference(message: string, reference: string | null): string {
   const text = message.trim();
@@ -41,9 +61,9 @@ export function withReference(message: string, reference: string | null): string
 
 /// A failed call, in words. `gone` means this conversation can no longer be opened.
 export type SupportTrouble = { gone: boolean; text: string };
-export function supportTrouble(cause: unknown): SupportTrouble {
+export function supportTrouble(cause: unknown, byAccount = false): SupportTrouble {
   const raw = cause instanceof Error ? cause.message.toLowerCase() : "";
-  if (raw.includes("ticket not found")) return { gone: true, text: "This conversation can't be opened any more." };
+  if (raw.includes("ticket not found")) return { gone: true, text: byAccount ? "This account can't open it. Use the link in the email from Agon support." : "This conversation can't be opened any more." };
   if (raw.startsWith("too many")) return { gone: false, text: "Too many messages. Wait an hour, then try again." };
   if (raw.includes("required")) return { gone: false, text: "Check your email address and message, then try again." };
   return { gone: false, text: "Support didn't answer. Check your connection and try again." };

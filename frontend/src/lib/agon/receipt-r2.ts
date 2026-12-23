@@ -48,9 +48,17 @@ export function receiptRowText(receipt: ReceiptNode | null, unit: string): strin
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 
-/// The line under the title: the payment state, and when the job started if Agon knows it.
-export function receiptWhen(live: Pick<LiveView, "startedAt" | "receipt">): string {
+const utc = (iso: string | null | undefined): string | null => {
+  const at = iso ? Date.parse(iso) : Number.NaN;
+  return Number.isNaN(at) ? null : `${WHEN.format(at)} UTC`;
+};
+
+/// The line under the title: the payment state and when it happened, or when the job started if that time is unknown.
+export function receiptWhen(live: Pick<LiveView, "startedAt" | "receipt" | "paidAt">): string {
   const state = receiptMoney(live.receipt)?.state ?? "Not paid";
-  const at = live.startedAt ? Date.parse(live.startedAt) : Number.NaN;
-  return Number.isNaN(at) ? state : `${state}  ·  Started ${WHEN.format(at)} UTC`;
+  const settled = state === "Paid" ? utc(live.paidAt)
+    : state === "Refunded" ? utc(live.receipt?.payments.find((p) => p.kind === "refund" && p.status === "settled")?.paidAt) : null;
+  if (settled) return `${state}  ·  ${settled}`;
+  const started = utc(live.startedAt);
+  return started ? `${state}  ·  Started ${started}` : state;
 }

@@ -21,8 +21,8 @@ test("Explore shows only the categories the backend offers, prediction included 
 });
 
 test("money reads as test or real and drops trailing zeros", () => {
-  assert.equal(unitFor("arc-testnet"), "test USDC");
-  assert.equal(unitFor("arc"), "USDC");
+  assert.equal(unitFor("arc-testnet"), "test money");
+  assert.equal(unitFor("arc"), "real money");
   assert.equal(amount("0.1600"), "0.16");
   assert.equal(amount("2"), "2.00");
   assert.equal(amount("0.012500"), "0.0125");

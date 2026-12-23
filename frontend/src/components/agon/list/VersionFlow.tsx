@@ -161,17 +161,17 @@ export function VersionFlow() {
     setPending(null); setDone(null); setChecked(null); setProblem(null); setMismatch(false); setTried(false); setLink("");
   }
 
-  const tag = `${network.name}  ·  ${connected ? "Test money" : "Real money"}`;
+  const tag = connected ? "Test money" : "Real money";
   const alert = problem ? <div className="mb-6"><R2Notice tone="error" role="alert" title={problem.title}><p className="break-words">{problem.text}</p></R2Notice></div> : null;
 
   if (!me) return <R2Page title="Publish a new version" back={LISTINGS}><p role="status" className="text-[15px] leading-[22px] text-[color:var(--r2-muted)]">Loading</p></R2Page>;
 
   if (done) return (
     <R2Page titleId={TITLE_ID} title={done.version ? `Version ${done.version} is published` : "Your version is published"} tag={tag} back={LISTINGS}>
-      <R2Notice tone="ok" role="status" title="Confirmed on Arc">Agon checks the new version before it shows as Verified.</R2Notice>
+      <R2Notice tone="ok" role="status" title="Your version is confirmed">Agon checks the new version before it shows as Verified.</R2Notice>
       <div className="mt-8 grid gap-2">
         {done.reference ? <R2Button href={`/agents/${encodeURIComponent(done.reference)}`}>View your agent <Arrow /></R2Button> : null}
-        {done.txHash ? <Outside href={txHref(done.txHash)}>View the transaction</Outside> : null}
+        {done.txHash ? <Outside href={txHref(done.txHash)}>Technical details</Outside> : null}
         <R2Button variant="text" onClick={restart}>Publish another version</R2Button>
       </div>
     </R2Page>
@@ -180,19 +180,19 @@ export function VersionFlow() {
   if (pending) return (
     <R2Page titleId={TITLE_ID} title="Your version was sent" subtitle={pending.listingId ? `Listing ${pending.listingId}` : undefined} tag={tag} back={LISTINGS}>
       {alert}
-      {busy === "confirm" ? <R2Notice tone="waiting" role="status" title="Waiting for Arc">This usually takes a few seconds.</R2Notice>
+      {busy === "confirm" ? <R2Notice tone="waiting" role="status" title="Confirming">This usually takes a few seconds.</R2Notice>
         : !problem ? <R2Notice tone="attention" title="Finish this one first">It was sent but not confirmed on Agon.</R2Notice> : null}
       <div className="mt-8 grid gap-2">
         {mismatch ? <R2Button onClick={restart}>Start again <Arrow /></R2Button>
           : <R2Button busy={busy !== null} disabled={!connected} onClick={() => void confirm(pending)}>{busy ? "Checking" : "Check again"}</R2Button>}
-        <Outside href={txHref(pending.txHash)}>View the transaction</Outside>
+        <Outside href={txHref(pending.txHash)}>Technical details</Outside>
       </div>
     </R2Page>
   );
 
   return (
     <R2Page titleId={TITLE_ID} title="Publish a new version" subtitle="For agents with their own hosted service file." tag={tag} back={LISTINGS}>
-      {!connected ? <div className="mb-6"><R2Notice tone="attention" title={`Not available on ${network.name}`}>You can check a file here, but not publish it.</R2Notice></div> : null}
+      {!connected ? <div className="mb-6"><R2Notice tone="attention" title="Not available here yet">You can check a file here, but not publish it.</R2Notice></div> : null}
       {alert}
       <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) void check(); }}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -206,9 +206,9 @@ export function VersionFlow() {
           <R2Row icon={<ExploreIcon name={LISTING_ICON[checked.listing.category] ?? "briefcase"} />} tone="evidence" title={checked.name} detail={<span className="line-clamp-3">{checked.description}</span>} />
           <dl className="mt-4">
             <R2Line label="Version" value={`${checked.listing.version} to ${nextVersion(checked.listing)}`} />
-            <R2Line label="Price per call" value={checked.price ? `${checked.price} ${connected ? "test USDC" : "USDC"}` : "Not given"} />
-            <R2Line label="Payment" value={checked.rail === "X402" ? "Paid per call (x402)" : "Held in escrow"} />
-            <R2Line label="Network fee" value="Paid from your wallet" />
+            <R2Line label="Price per call" value={checked.price ? `${checked.price} ${connected ? "test money" : "real money"}` : "Not given"} />
+            <R2Line label="Payment" value={checked.rail === "X402" ? "Paid per call" : "Held in escrow"} />
+            <R2Line label="Listing fee" value="Paid from your wallet" />
           </dl>
           <details className="mt-2">
             <summary className="flex min-h-11 cursor-pointer items-center rounded-[12px] text-[15px] font-medium text-[color:var(--r2-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">File fingerprint</summary>

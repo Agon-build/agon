@@ -45,7 +45,7 @@ export function AgentStart({ agent, reference, signedIn, busy, draft, onSubmit, 
       {ready ? (
         <>
           <dl>
-            <R2Line label="One answer" value={ready.price ? `${ready.price} ${ready.testnet ? "test USDC" : "USDC"}` : "Shown before you pay"} />
+            <R2Line label="One answer" value={ready.price ? `${ready.price} ${ready.testnet ? "test money" : "real money"}` : "Shown before you pay"} />
             <R2Line label="Agon routing fee" value={feeLine(true, "0")} />
           </dl>
           {ready.blocked ? (

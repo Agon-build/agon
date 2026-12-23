@@ -19,9 +19,9 @@ test("every Back on Account leads to a real screen", () => {
 });
 
 test("the balance line names the money, and a failed load is not an empty wallet", () => {
-  assert.equal(balanceDetail({ kind: "ready", wallet }), "4.00 test USDC");
-  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, networkId: "arc", testnet: false, balance: "0.1" } }), "0.10 USDC");
-  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, frozen: true } }), "4.00 test USDC  ·  Spending frozen");
+  assert.equal(balanceDetail({ kind: "ready", wallet }), "4.00 test money");
+  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, networkId: "arc", testnet: false, balance: "0.1" } }), "0.10 real money");
+  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, frozen: true } }), "4.00 test money  ·  Spending frozen");
   assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, balance: null } }), "Balance not available right now");
   assert.equal(balanceDetail({ kind: "error" }), "Could not be loaded");
   assert.equal(balanceDetail({ kind: "none" }), "Created with your first hire");

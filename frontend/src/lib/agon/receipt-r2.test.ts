@@ -26,7 +26,18 @@ test("nothing is called paid unless the hire payment settled", () => {
   assert.equal(receiptRowText(null, "USDC"), "Every payment for this job");
 });
 
-test("the date is the job's start and is left out when unknown", () => {
+test("a paid or refunded job shows when that payment settled", () => {
+  const startedAt = "2026-12-21T10:42:00.000Z";
+  const paidAt = "2026-12-21T10:44:00.000Z";
+  assert.equal(receiptWhen({ startedAt, paidAt, receipt: receipt([pay("hire", "0.20")]) }), "Paid  ·  21 Dec 2026, 10:44 UTC");
+  const refund = { ...pay("refund", "0.20"), paidAt: "2026-12-22T08:05:00.000Z" };
+  assert.equal(receiptWhen({ startedAt, paidAt, receipt: receipt([pay("hire", "0.20"), refund], "refunded") }), "Refunded  ·  22 Dec 2026, 08:05 UTC");
+  // A refund with no time of its own never borrows the payment's.
+  assert.equal(receiptWhen({ startedAt, paidAt, receipt: receipt([pay("hire", "0.20"), pay("refund", "0.20")], "refunded") }), "Refunded  ·  Started 21 Dec 2026, 10:42 UTC");
+  assert.equal(receiptWhen({ startedAt, paidAt: null, receipt: receipt([], "quoted") }), "Not paid  ·  Started 21 Dec 2026, 10:42 UTC");
+});
+
+test("without a payment time the date is the job's start, and is left out when unknown", () => {
   const r = receipt([pay("hire", "0.20")]);
   assert.equal(receiptWhen({ startedAt: "2026-12-21T10:42:00.000Z", receipt: r }), "Paid  ·  Started 21 Dec 2026, 10:42 UTC");
   assert.equal(receiptWhen({ startedAt: null, receipt: r }), "Paid");

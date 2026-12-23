@@ -16,7 +16,13 @@ export type NotificationKind =
   | "mystery_win"
   | "custom_request"
   | "arena_review_escalation"
-  | "agon_service_lifecycle";
+  | "agon_service_lifecycle"
+  | "agon_resolution_watch"
+  | "agon_delivery"
+  | "agon_support";
+
+/// How a finished hire ended.
+export type JobOutcome = "answered" | "watching" | "refunded" | "not_charged" | "not_delivered";
 
 export interface AppNotification {
   id: number;
@@ -28,6 +34,8 @@ export interface AppNotification {
   alertId?: string | null;
   severity?: "info" | "warning" | "critical" | null;
   alertStatus?: "open" | "acknowledged" | "resolved" | null;
+  /// Null for anything but a finished hire; missing from an older API.
+  outcome?: JobOutcome | null;
   createdAt: string;
 }
 

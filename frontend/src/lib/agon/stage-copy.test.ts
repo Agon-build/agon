@@ -4,13 +4,13 @@ import test from "node:test";
 import { CHOICES_COPY, KIND_LABEL, approvalFailureText, askRefusalText, confirmFailureText, failureText, hireHeading, showConfirmError } from "./stage-copy.ts";
 
 test("every refusal a person can hit has a plain sentence", () => {
-  assert.equal(askRefusalText("insufficient_balance", "0.30"), "Your agent wallet needs 0.30 USDC for this hire.");
-  assert.equal(askRefusalText("over_your_max", "0.3045"), "This costs 0.3045 USDC in total, more than the maximum you set.");
+  assert.equal(askRefusalText("insufficient_balance", "0.30"), "Your agent wallet needs 0.30 for this hire.");
+  assert.equal(askRefusalText("over_your_max", "0.3045"), "This costs 0.3045 in total, more than the maximum you set.");
   assert.equal(askRefusalText("terms_required"), "Accept the agent wallet terms to continue.");
   assert.equal(askRefusalText("invalid_question"), "Ask a full question, between 8 and 300 characters.");
   assert.equal(askRefusalText("something_new"), "Agon could not prepare this request. Try again in a moment.");
   assert.equal(confirmFailureText("expired"), "This quote expired. Ask again for a fresh price.");
-  assert.equal(confirmFailureText("payment_unknown"), "The payment is still confirming on Arc. This page updates when it lands.");
+  assert.equal(confirmFailureText("payment_unknown"), "The payment is still going through. This page updates when it does.");
   assert.equal(failureText("no_market"), "Polymarket has no open market that matches this question.");
   assert.equal(failureText("market_started"), "The market for this already started, so it can no longer be forecast.");
   assert.equal(failureText(null), "The agents could not finish this job.");
@@ -48,7 +48,7 @@ test("'still confirming' gives way once the job has a final outcome", () => {
 test("the choices list says each state plainly, with no em dash and no plus used as a word", () => {
   assert.equal(CHOICES_COPY.loading, "Finding agents for this.");
   assert.equal(CHOICES_COPY.empty, "No agents here yet.");
-  assert.equal(CHOICES_COPY.circleDown, "Circle is not answering right now.");
+  assert.equal(CHOICES_COPY.circleDown, "Outside services are not answering right now.");
   assert.equal(askRefusalText("route_expired"), "These choices expired. Search again.");
   for (const line of Object.values(CHOICES_COPY)) assert.ok(!line.includes("—") && !line.includes(" + "), line);
 });
@@ -68,7 +68,7 @@ test("the approval result says paid only once the hire is answered", async () =>
   assert.equal(approvalDoneText("over_limit_hire", "answered"), "Approved and paid.");
   assert.match(approvalDoneText("over_limit_hire", "refunded"), /refunded/);
   assert.match(approvalDoneText("over_limit_hire", "failed"), /receipt/);
-  assert.equal(approvalDoneText("withdraw", null), "Withdrawal started. It lands on Arc in a few seconds.");
+  assert.equal(approvalDoneText("withdraw", null), "Withdrawal started. It arrives in a few seconds.");
   assert.equal(approvalDoneText("unfreeze", null), "Your wallet is unfrozen.");
 });
 

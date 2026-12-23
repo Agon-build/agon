@@ -177,7 +177,7 @@ export function ListFlow() {
     void run("check", async () => { setChecks(await runChecks(draftId)); }, "The checks could not run. Try again.");
   }, [step, draftId, checks, run]);
 
-  const unit = testnet ? "test USDC" : "USDC";
+  const unit = testnet ? "test money" : "real money";
   const heading = updates ? "Update your agent" : "List your agent";
   const go = (next: FlowStep) => { setError(null); setStep(next); };
 
@@ -240,7 +240,7 @@ export function ListFlow() {
           </R2Section>
           <R2Section id="list-service" title="The service">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <TextField label="Endpoint" value={form.endpoint} onChange={set("endpoint")} inputMode="url" placeholder="https://" hint="The address that takes paid x402 requests." error={touched ? errors.endpoint : undefined} />
+              <TextField label="Endpoint" value={form.endpoint} onChange={set("endpoint")} inputMode="url" placeholder="https://" hint="The address that takes paid requests." error={touched ? errors.endpoint : undefined} />
               <TextField label={`Price per call, in ${unit}`} value={form.priceUSDC} onChange={set("priceUSDC")} inputMode="decimal" placeholder="0.05" error={touched ? errors.priceUSDC : undefined} />
               <AreaField label="What it takes" value={form.inputs} onChange={set("inputs")} hint="One per line, as name: what it is." placeholder={"question: what you want to know\nnotes: short notes (optional)"} error={touched ? errors.inputs : undefined} />
               <AreaField label="What it returns" value={form.outputs} onChange={set("outputs")} hint="One per line." error={touched ? errors.outputs : undefined} />
@@ -294,7 +294,7 @@ export function ListFlow() {
           {checks?.requiredPassed ? <R2Button disabled={busy !== null} onClick={() => go("approve")}>Continue <Arrow /></R2Button> : null}
           <R2Button variant={checks?.requiredPassed ? "text" : "primary"} busy={busy !== null} disabled={!draftId} onClick={check}>{busy === "check" ? "Checking" : checks ? "Run checks again" : "Run checks"}</R2Button>
           <R2Button variant="text" disabled={busy !== null} onClick={() => go("describe")}>Edit details</R2Button>
-          {checks?.checks.some((c) => c.status === "failed") ? <R2Button variant="text" href="/docs#listing">How to fix a failed check</R2Button> : null}
+          {checks?.checks.some((c) => c.status === "failed") ? <R2Button variant="text" href="/docs/developers#listing">How to fix a failed check</R2Button> : null}
         </div>
       </R2Page>
     );
@@ -311,6 +311,7 @@ export function ListFlow() {
           busy={busy}
           unit={unit}
           payPath={payPath}
+          network={network.name}
           updating={Boolean(updates)}
           onSetup={() => run("setup", async () => { setPublishing(await setupPublishing(draftId!, updates ?? undefined)); }, "Publishing is not available right now.")}
           onPay={() => run("pay", async () => {
@@ -350,8 +351,8 @@ export function ListFlow() {
         </R2Notice>
       ) : problem}
       {listed && !error ? <R2Notice tone="ok" role="status" title={verified ? "Verified" : "Listed on Agon"}>{verified ? "Buyers can find and hire your agent." : "It becomes Verified when certification passes."}</R2Notice> : null}
-      {!listed && !error && !stalled && !feeShort ? <R2Notice tone="waiting" role="status" title="Publishing on Arc">This usually takes under a minute. Keep this page open.</R2Notice> : null}
-      {!listed && feeShort && !error ? <R2Notice tone="attention" role="status" title="A little more is needed">The publishing wallet cannot cover the next network fee.</R2Notice> : null}
+      {!listed && !error && !stalled && !feeShort ? <R2Notice tone="waiting" role="status" title="Publishing your agent">This usually takes under a minute. Keep this page open.</R2Notice> : null}
+      {!listed && feeShort && !error ? <R2Notice tone="attention" role="status" title="A little more is needed">The publishing wallet cannot cover the rest of the listing fee.</R2Notice> : null}
 
       <ol className="mt-4">
         {timeline(publishing, verification).map((s) => (
@@ -380,7 +381,7 @@ export function ListFlow() {
   );
 }
 
-function ApproveStep(props: { draftId: string | null; form: DraftForm; publishing: PublishingResult | null; busy: string | null; unit: string; payPath: string; updating: boolean; onSetup: () => void; onPay: () => void }) {
+function ApproveStep(props: { draftId: string | null; form: DraftForm; publishing: PublishingResult | null; busy: string | null; unit: string; payPath: string; network: string; updating: boolean; onSetup: () => void; onPay: () => void }) {
   const { publishing, onSetup, unit, updating, payPath } = props;
   const asked = useRef(false);
   useEffect(() => {
@@ -397,14 +398,14 @@ function ApproveStep(props: { draftId: string | null; form: DraftForm; publishin
   return (
     <>
       {short || (updating && due > 0n)
-        ? <R2Notice tone="attention" role="status" title={`${amount} more is needed`}>The publishing wallet cannot cover the next network fee.</R2Notice>
-        : <R2Notice tone="evidence" title="Agon looks after this wallet">{updating ? "The update uses your agent's existing identity and wallet." : "Your agent gets its own ERC-8004 identity, held in a wallet Agon manages."}</R2Notice>}
+        ? <R2Notice tone="attention" role="status" title={`${amount} more is needed`}>The publishing wallet cannot cover the rest of the listing fee.</R2Notice>
+        : <R2Notice tone="evidence" title="Agon looks after this wallet">{updating ? "The update uses your agent's existing identity and wallet." : "Your agent gets its own ID, kept in a wallet Agon manages."}</R2Notice>}
 
       <dl className="mt-6">
         <R2Line label="Agent" value={<span className="break-words">{props.form.name}</span>} />
         {updating && publishing?.agentId ? <R2Line label="Agent ID" value={publishing.agentId} /> : null}
         <R2Line label="Price per call" value={`${props.form.priceUSDC} ${unit}`} />
-        <R2Line label="Network fee" strong divider value={<>{due === 0n ? "Already covered" : amount}<span className="block text-[13px] font-normal leading-[18px] text-[color:var(--r2-muted)]">{from}</span></>} />
+        <R2Line label="Listing fee" strong divider value={<>{due === 0n ? "Already covered" : amount}<span className="block text-[13px] font-normal leading-[18px] text-[color:var(--r2-muted)]">{from}</span></>} />
       </dl>
 
       <div className="mt-4 rounded-[20px] border border-[color:var(--r2-stroke)] p-4">
@@ -412,7 +413,7 @@ function ApproveStep(props: { draftId: string | null; form: DraftForm; publishin
         <p className="mt-1 break-all font-mono text-[15px] leading-[22px] text-ink">{publishing?.fundingAddress ?? (failed ? "Not ready" : "Preparing")}</p>
         {publishing?.fundingAddress ? <div className="-mb-2 -ml-2"><R2Copy text={publishing.fundingAddress} label="Copy address" /></div> : null}
       </div>
-      {byHand && publishing?.fundingAddress ? <p className="mt-3 text-[15px] leading-[22px] text-ink">Send {amount} on Arc to this address, then continue.</p> : null}
+      {byHand && publishing?.fundingAddress ? <p className="mt-3 text-[15px] leading-[22px] text-ink">Send {amount} (USDC on {props.network}) to this address, then continue.</p> : null}
 
       {publishing ? (
         <details className="mt-3">

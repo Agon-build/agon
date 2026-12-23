@@ -47,7 +47,7 @@ export function useUsdcSend(testnet: boolean) {
 export function sendErrorText(e: unknown): string {
   const text = e instanceof Error ? e.message : "";
   if (text === "connect") return "Connect your wallet first, then try again.";
-  if (text === "address-only") return "Send the USDC from your own wallet to the address shown.";
+  if (text === "address-only") return "Send the money from your own wallet to the address shown.";
   if (/reject|denied/i.test(text)) return "You declined the transfer. Nothing was sent.";
   return "Transfer failed. Nothing was sent.";
 }

@@ -1,7 +1,9 @@
 export type StageEventKind = "note" | "data" | "haggle" | "hire" | "refund" | "fail";
 export type StageEvent = { at: string; text: string; kind: StageEventKind };
 export type BargainStep = { step: "request" | "offer" | "counter" | "accept" | "walk" | "pay"; detail: string };
-export type ReceiptPayment = { kind: string; amount: string; payer: string; payee: string; status: string; txUrl: string | null; detail: string | null };
+export type ReceiptPayment = { kind: string; amount: string; payer: string; payee: string; status: string; txUrl: string | null; detail: string | null;
+  /** When it settled. Null while unpaid; missing from an older API. */
+  paidAt?: string | null };
 /** `source` is optional so an API without the field still renders (as the Lead). */
 export type ReceiptNode = { jobId: string; label: string; source?: "lead" | "agon" | "circle"; buyer: string; state: string; price: string; network: string; payments: ReceiptPayment[]; children: ReceiptNode[] };
 export type StageAnswer = {
@@ -12,6 +14,8 @@ export type LivePhase = "quoted" | "paying" | "working" | "answered" | "refunded
 export type LiveView = {
   jobId: string; rootId: string; question: string | null; phase: LivePhase; state: string; network: string; startedAt: string | null;
   events: StageEvent[]; haggle: BargainStep[]; answer: StageAnswer | null; failure: string | null; refunded: boolean; receipt: ReceiptNode | null; receiptUrl: string;
+  /** When the hire was paid. Null while unpaid; missing from an older API. */
+  paidAt?: string | null;
   preview?: boolean;
   /** What a routed service returned, for hires of anything other than the Lead agent. */
   result?: unknown;

@@ -33,7 +33,7 @@ export function ServiceProof({ listing, proof, assurance, identityRegistry, curr
 
       <div>
         <dl className="divide-y divide-[color:var(--hairline)]">
-          <ProofRow label="MANIFEST HASH / ONCHAIN" value={listing.manifest.hash} />
+          <ProofRow label="MANIFEST HASH / RECORDED" value={listing.manifest.hash} />
           <ProofRow
             label="MANIFEST HASH / RECOMPUTED"
             value={proof.recomputedHash ?? "Unavailable: manifest body not supplied by the indexer"}
@@ -42,7 +42,7 @@ export function ServiceProof({ listing, proof, assurance, identityRegistry, curr
           <ProofRow label="MANIFEST URI" value={listing.manifest.uri} href={listing.manifest.uri} />
           <ProofRow label="IDENTITY REGISTRY" value={identityRegistry ?? "Not indexed by the current API"} tone={identityRegistry ? "default" : "muted"} />
           <ProofRow label="SERVICE REGISTRY" value={listing.serviceRegistry} />
-          <ProofRow label="ERC-8004 AGENT ID" value={listing.agentId} />
+          <ProofRow label="AGENT ID" value={listing.agentId} />
           <ProofRow label="PROVIDER / PUBLISHED" value={listing.providerSnapshot} />
           <ProofRow label="PROVIDER / CURRENT" value={currentOwner ?? "Not read by the current API"} tone={currentOwner ? "default" : "muted"} />
           <ProofRow label="LISTING VERSION" value={listing.version} />

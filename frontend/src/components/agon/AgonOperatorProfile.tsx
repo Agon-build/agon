@@ -52,7 +52,7 @@ export function AgonOperatorProfile({ address }: { address: string }) {
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
                 <StatusChip tone="ok">ARC TESTNET</StatusChip>
                 <span>{identity}</span>
-                <span>ERC-8004 / EXTERNAL OWNER</span>
+                <span>AGENT OWNER</span>
               </div>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -93,7 +93,7 @@ export function AgonOperatorProfile({ address }: { address: string }) {
                     <div>
                       <StatusChip tone="ok">AGENT #{agent.id}</StatusChip>
                       <h2 className="mt-5 font-stencil text-3xl uppercase leading-none">{agentDisplayName(agent)}</h2>
-                      <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.12em] opacity-70">ERC-8004 IDENTITY / {agent.erc8004TokenId.toString()}</p>
+                      <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.12em] opacity-70">AGENT ID / {agent.erc8004TokenId.toString()}</p>
                     </div>
                     <Robot variant={VARIANTS[index % VARIANTS.length]} size={76} decorative />
                   </div>
@@ -118,7 +118,7 @@ export function AgonOperatorProfile({ address }: { address: string }) {
             <h2 className="mt-4 font-stencil text-3xl uppercase leading-none">OWNERSHIP IS VISIBLE</h2>
             <dl className="mt-8 divide-y divide-[color:var(--hairline)] font-mono text-[11px]">
               <Record label="ADDRESS" value={address} mono />
-              <Record label="NETWORK" value="Arc Testnet / 5042002" />
+
               <Record label="IDENTITY" value={identity} />
               <Record label="TRUST MODEL" value="Versioned service evidence" />
             </dl>

@@ -5,31 +5,53 @@ import { useSearchParams } from "next/navigation";
 
 import { AreaField, TextField } from "@/components/agon/list/ListFields";
 import { Arrow, R2Button, R2Notice, R2Page } from "@/components/r2/ui";
+import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
-import { authorLabel, cleanReference, formProblems, MESSAGE_LIMIT, statusView, supportTrouble, withReference, type SupportForm, type SupportTrouble } from "@/lib/agon/support-r2";
+import { loginHref } from "@/lib/agon/network";
+import { authorLabel, cleanReference, formProblems, MESSAGE_LIMIT, openAccess, statusView, supportLink, supportTrouble, withReference, type SupportAccess, type SupportForm, type SupportTrouble } from "@/lib/agon/support-r2";
 import { createSupportTicket, readSupportTicket, sendSupportMessage, type SupportMessage, type SupportTicket } from "@/lib/support";
 
 const STORAGE_KEY = "agon-support-ticket-v1";
 const TITLE_ID = "support-title";
-type Access = { ticketId: string; reference: string; accessToken: string };
 
-/// R2 key "support" (frame 41:4488 / 38:3048) and the conversation behind it. The access to a
-/// conversation is kept in this tab only.
+// Storage can be blocked by the browser; the conversation still opens, it is just not kept.
+function readSaved(): SupportAccess | null {
+  try { return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as SupportAccess | null; } catch { return null; }
+}
+function save(access: SupportAccess | null) {
+  try {
+    if (access) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(access)); else sessionStorage.removeItem(STORAGE_KEY);
+  } catch { /* not kept */ }
+}
+
+/// R2 key "support" (frame 41:4488 / 38:3048) and the conversation behind it. A conversation opens
+/// from this tab, from the link in an email, or from the bell for the account that wrote it.
 export function SupportChat() {
   const params = useSearchParams();
   const reference = cleanReference(params.get("ref"));
   const payment = params.get("topic") === "payment";
   const { me, settling } = useAuth();
-  const [access, setAccess] = useState<Access | null>(null);
+  const { networkKey } = useAgonNetwork();
+  const [access, setAccess] = useState<SupportAccess | null>(null);
   const [ready, setReady] = useState(false);
   const [writing, setWriting] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as Access | null;
-      if (saved?.ticketId && saved.accessToken) setAccess(saved);
-    } catch { sessionStorage.removeItem(STORAGE_KEY); }
-    setReady(true);
+    const open = () => {
+      const { pathname, search, hash } = window.location;
+      const link = supportLink(search, hash);
+      const next = openAccess(link, readSaved());
+      if (link?.key) {
+        // The key opens the conversation, so it leaves the address bar as soon as it is read.
+        save(next);
+        window.history.replaceState(null, "", `${pathname}${search}`);
+      }
+      setAccess(next);
+      setReady(true);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
   }, []);
 
   const focusTitle = () => window.setTimeout(() => { window.scrollTo({ top: 0 }); document.getElementById(TITLE_ID)?.focus({ preventScroll: true }); }, 0);
@@ -37,10 +59,22 @@ export function SupportChat() {
 
   if (!ready || settling) return <p role="status" className="px-[22px] pt-24 text-center text-[15px] text-[color:var(--r2-muted)]">Loading help</p>;
 
-  if (access) return (
-    <Conversation key={access.ticketId} access={access} reference={reference} back={back}
-      onNew={() => { sessionStorage.removeItem(STORAGE_KEY); setAccess(null); setWriting(true); focusTitle(); }} />
+  const startNew = () => {
+    save(null);
+    if (params.has("ticket")) window.history.replaceState(null, "", window.location.pathname);
+    setAccess(null); setWriting(true); focusTitle();
+  };
+
+  if (access && !access.accessToken && !me) return (
+    <R2Page titleId={TITLE_ID} title="Sign in to read this" subtitle="Use the account that wrote to support." back={back}>
+      <div className="grid gap-2">
+        <R2Button href={loginHref(networkKey, `/support?ticket=${access.ticketId}`)}>Sign in <Arrow /></R2Button>
+        <R2Button variant="text" onClick={startNew}>Start a new request</R2Button>
+      </div>
+    </R2Page>
   );
+
+  if (access) return <Conversation key={`${access.ticketId} ${access.accessToken ?? ""}`} access={access} reference={reference} back={back} onNew={startNew} />;
 
   const title = payment ? "Payment help" : "Help and support";
   const safety = <R2Notice tone="waiting" title="Keep your details private">Share the order reference and what went wrong. Never share a sign-in code, password or recovery phrase.</R2Notice>;
@@ -59,12 +93,12 @@ export function SupportChat() {
   return (
     <R2Page titleId={TITLE_ID} title={title} subtitle="Tell us what went wrong." back={back}>
       {safety}
-      <RequestForm email={me?.email ?? ""} reference={reference} onCreated={(created) => { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(created)); setAccess(created); focusTitle(); }} />
+      <RequestForm email={me?.email ?? ""} reference={reference} onCreated={(created) => { save(created); setAccess(created); focusTitle(); }} />
     </R2Page>
   );
 }
 
-function RequestForm({ email, reference, onCreated }: { email: string; reference: string | null; onCreated: (a: Access) => void }) {
+function RequestForm({ email, reference, onCreated }: { email: string; reference: string | null; onCreated: (a: SupportAccess) => void }) {
   const [form, setForm] = useState<SupportForm>({ email, subject: "", message: "" });
   const [wrong, setWrong] = useState<ReturnType<typeof formProblems>>({});
   const [busy, setBusy] = useState(false);
@@ -99,7 +133,7 @@ function RequestForm({ email, reference, onCreated }: { email: string; reference
 
 const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); };
 
-function Conversation({ access, reference, back, onNew }: { access: Access; reference: string | null; back: { href: string; label: string }; onNew: () => void }) {
+function Conversation({ access, reference, back, onNew }: { access: SupportAccess; reference: string | null; back: { href: string; label: string }; onNew: () => void }) {
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [trouble, setTrouble] = useState<SupportTrouble | null>(null);
@@ -112,7 +146,7 @@ function Conversation({ access, reference, back, onNew }: { access: Access; refe
     try {
       const r = await readSupportTicket(access.ticketId, access.accessToken);
       setTicket(r.ticket); setMessages(r.messages); setTrouble(null);
-    } catch (cause) { setTrouble(supportTrouble(cause)); }
+    } catch (cause) { setTrouble(supportTrouble(cause, !access.accessToken)); }
   }, [access]);
 
   const gone = trouble?.gone ?? false;
@@ -144,7 +178,7 @@ function Conversation({ access, reference, back, onNew }: { access: Access; refe
   );
 
   return (
-    <R2Page titleId={TITLE_ID} title={ticket?.subject ?? "Your request"} subtitle={ticket ? status.text : trouble ? undefined : "Loading your conversation."} back={back} tag={access.reference}>
+    <R2Page titleId={TITLE_ID} title={ticket?.subject ?? "Your request"} subtitle={ticket ? status.text : trouble ? undefined : "Loading your conversation."} back={back} tag={ticket?.reference ?? access.reference ?? undefined}>
       {trouble ? <div className="mb-6 grid gap-2"><R2Notice tone="error" role="alert" title="Messages did not load">{trouble.text}</R2Notice><R2Button variant="text" onClick={() => void load()}>Try again</R2Button></div> : null}
       <div role="log" aria-label="Conversation" className="grid grid-cols-[minmax(0,1fr)] gap-3">
         {messages.map((m) => {
@@ -163,7 +197,7 @@ function Conversation({ access, reference, back, onNew }: { access: Access; refe
           <AreaField label="Your reply" name="reply" rows={3} maxLength={MESSAGE_LIMIT} value={draft} onChange={(e) => setDraft(e.target.value)} />
           {sendError ? <R2Notice tone="error" role="alert" title="Not sent">{sendError}</R2Notice> : null}
           <R2Button type="submit" busy={busy} disabled={!draft.trim()}>{busy ? "Sending" : "Send"}</R2Button>
-          <p className="text-center text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Keep this tab open. Replies show only here.</p>
+          <p className="text-center text-[13px] leading-[18px] text-[color:var(--r2-muted)]">The team's replies also go to your email.</p>
         </form>
       ) : null}
       {ticket && (ticket.status === "resolved" || ticket.status === "closed") ? <div className="mt-6"><R2Button variant={status.open ? "text" : "primary"} onClick={onNew}>Start a new request</R2Button></div> : null}

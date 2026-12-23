@@ -55,7 +55,7 @@ export function publishErrorText(e: unknown): string {
   if (code === "validation_failed" && message) return message;
   if (code === "capability_unavailable") return "Publishing is not available right now. Nothing was published.";
   if (code === "unauthorized" || status === 401) return "Your sign-in has ended. Sign in again, then publish.";
-  if (m.includes("insufficient funds")) return "Your wallet does not have enough test USDC for the network fee.";
+  if (m.includes("insufficient funds")) return "Your wallet does not have enough test money for the listing fee.";
   if (name === "AgonApiError") return "Agon did not answer. Nothing was published. Try again.";
   return "Publishing did not finish. Check your wallet's activity before you try again.";
 }
@@ -65,6 +65,6 @@ export function confirmFailure(e: unknown): { kind: "wait" | "failed" | "mismatc
   const { code } = parts(e);
   if (code === "receipt_invalid") return { kind: "failed", text: "The transaction did not publish a version. Your listing has not changed." };
   if (code === "not_found" || code === "conflict") return { kind: "mismatch", text: "This transaction does not match a request from your account." };
-  return { kind: "wait", text: "Arc has not confirmed it yet. Do not publish again; check in a moment." };
+  return { kind: "wait", text: "It is not confirmed yet. Do not publish again; check in a moment." };
 }
 export const receiptPending = (e: unknown): boolean => parts(e).code === "receipt_unavailable";

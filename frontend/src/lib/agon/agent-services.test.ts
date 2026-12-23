@@ -13,8 +13,8 @@ test("an agent's services list every listed service with Hire for per call and O
   const a = base("a", "X402", "Listed", "Forecast");
   const rows = servicesForAgent([base("b", "Escrow", "Listed", "Research report"), a, base("c", "X402", "Suspended"), base("d", "X402", "Listed", "Other agent", "77")], a);
   assert.deepEqual(rows.map((r) => [r.name, r.action, r.href, r.current, r.price]), [
-    ["Forecast", "Hire", "/agents/a", true, "0.22 USDC"],
-    ["Research report", "Order", "/agents/b", false, "0.22 USDC"],
+    ["Forecast", "Hire", "/agents/a", true, "0.22"],
+    ["Research report", "Order", "/agents/b", false, "0.22"],
   ]);
 });
 

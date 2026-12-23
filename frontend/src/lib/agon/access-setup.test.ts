@@ -17,18 +17,18 @@ test("a budget form is checked before it is sent, and every category ticked mean
   assert.deepEqual(budgetRequest({ perHire: "0.50", daily: "5", categories: all, allowOutside: false }), { ok: true, budget: { perHire: "0.50", daily: "5", categories: null, allowOutside: false } });
   assert.deepEqual(budgetRequest({ perHire: " 1 ", daily: "10", categories: ["prediction"], allowOutside: true }), { ok: true, budget: { perHire: "1", daily: "10", categories: ["prediction"], allowOutside: true } });
   const refused = (form: Parameters<typeof budgetRequest>[0]) => { const out = budgetRequest(form); return out.ok ? "sent" : out.message; };
-  assert.match(refused({ perHire: "lots", daily: "5", categories: all, allowOutside: false }), /USDC amounts/);
-  assert.match(refused({ perHire: "0", daily: "5", categories: all, allowOutside: false }), /USDC amounts/);
+  assert.match(refused({ perHire: "lots", daily: "5", categories: all, allowOutside: false }), /limits as amounts/);
+  assert.match(refused({ perHire: "0", daily: "5", categories: all, allowOutside: false }), /limits as amounts/);
   assert.match(refused({ perHire: "2", daily: "1", categories: all, allowOutside: false }), /cannot be lower/);
-  assert.match(refused({ perHire: "6", daily: "10", categories: all, allowOutside: false }), /at most 5 USDC a hire and 50 USDC a day/);
+  assert.match(refused({ perHire: "6", daily: "10", categories: all, allowOutside: false }), /at most 5 a hire and 50 a day/);
   assert.match(refused({ perHire: "1", daily: "51", categories: all, allowOutside: false }), /at most/);
   assert.match(refused({ perHire: "1", daily: "5", categories: [], allowOutside: false }), /at least one category/);
 });
 
 test("a budget token's row says what it may spend and what it has spent today", () => {
   const budget = { perHire: "0.50", daily: "5.00", categories: null, allowOutside: false };
-  assert.equal(budgetLine({ budget, spentToday: "0.30" }), "0.50 a hire, 0.30 of 5.00 USDC today");
-  assert.equal(budgetLine({ budget: { ...budget, allowOutside: true }, spentToday: null }), "0.50 a hire, 5.00 USDC a day, outside services allowed");
+  assert.equal(budgetLine({ budget, spentToday: "0.30" }), "0.50 a hire, 0.30 of 5.00 today");
+  assert.equal(budgetLine({ budget: { ...budget, allowOutside: true }, spentToday: null }), "0.50 a hire, 5.00 a day, outside services allowed");
   assert.equal(budgetLine({ budget: null }), null);
   assert.equal(budgetLine({}), null);
 });
@@ -57,7 +57,7 @@ test("token setup for agents without a browser reads the token from an environme
 test("my listings say where each listing stands in plain words", () => {
   assert.equal(listingStatusLabel(null), "Draft");
   assert.equal(listingStatusLabel({ status: "review_terms", reference: null }), "Ready to publish");
-  assert.equal(listingStatusLabel({ status: "fund_wallet", reference: null }), "Needs the network fee");
+  assert.equal(listingStatusLabel({ status: "fund_wallet", reference: null }), "Needs the listing fee");
   assert.equal(listingStatusLabel({ status: "pending", reference: null }), "Publishing");
   assert.equal(listingStatusLabel({ status: "needs_attention", reference: null }), "Needs attention");
   assert.equal(listingStatusLabel({ status: "published", reference: "r" }), "Listed");

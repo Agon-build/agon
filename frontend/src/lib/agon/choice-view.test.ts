@@ -26,8 +26,8 @@ test("new agents and outside services carry no proof lines", () => {
 });
 
 test("the network is said in words, with real or test money", () => {
-  assert.equal(networkWords(pick({ source: "circle", network: "arc" })), "Circle, real USDC on Arc mainnet");
-  assert.equal(networkWords(pick({})), "Agon, test USDC on Arc Testnet");
+  assert.equal(networkWords(pick({ source: "circle", network: "arc" })), "Outside service, real money");
+  assert.equal(networkWords(pick({})), "Agon, test money");
 });
 
 test("group headings and category counts read plainly", () => {

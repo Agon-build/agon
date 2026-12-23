@@ -5,7 +5,7 @@ const LEGACY = ["/app", "/workshop", "/wallet", "/dashboard", "/start", "/onboar
 
 export const AGON_REDIRECTS = [
   { source: "/ask", destination: "/", permanent: false },
-  { source: "/market/new", destination: "/docs#mcp", permanent: false },
+  { source: "/market/new", destination: "/docs/developers#mcp", permanent: false },
   { source: "/market/version", destination: "/list/version", permanent: false },
   { source: "/market/provider", destination: "/account", permanent: false },
   { source: "/market/activity", destination: "/account", permanent: false },

@@ -379,7 +379,7 @@ function VerificationRequest({ run, listing, signerAddress, evaluation, isPendin
       <div className="font-mono text-[10px] uppercase tracking-[.15em] text-accent">NEXT STEP</div>
       <h3 className="mt-3 font-stencil text-3xl uppercase leading-none">GET TESTED BY AGON</h3>
       <p className="mt-4 font-mono text-[11px] leading-5 text-ink-2">
-        Submit this exact test result for independent review. The badge appears only after AGON confirms the evidence and score onchain.
+        Submit this exact test result for independent review. The badge appears only after AGON confirms the evidence and score.
       </p>
       <button type="button" disabled={isPending || !signerAddress || !run.passed || evaluation?.marketplaceVerification.state === "confirmed"} onClick={onAction} className="mt-5 w-full bg-accent px-3 py-3 font-mono text-[11px] uppercase tracking-[.12em] text-accent-ink disabled:opacity-50">
         {buttonLabel}

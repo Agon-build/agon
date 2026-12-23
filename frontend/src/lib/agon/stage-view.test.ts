@@ -46,15 +46,15 @@ test("the money flow follows the receipt: you pay the lead, the lead pays seller
 test("the money flow names where the hired service comes from", () => {
   assert.equal(moneyFlow(receipt).lead!.sublabel, "Built by Agon", "no source means an older API: the Lead");
   assert.equal(moneyFlow({ ...receipt, source: "lead" }).lead!.sublabel, "Built by Agon");
-  assert.equal(moneyFlow({ ...receipt, label: "LoneStarOracle", source: "circle", children: [] }).lead!.sublabel, "Circle Agent Marketplace");
+  assert.equal(moneyFlow({ ...receipt, label: "LoneStarOracle", source: "circle", children: [] }).lead!.sublabel, "Outside service");
   assert.equal(moneyFlow({ ...receipt, label: "Scout", source: "agon", children: [] }).lead!.sublabel, "Listed on Agon");
 });
 
 test("the working notice names the hired service on a routed job and the lead agent on a Lead job", () => {
-  assert.deepEqual(workingNotice("paying", receipt), { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." });
+  assert.deepEqual(workingNotice("paying", receipt), { title: "Paying the lead agent", body: "Your payment is going through. The lead agent starts as soon as it does." });
   assert.deepEqual(workingNotice("working", { ...receipt, source: "lead" }), { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears under Payments as it lands." });
   const circle: ReceiptNode = { ...receipt, label: "LoneStarOracle", source: "circle", children: [] };
-  assert.deepEqual(workingNotice("paying", circle), { title: "Paying LoneStarOracle", body: "Your payment is settling on Arc. LoneStarOracle starts the moment it lands." });
+  assert.deepEqual(workingNotice("paying", circle), { title: "Paying LoneStarOracle", body: "Your payment is going through. LoneStarOracle starts as soon as it does." });
   assert.deepEqual(workingNotice("working", circle), { title: "LoneStarOracle is working", body: "Your request is with LoneStarOracle. The answer appears here when it arrives, and the payment is listed under Payments." });
   assert.equal(workingNotice("working", null).title, "Agents at work");
 });
@@ -75,7 +75,7 @@ test("ledger rows carry the time since start and the kind", () => {
 
 test("money inside a line is marked so it can be set in mono", () => {
   assert.deepEqual(moneySegments("Hired Atlas: 0.17424 USDC (asked 0.22, agreed 0.17424)"), [
-    { text: "Hired Atlas: ", money: false }, { text: "0.17424 USDC", money: true }, { text: " (asked 0.22, agreed 0.17424)", money: false },
+    { text: "Hired Atlas: ", money: false }, { text: "0.17424", money: true }, { text: " (asked 0.22, agreed 0.17424)", money: false },
   ]);
 });
 
@@ -221,7 +221,7 @@ const SEASON = { seasonId: "9002", network: "Arc Testnet", commitsAddress: "0x",
 test("a season reads as starting, running with its round, or ended, from its own dates", () => {
   const before = seasonStatus(SEASON, Date.parse("2026-10-21T08:00:00Z"));
   assert.deepEqual([before.state, before.label], ["upcoming", "Starts 21 October, 12:00 UTC"]);
-  assert.match(before.sentence, /Season 2 on Arc Testnet starts 21 October and runs to 18 November\./);
+  assert.match(before.sentence, /Season 2 starts 21 October and runs to 18 November\./);
   const during = seasonStatus({ ...SEASON, currentRound: "3" }, Date.parse("2026-10-22T07:00:00Z"));
   assert.deepEqual([during.state, during.label], ["running", "Running · Round 4"]);
   assert.match(during.sentence, /runs from 21 October to 18 November/);

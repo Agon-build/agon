@@ -21,7 +21,7 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
   const total = quote.total ?? quote.amount;
   const unit = unitFor(quote.network);
   const n = (v: string) => amount(v) ?? v;
-  const money = moneyLine(quote.network) ?? (quote.testnet ? "Test USDC on Arc Testnet" : "Real USDC on Arc mainnet");
+  const money = moneyLine(quote.network) ?? (quote.testnet ? "Test money" : "Real money");
   const approval = quote.step !== "confirm_code";
   const until = clock(quote.expiresAt);
 
@@ -85,9 +85,9 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
       ) : null}
 
       <p className="mt-4 text-[15px] leading-[22px] text-ink">Paid from your agent wallet in {money.charAt(0).toLowerCase()}{money.slice(1)}. You&apos;ll find the answer and receipt in My work.</p>
-      {hasFee(quote.fee) ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Agon&apos;s fees go out together once they reach 0.10 USDC, with one small network fee.</p> : null}
+      {hasFee(quote.fee) ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Agon&apos;s fees go out together once they reach 0.10.</p> : null}
       {routed && quote.source === "circle" ? <p className="mt-2 text-[15px] leading-[22px] text-ink">{OUTSIDE_PAYMENT_NOTE}</p> : null}
-      {!quote.testnet ? <p className="mt-2 text-[15px] font-semibold text-ink">This is real USDC on Arc. Every payment shows its transaction as it lands.</p> : null}
+      {!quote.testnet ? <p className="mt-2 text-[15px] font-semibold text-ink">This is real money. Every payment shows on your receipt.</p> : null}
       {until ? <p className="mt-2 text-[13px] font-medium text-ink">Price valid until {until}</p> : null}
 
       {approval ? (

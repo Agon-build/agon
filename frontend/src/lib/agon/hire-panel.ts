@@ -18,7 +18,7 @@ export function canAfford(price: string, balance: string | null): boolean {
 }
 
 /// The limits a person can set for one hire, fee included.
-export const MAX_PRICES = [["0.50", "0.50 USDC"], ["1.00", "1.00 USDC"], ["", "No limit"]] as const;
+export const MAX_PRICES = [["0.50", "0.50"], ["1.00", "1.00"], ["", "No limit"]] as const;
 export const DEFAULT_MAX = "0.50";
 
 /// Whether a total passes the limit the person set. An empty limit never blocks.
@@ -28,6 +28,6 @@ export function overLimit(total: string, max: string): boolean {
 
 export function shortWalletText(balance: string | null, price: string): string {
   return balance === null
-    ? `Your agent wallet needs ${price} USDC for this hire.`
-    : `Your agent wallet has ${balance} USDC. This hire costs ${price} USDC.`;
+    ? `Your agent wallet needs ${price} for this hire.`
+    : `Your agent wallet has ${balance}. This hire costs ${price}.`;
 }

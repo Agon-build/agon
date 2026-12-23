@@ -26,7 +26,7 @@ export function WalletStrip({ wallet, onChanged }: { wallet: StageWallet; onChan
             {copied ? "Copied" : shortHash(wallet.address)}<span className="sr-only">, copy the full address</span>
           </button>
         </Fact>
-        <Fact label="Balance"><span title={wallet.balance ? `${wallet.balance} USDC` : undefined}>{cents(wallet.balance)} {wallet.testnet ? "test USDC" : "USDC"}</span></Fact>
+        <Fact label="Balance"><span title={wallet.balance ? `${wallet.balance} USDC` : undefined}>{cents(wallet.balance)} {wallet.testnet ? "test money" : "real money"}</span></Fact>
         <Fact label="Left today">{wallet.leftToday} of {wallet.daily}</Fact>
         <Fact label="Network">{moneyLine(wallet.networkId) ?? moneyLine(wallet.network) ?? wallet.network}</Fact>
         {wallet.frozen ? <span className="pb-1 text-[13px] font-semibold text-[color:var(--r2-error)]">Frozen</span> : null}

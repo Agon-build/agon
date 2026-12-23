@@ -28,8 +28,8 @@ export function verifyManifestAnchor(anchoredHash: string, manifest?: unknown): 
   try {
     const recomputedHash = canonicalManifestHash(manifest);
     return sameHex(anchoredHash, recomputedHash)
-      ? { state: "match", recomputedHash, message: "Canonical manifest hash matches the onchain anchor." }
-      : { state: "mismatch", recomputedHash, message: "Canonical manifest hash does not match the onchain anchor." };
+      ? { state: "match", recomputedHash, message: "Canonical manifest hash matches the public record." }
+      : { state: "mismatch", recomputedHash, message: "Canonical manifest hash does not match the public record." };
   } catch (error) {
     return {
       state: "invalid",

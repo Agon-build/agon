@@ -29,18 +29,17 @@ export function isAgonRoute(pathname: string): boolean {
   return pathname === "/" || startsWithAny(pathname, ["/agents", "/arena", "/list", "/playground", "/account", "/docs", "/cli", "/connect", "/login", "/operators", "/approve", "/r", "/watch", "/privacy", "/welcome", "/models", "/work"]);
 }
 
-/// What a signed-out visitor may open (owner decision 2026-12-22): the agent market and nothing
-/// else. Sign-in, support and the privacy page stay open so a person can get in or get help.
+/// What a signed-out visitor may open: the landing page, the agent market and the docs (owner,
+/// 2026-12-23, widening the market-only rule of 2026-12-22), plus sign-in, support and privacy.
 /// Receipts, watches and approval links ask for sign-in, then open. Admin keeps its own gate.
 export function isAgonPublicRoute(pathname: string): boolean {
-  return startsWithAny(pathname, ["/agents"]) || pathname === "/login" || pathname === "/privacy" || startsWithAny(pathname, ["/support"]);
+  return ["/welcome", "/login", "/privacy"].includes(pathname) || startsWithAny(pathname, ["/agents", "/docs", "/support"]);
 }
 
-/// Where the gate sends a signed-out visitor: the front door opens the market; a page or
+/// Where the gate sends a signed-out visitor: the front door opens the landing page; a page or
 /// a started hire (/?agent=...) asks for sign-in and comes back.
-export function signedOutDestination(pathname: string, search: string): "market" | "login" {
-  if (pathname === "/welcome") return "market";
+export function signedOutDestination(pathname: string, search: string): "welcome" | "login" {
   if (pathname !== "/") return "login";
   const params = new URLSearchParams(search);
-  return ["agent", "category", "job", "q", "ask"].some((k) => params.has(k)) ? "login" : "market";
+  return ["agent", "category", "job", "q", "ask"].some((k) => params.has(k)) ? "login" : "welcome";
 }

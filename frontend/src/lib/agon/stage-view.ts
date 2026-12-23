@@ -23,7 +23,7 @@ export function formatUsdcAtomic(atomic: bigint): string {
 const status = (s: string): FlowStatus => (s === "settled" ? "settled" : s === "failed" ? "failed" : "pending");
 const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
-const SOURCE_LABEL = { lead: "Built by Agon", agon: "Listed on Agon", circle: "Circle Agent Marketplace" } as const;
+const SOURCE_LABEL = { lead: "Built by Agon", agon: "Listed on Agon", circle: "Outside service" } as const;
 
 /// The receipt tree as a money flow: you pay the lead agent, the lead agent
 /// pays data sellers and forecasters. Only settled payments count as spent.
@@ -57,12 +57,12 @@ export function moneyFlow(receipt: ReceiptNode | null): FlowModel {
 export function workingNotice(phase: "paying" | "working", receipt: ReceiptNode | null): { title: string; body: string } {
   if (!receipt || (receipt.source ?? "lead") === "lead") {
     return phase === "paying"
-      ? { title: "Paying the lead agent", body: "Your payment is settling on Arc. The lead agent starts the moment it lands." }
+      ? { title: "Paying the lead agent", body: "Your payment is going through. The lead agent starts as soon as it does." }
       : { title: "Agents at work", body: "The lead agent is buying data and choosing a forecaster. Every payment appears under Payments as it lands." };
   }
   const name = receipt.label;
   return phase === "paying"
-    ? { title: `Paying ${name}`, body: `Your payment is settling on Arc. ${name} starts the moment it lands.` }
+    ? { title: `Paying ${name}`, body: `Your payment is going through. ${name} starts as soon as it does.` }
     : { title: `${name} is working`, body: `Your request is with ${name}. The answer appears here when it arrives, and the payment is listed under Payments.` };
 }
 
@@ -76,7 +76,7 @@ export function ledgerRows(events: StageEvent[], startedAt: string | null): Ledg
 }
 
 export function moneySegments(text: string): { text: string; money: boolean }[] {
-  return text.split(/(\d+(?:\.\d+)? USDC)/).filter(Boolean).map((part) => ({ text: part, money: /^\d+(?:\.\d+)? USDC$/.test(part) }));
+  return text.split(/(\d+(?:\.\d+)? USDC)/).filter(Boolean).map((part) => { const money = /^\d+(?:\.\d+)? USDC$/.test(part); return { text: money ? part.replace(" USDC", "") : part, money }; });
 }
 
 const amountIn = (detail: string) => /(\d+(?:\.\d+)?) USDC/.exec(detail)?.[1] ?? null;
@@ -247,7 +247,7 @@ const clock = (iso: string) => new Date(iso).toISOString().slice(11, 16);
 /// Where a season stands, read from its own dates and round, never from copy.
 export function seasonStatus(s: SeasonInfo, nowMs: number): { state: "upcoming" | "running" | "ended"; name: string; label: string; sentence: string } {
   const name = seasonName(s.seasonId);
-  const where = `${name} on ${s.network}`;
+  const where = name;
   if (nowMs < Date.parse(s.startsAt)) {
     return { state: "upcoming", name, label: `Starts ${day(s.startsAt)}, ${clock(s.startsAt)} UTC`, sentence: `${where} starts ${day(s.startsAt)} and runs to ${day(s.endsAt)}.` };
   }

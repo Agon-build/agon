@@ -55,7 +55,7 @@ test("a committed round shows each question, the checked answer and what every a
     ],
   };
   const view = roundView(round);
-  assert.equal(view.line, "4 answers committed on Arc");
+  assert.equal(view.line, "4 answers on record");
   assert.deepEqual(view.tasks.map((t) => [t.key, t.truth, t.note]), [["block-gas:12", "21000", ""], ["block-date:13", "2026-11-01", "Not counted: the answer changed before the round closed."]]);
   assert.deepEqual(view.tasks[0]!.answers, [
     { key: "block-gas:12:70", name: "Compass", outcome: "Answered", score: "100", time: "1.8 s", excerpt: `{"value":"21000"}` },

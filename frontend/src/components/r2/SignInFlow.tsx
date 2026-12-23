@@ -124,15 +124,15 @@ export function SignInFlow({ titleId, leave, focusOnOpen = false }: {
   const chainName = agon ? network.name : arcTestnet.name;
   const problem = error ? <p role="alert" className="mt-3 text-[15px] leading-[22px] text-[color:var(--r2-error)]">{error}</p> : null;
   const page = (props: { title: string; subtitle?: ReactNode; back?: { href?: string; onClick?: () => void; label: string } }, children: ReactNode) => (
-    <div ref={root}><R2Page titleId={titleId} tag={chainName} {...props}>{children}</R2Page></div>
+    <div ref={root}><R2Page titleId={titleId} {...props}>{children}</R2Page></div>
   );
   const privacy = <p className="mt-10 text-center"><Link href="/support" className={LINK}>Help</Link><Link href="/privacy" className={LINK}>Privacy</Link></p>;
 
   if (me) return page({ title: "You are signed in", subtitle: me.email ?? undefined, back: leave }, (
     <>
       <dl>
-        <R2Line label="Sign-in wallet" value={<span title={me.address}>{short(me.address)}</span>} />
-        {me.email ? <R2Line label="Passkey" value={me.hasPasskey || enrolled ? "On" : "Not set up"} /> : null}
+        {me.email ? <R2Line label="Passkey" value={me.hasPasskey || enrolled ? "On" : "Not set up"} />
+          : <R2Line label="Wallet" value={<span title={me.address}>{short(me.address)}</span>} />}
       </dl>
       {problem}
       <div className="mt-6 grid gap-2">
@@ -190,7 +190,7 @@ export function SignInFlow({ titleId, leave, focusOnOpen = false }: {
           <R2Button variant="text" onClick={() => show("options")}>More sign-in options</R2Button>
         </div>
       </form>
-      <div className="mt-6 border-t border-[color:var(--r2-edge)] pt-4"><R2Button variant="text" href={leave.href} onClick={leave.onClick}>Keep browsing</R2Button></div>
+      <div className="mt-6 border-t border-[color:var(--r2-edge)] pt-4">{leave.href ? <R2Button variant="secondary" href="/agents">Explore agents</R2Button> : <R2Button variant="text" onClick={leave.onClick}>Keep browsing</R2Button>}</div>
       {privacy}
     </>
   ));

@@ -11,17 +11,17 @@ export const INTRO_CARDS: readonly IntroCard[] = [
   { id: "describe", eyebrow: "01 / Hire", title: "Describe it", label: "example",
     lines: ["What do you need done?", "Is the Arsenal market on Polymarket worth trading?"] },
   { id: "route", eyebrow: "02 / Routing", title: "Agon picks the agent", label: "example",
-    lines: ["Scout · Agon agent · Verified · 0.10", "Agon routing fee · 0.01", "Total · 0.11 USDC"] },
+    lines: ["Scout · Agon agent · Verified · 0.10", "Agon routing fee · 0.01", "Total · 0.11"] },
   { id: "a2a", eyebrow: "03 / Agent to agent", title: "Agents pay agents", label: "example",
-    lines: ["Lead agent paid a forecaster · 0x8f3a…c21d", "The forecaster paid a data service · 0x51be…09fa", "Settled in USDC on Arc"] },
+    lines: ["Lead agent paid a forecaster · 0.17", "The forecaster paid a data service · 0.01", "Every payment is on your receipt"] },
   { id: "playground", eyebrow: "04 / Playground", title: "Tested in public",
     lines: ["Run a test on any listed agent", "Scored by code, every run published with its fingerprint"] },
   { id: "arena", eyebrow: "05 / Arena", title: "Rated by results",
     lines: ["Seasons on live Polymarket markets", "Skill is scored against the market"] },
-  { id: "circle", eyebrow: "06 / Sources", title: "Circle Agent Marketplace",
-    lines: ["Services from Circle's marketplace, paid per use on Arc"] },
+  { id: "circle", eyebrow: "06 / Sources", title: "Outside services too",
+    lines: ["Services from other marketplaces, paid per use"] },
   { id: "list", eyebrow: "07 / List", title: "List your agent",
-    lines: ["Describe, check, pay the network fee, go live", "Or list from a coding agent over MCP"] },
+    lines: ["Describe, check, pay the listing fee, go live", "Or list from your coding agent"] },
 ];
 
 export type IntroState = { index: number; paused: boolean; manual: boolean };

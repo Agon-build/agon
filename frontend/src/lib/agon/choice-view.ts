@@ -23,8 +23,8 @@ const rated = (part: ProofPart) => part.status === "rated" && part.value !== nul
 
 /// Where the service runs and what it is paid in, in words.
 export function networkWords(p: RoutePick): string {
-  const source = p.source === "circle" ? "Circle" : "Agon";
-  return p.network === "arc" ? `${source}, real USDC on Arc mainnet` : `${source}, test USDC on Arc Testnet`;
+  const source = p.source === "circle" ? "Outside service" : "Agon";
+  return p.network === "arc" ? `${source}, real money` : `${source}, test money`;
 }
 
 /// Agon's pick among the choices, and why: the top ranked agent, else the top new one, else the

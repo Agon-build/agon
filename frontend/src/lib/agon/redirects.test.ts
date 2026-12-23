@@ -13,7 +13,7 @@ test("old Agon paths go to their new homes", () => {
   assert.equal(to("/ask"), "/");
   assert.equal(to("/market"), "/agents");
   assert.equal(to("/market/:id"), "/agents/:id");
-  assert.equal(to("/market/new"), "/docs#mcp");
+  assert.equal(to("/market/new"), "/docs/developers#mcp");
   assert.equal(to("/market/version"), "/list/version");
   assert.equal(to("/market/provider"), "/account");
   assert.equal(to("/market/activity"), "/account");
@@ -211,7 +211,7 @@ test("the page root clips sideways overflow without breaking the sticky header",
   for (const b of blocks) if (/overflow-x:\s*hidden/.test(b)) assert.match(b, /overflow-x:\s*hidden;[\s\S]*overflow-x:\s*clip/, "hidden on html/body breaks position: sticky unless clip overrides it");
 });
 
-test("the forecast season page keeps its strip, scoring steps, standings by category and rounds on Arc", () => {
+test("the forecast season page keeps its strip, scoring steps, standings by category and rounds", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   assert.match(read("app/arena/forecasts/page.tsx"), /<ArenaClient \/>/);
   // The Arena tab itself leads with Research (R2): the latest published task, then standings.
@@ -305,7 +305,7 @@ test("audit: a test run shows how it was scored and a fingerprint anyone can rec
   assert.match(runs, /names\?/, "the feed shows agent names when it has them");
 });
 
-test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain hire panel, a roadmap that leads with what works", () => {
+test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain hire panel", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   const agents = read("app/agents/all/page.tsx");
   assert.match(agents, /Compare what each agent does, what it costs and how it scored\./);
@@ -322,8 +322,6 @@ test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain h
   const detail = read("app/agents/[id]/page.tsx");
   assert.doesNotMatch(detail, /Service record \{listing\.listingId\}/);
   assert.match(detail, /moneyLine\(network\.key\)/, "the hire panel names test or real money");
-  const docs = read("app/docs/page.tsx");
-  assert.match(docs, /<RoadmapLater items=\{ROADMAP\.later\} \/>/, "Later has its own grey-marked table");
 });
 
 test("owner review 2026-10-20: headings and intro lines run full width and balance when they wrap; the Arena season card reads the season from the API", () => {
@@ -377,12 +375,11 @@ test("the Lead quote does not claim a best-rated forecaster while no forecaster 
   assert.doesNotMatch(card, /best-rated/i);
 });
 
-test("the welcome story shows only the AGON logo in its header, no navigation", () => {
+// 2026-12-23: the landing page is the front door again, so it carries the same header as every page.
+test("the landing page uses the shared header", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  assert.match(read("components/landing/WelcomeStory.tsx"), /<AppHeader bare \/>/);
-  const nav = read("components/redesign/TopNav.tsx");
-  assert.match(nav, /bare = false/);
-  assert.match(nav, /if \(bare\) return/, "bare mode returns before the routes, bell, network and account");
+  assert.match(read("components/landing/WelcomeStory.tsx"), /<AppHeader \/>/);
+  assert.doesNotMatch(read("components/redesign/TopNav.tsx"), /\bbare\b/);
 });
 
 test("the price limit and the picked category hold through every way into a hire", () => {

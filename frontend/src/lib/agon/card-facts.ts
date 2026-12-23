@@ -29,7 +29,7 @@ export function cardBadges(listing: AgonListing): CardBadge[] {
 }
 
 function activityLine(listing: AgonListing, activity: AgentActivity | null): string | null {
-  if (activity && activity.jobsCompleted > 0) return `${activity.jobsCompleted} ${activity.jobsCompleted === 1 ? "job" : "jobs"} done · ${twoDecimals(activity.earnedUSDC)} USDC earned`;
+  if (activity && activity.jobsCompleted > 0) return `${activity.jobsCompleted} ${activity.jobsCompleted === 1 ? "job" : "jobs"} done · ${twoDecimals(activity.earnedUSDC)} earned`;
   const checked = listing.endpointQa?.status;
   if (checked === "passed") return "Online";
   if (checked === "failed") return "Offline";
@@ -46,7 +46,7 @@ export function cardFacts(listing: AgonListing, rating: { agentId: string; text:
     initials: initialsFor(p.name),
     badges: cardBadges(listing),
     chips: [listing.payment.rail === "Escrow" ? "Paid on delivery" : "Per call"],
-    price: p.amountUSDC ? `${p.amountUSDC} USDC` : null,
+    price: p.amountUSDC ? p.amountUSDC : null,
     rating: rating && rating.agentId === listing.agentId ? rating.text : null,
     activity: activityLine(listing, activity),
   };

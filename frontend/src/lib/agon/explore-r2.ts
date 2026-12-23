@@ -6,9 +6,9 @@ import type { AgentScore, ScorePart, ScoreRow, TestRun } from "./scores-api.ts";
 
 export type Tone = "action" | "evidence" | "ok" | "attention" | "waiting" | "error";
 
-/// The money a hire is paid in. Test network hires are test USDC; mainnet is real.
+/// The money a hire is paid in. An unknown network never reads as real money.
 export function unitFor(network: string | null | undefined): string {
-  return network?.trim().toLowerCase() === "arc" ? "USDC" : "test USDC";
+  return network?.trim().toLowerCase() === "arc" ? "real money" : "test money";
 }
 
 /// Trims trailing zeros so 0.1600 reads 0.16, and keeps at least two places.

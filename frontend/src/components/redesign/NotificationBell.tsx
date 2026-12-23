@@ -6,6 +6,7 @@ import { ExploreIcon } from "@/components/r2/ExploreIcons";
 import { IconTile, R2Inline } from "@/components/r2/ui";
 import { useNotifications } from "@/hooks/useNotifications";
 import { noticeLook, timeAgo } from "@/lib/agon/notifications-r2";
+import { plainMoney } from "@/lib/agon/plain-money";
 import { staysUntilAcknowledged, type AppNotification } from "@/lib/notifications";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 import { setSoundMuted } from "@/lib/sounds";
@@ -113,16 +114,16 @@ export function NotificationBell() {
 function Row({ n, onRead, onLeave, onAcknowledge, onDone }: { n: AppNotification; onRead: () => void; onLeave: () => void; onAcknowledge: () => Promise<boolean>; onDone: () => void }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const look = noticeLook(n.kind, n.severity);
+  const look = noticeLook(n.kind, n.severity, n.outcome);
   const inner = (
     <>
       <IconTile tone={look.tone}><ExploreIcon name={look.icon} /></IconTile>
       <span className="min-w-0 flex-1">
         <span className="flex items-start gap-2">
-          <span className={`min-w-0 flex-1 text-[15px] leading-[21px] text-ink [overflow-wrap:anywhere] ${n.read ? "" : "font-semibold"}`}>{n.title}</span>
+          <span className={`min-w-0 flex-1 text-[15px] leading-[21px] text-ink [overflow-wrap:anywhere] ${n.read ? "" : "font-semibold"}`}>{plainMoney(n.title)}</span>
           {n.read ? null : <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[color:var(--r2-action)]"><span className="sr-only">Unread</span></span>}
         </span>
-        {n.body ? <span className="mt-1 line-clamp-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">{n.body}</span> : null}
+        {n.body ? <span className="mt-1 line-clamp-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">{plainMoney(n.body)}</span> : null}
         <span className="mt-1 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">
           {n.severity === "critical" ? <span className="font-semibold text-[color:var(--r2-error)]">Critical · </span> : null}{timeAgo(n.createdAt, Date.now())}
         </span>

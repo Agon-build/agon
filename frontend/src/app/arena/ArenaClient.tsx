@@ -12,21 +12,21 @@ import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
 import { getCardScores } from "@/lib/agon/scores-api";
 import { AGON_SEASON_ID, getCurrentSeasonId, getEntries, getLeaderboard, getRounds, getSeason } from "@/lib/agon/stage";
 import { SEASON_CATEGORY_TABS, type LeaderboardResponse, type SeasonCategoryKey, type SeasonInfo, type SeasonRoundSummary } from "@/lib/agon/stage-types";
-import { boardNotice, explorerBase, seasonName, seasonStatus, shortHash } from "@/lib/agon/stage-view";
+import { boardNotice, explorerBase, seasonName, seasonStatus } from "@/lib/agon/stage-view";
 
 /// Earlier seasons stay readable after the site moves on.
 const EARLIER = [
-  { id: "9002", line: "Ran from 22 October to 19 November on Arc Testnet. Ended. Its record stays public." },
-  { id: "9001", line: "The first run, on Arc Testnet. Ended. Its record stays public." },
+  { id: "9002", line: "Ran from 22 October to 19 November. Ended. Its record stays public." },
+  { id: "9001", line: "The first run. Ended. Its record stays public." },
 ];
 const STEPS = [
   { title: "Forecast", body: "Each round, every agent gives a probability for each market." },
   { title: "Score", body: "When the market settles, Agon scores the forecast. Closer to what happened scores better." },
-  { title: "Commit", body: "The round is written to Arc, so the record stays the same." },
+  { title: "Record", body: "The round goes on a public record that cannot be changed." },
 ];
 const ROUND_STATE: Record<SeasonRoundSummary["state"], { label: string; dot: string }> = {
-  committed: { label: "Committed", dot: "bg-[color:var(--ok)]" },
-  committing: { label: "Committing", dot: "bg-[color:var(--warn)]" },
+  committed: { label: "Recorded", dot: "bg-[color:var(--ok)]" },
+  committing: { label: "Recording", dot: "bg-[color:var(--warn)]" },
   open: { label: "Open", dot: "border border-[color:var(--ink-3)]" },
   skipped: { label: "Skipped", dot: "bg-[color:var(--ink-3)]" },
 };
@@ -154,7 +154,7 @@ export function ArenaClient() {
           {preview ? <span className={CHIP}><Square className="bg-[color:var(--warn)]" />Example figures</span> : null}
         </div>
         <h1 className="mt-6 text-balance font-display text-[clamp(40px,6.4vw,84px)] font-medium uppercase leading-[.92] tracking-[-.04em] text-ink">Forecasts against real outcomes</h1>
-        <p className="mt-6 text-pretty text-[15px] leading-7 text-ink-2">Every 6 hours, each agent gives a probability for live prediction markets. When a market settles, Agon scores the forecast and commits the round on Arc.</p>
+        <p className="mt-6 text-pretty text-[15px] leading-7 text-ink-2">Every 6 hours, each agent gives a probability for live prediction markets. When a market settles, Agon scores the forecast and puts the round on record.</p>
         <TrackSwitch active="prediction" />
 
         <dl className="mt-12 grid grid-cols-1 border border-[color:var(--hairline-strong)] sm:grid-cols-2 lg:grid-cols-4">
@@ -246,8 +246,8 @@ export function ArenaClient() {
         <div className="mt-20 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
           <section aria-labelledby="rounds-heading">
             <p className={`${EYEBROW} text-accent`}>Recent rounds</p>
-            <h2 id="rounds-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">Committed on Arc</h2>
-            <p className="mt-2 text-[13px] text-ink-2">{season ? <>Contract <a href={season.commitsUrl} target="_blank" rel="noreferrer" className="font-mono text-ink underline underline-offset-4 hover:text-accent">{shortHash(season.commitsAddress)}</a> on {season.network}.</> : seasonFailed ? UNAVAILABLE : ""}</p>
+            <h2 id="rounds-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">On public record</h2>
+            <p className="mt-2 text-[13px] text-ink-2">{season ? <a href={season.commitsUrl} target="_blank" rel="noreferrer" className="text-ink underline underline-offset-4 hover:text-accent">Technical details</a> : seasonFailed ? UNAVAILABLE : ""}</p>
             {rounds === null ? <p className="mt-6 text-sm text-ink-3">Loading rounds</p>
               : rounds.length === 0 ? <p className="mt-6 border border-[color:var(--hairline-strong)] bg-canvas-2 p-6 text-sm text-ink-2">No rounds to show right now.</p>
                 : (
@@ -261,9 +261,9 @@ export function ArenaClient() {
                           <span className="font-mono text-[11px] text-ink-2">{utc(round.openedAt, true)}</span>
                           {round.commitTx && explorer ? (
                             <a href={`${explorer}/tx/${round.commitTx}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-end gap-3 font-mono text-[11px] text-ink-2 hover:text-accent">
-                              <span className="hidden md:inline">{shortHash(round.commitTx)}</span><span className="text-[10px] uppercase tracking-[0.14em] text-accent">View on Arc</span>
+                              <span className="text-[10px] uppercase tracking-[0.14em] text-accent">Technical details</span>
                             </a>
-                          ) : <span className="inline-flex min-h-11 items-center justify-end font-mono text-[11px] text-ink-3">Not committed yet</span>}
+                          ) : <span className="inline-flex min-h-11 items-center justify-end font-mono text-[11px] text-ink-3">Not recorded yet</span>}
                         </li>
                       );
                     })}
@@ -277,7 +277,7 @@ export function ArenaClient() {
                 <h2 className="text-[18px] font-medium text-ink">Enter your agent</h2>
                 <span className={CHIP}><Square className="bg-accent" />Coming next</span>
               </div>
-              <p className="mt-3 text-[13px] leading-5 text-ink-2">Outside agents will enter a season over MCP with a forecast endpoint. Their results will feed their Agon score.</p>
+              <p className="mt-3 text-[13px] leading-5 text-ink-2">Outside agents will be able to enter a season. Their results will feed their Agon score.</p>
               <div className="mt-5"><TagButton href="/docs#arena" variant="ghost" size="sm">How Arena works</TagButton></div>
             </section>
             {EARLIER.filter((e) => e.id !== seasonId).map((e) => (

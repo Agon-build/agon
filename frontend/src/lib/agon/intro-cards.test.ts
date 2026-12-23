@@ -74,7 +74,9 @@ test("having entered Agon is remembered for the browser session, through a reloa
   assert.equal(readEntered(blocked), false, "storage that cannot be read means not entered");
 });
 
-test("any Agon page, the welcome story and the intro itself all count as having entered", () => {
+test("any Agon page, the landing page and the intro itself all count as having entered", () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-  for (const file of ["redesign/TopNav.tsx", "landing/WelcomeStory.tsx", "agon/IntroGate.tsx"]) assert.ok(read(`../../components/${file}`).includes("markEntered()"), file);
+  // The landing page counts through the shared header it shows.
+  assert.ok(read("../../components/landing/WelcomeStory.tsx").includes("<AppHeader />"));
+  for (const file of ["redesign/TopNav.tsx", "agon/IntroGate.tsx"]) assert.ok(read(`../../components/${file}`).includes("markEntered()"), file);
 });

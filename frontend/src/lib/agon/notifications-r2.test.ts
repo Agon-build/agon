@@ -11,7 +11,16 @@ test("the age of a notification reads in words", () => {
   assert.equal(timeAgo("not a date", NOW), "");
 });
 
-test("only alerts are coloured; a finished job never looks like a success on its own", () => {
+test("a finished job looks like how it ended", () => {
+  const tone = (outcome: string | null) => noticeLook("agon_delivery", null, outcome).tone;
+  assert.deepEqual(["answered", "watching", "refunded", "not_charged", "not_delivered"].map(tone), ["ok", "evidence", "ok", "waiting", "error"]);
+  // Older notices carry no outcome, and an unknown one must not break the panel.
+  assert.deepEqual([null, "something_new", "toString"].map(tone), ["evidence", "evidence", "evidence"]);
+  assert.equal(noticeLook("agon_service_lifecycle", "critical", "answered").tone, "error");
+  assert.equal(noticeLook("agon_support").tone, "action");
+});
+
+test("a finished job with no outcome never looks like a success", () => {
   assert.equal(noticeLook("agon_delivery").tone, "evidence");
   assert.equal(noticeLook("agon_resolution_watch").tone, "evidence");
   assert.equal(noticeLook("agon_service_lifecycle", "info").tone, "attention");

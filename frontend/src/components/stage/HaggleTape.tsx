@@ -21,7 +21,7 @@ export function HaggleTape({ steps, seller }: { steps: BargainStep[]; seller: st
             <span className={`min-w-0 break-words text-[15px] leading-[22px] ${row.side === "deal" ? "font-semibold text-ink" : row.side === "agon" ? "text-ink" : "text-[color:var(--r2-muted)]"}`}>{row.label}</span>
             {row.amount ? (
               <span className={`r2-num text-ink ${row.side === "deal" ? "text-[19px] font-bold" : "text-[15px] font-medium"}`}>
-                {row.amount} <span className="text-[13px] font-medium text-[color:var(--r2-muted)]">USDC</span>
+                {row.amount}
               </span>
             ) : <span />}
           </li>

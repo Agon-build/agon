@@ -81,7 +81,7 @@ export function AgentAccess() {
         </summary>
         <div className="pb-4 pt-2"><TokenAccess /></div>
       </details>
-      <div className="mt-10"><R2Button href="/docs#mcp">Read about access <Arrow /></R2Button></div>
+      <div className="mt-10"><R2Button href="/docs/developers#mcp">Read about access <Arrow /></R2Button></div>
     </>
   );
 }
@@ -135,8 +135,8 @@ function TokenAccess() {
           <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <legend className="mb-2 text-[15px] font-semibold text-ink">Spending limits</legend>
             <div className="grid grid-cols-2 gap-3">
-              <R2Field label="One hire, USDC" inputMode="decimal" value={perHire} onChange={(e) => setPerHire(e.target.value)} maxLength={10} autoComplete="off" />
-              <R2Field label="One day, USDC" inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} maxLength={10} autoComplete="off" />
+              <R2Field label="One hire" inputMode="decimal" value={perHire} onChange={(e) => setPerHire(e.target.value)} maxLength={10} autoComplete="off" />
+              <R2Field label="One day" inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} maxLength={10} autoComplete="off" />
             </div>
             <div className="grid sm:grid-cols-2">
               {BUDGET_CATEGORY_OPTIONS.map((c) => (
@@ -148,7 +148,7 @@ function TokenAccess() {
             </div>
             <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
               <input type="checkbox" className={RADIO} checked={allowOutside} onChange={(e) => setAllowOutside(e.target.checked)} />
-              <span><span className="block text-[15px] font-medium leading-[24px] text-ink">Allow outside services</span><span className={`block ${MUTED}`}>Paid in real USDC on Arc mainnet. Agon cannot refund them.</span></span>
+              <span><span className="block text-[15px] font-medium leading-[24px] text-ink">Allow outside services</span><span className={`block ${MUTED}`}>Paid in real money. Agon cannot refund them.</span></span>
             </label>
             <p className={MUTED}>Your wallet limits still apply. Revoke the token here to stop it at once.</p>
           </fieldset>

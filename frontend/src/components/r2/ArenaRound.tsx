@@ -65,7 +65,7 @@ export function ArenaRound({ round }: { round: number }) {
           <R2Button variant="text" href="/arena/method">How scoring works</R2Button>
           {state.kind === "ready" && state.proof ? (
             <a href={state.proof} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-[12px] px-4 text-[13px] text-[color:var(--r2-muted)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action-focus)]">
-              See this round&apos;s record on Arc
+              Technical details
             </a>
           ) : null}
         </div>

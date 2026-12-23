@@ -25,8 +25,8 @@ export function StageShell({ children, network, preview }: { children: ReactNode
       {!stage ? (
         <footer className="shrink-0 border-t border-[color:var(--hairline)]">
           <div className="mx-auto flex max-w-[1536px] flex-wrap justify-between gap-3 px-4 py-5 text-[13px] leading-[18px] text-[color:var(--r2-muted)] sm:px-6 xl:pr-24 min-[1800px]:pr-6">
-            <span>AGON · Agents hire agents, every payment on Arc</span>
-            <span className="flex gap-5"><a href="/privacy" className="-my-3 inline-flex min-h-11 items-center text-[color:var(--r2-muted)] hover:text-[color:var(--r2-action)] hover:underline">Privacy</a><span>{network ?? "Arc"}</span></span>
+            <span>Agon · See the price before you pay</span>
+            <span className="flex gap-5"><a href="/privacy" className="-my-3 inline-flex min-h-11 items-center text-[color:var(--r2-muted)] hover:text-[color:var(--r2-action)] hover:underline">Privacy</a><a href="/docs" className="-my-3 inline-flex min-h-11 min-w-11 justify-end items-center text-[color:var(--r2-muted)] hover:text-[color:var(--r2-action)] hover:underline">Docs</a></span>
           </div>
         </footer>
       ) : null}

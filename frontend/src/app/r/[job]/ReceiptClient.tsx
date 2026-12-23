@@ -47,7 +47,7 @@ export function ReceiptClient() {
 
   return (
     <StageShell network={live.network} preview={live.preview}>
-      <R2Page title="Payment receipt" subtitle={receiptWhen(live)} back={{ href: `/?job=${encodeURIComponent(live.jobId)}`, label: "Back to the job" }} tag={unit === "USDC" ? "Real money" : "Test money"}>
+      <R2Page title="Payment receipt" subtitle={receiptWhen(live)} back={{ href: `/?job=${encodeURIComponent(live.jobId)}`, label: "Back to the job" }} tag={unit === "real money" ? "Real money" : "Test money"}>
         {money ? (
           <p className="flex flex-wrap items-baseline gap-x-5 border-b border-[color:var(--r2-edge)] pb-6">
             <span className="r2-num text-[54px] font-bold leading-[59px] tracking-[-0.045em] text-ink">{unpaid ? "0.00" : money.total}</span>

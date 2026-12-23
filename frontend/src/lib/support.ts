@@ -45,15 +45,18 @@ export function createSupportTicket(input: { requesterEmail: string; subject: st
   });
 }
 
-export function readSupportTicket(ticketId: string, accessToken: string) {
+/// A conversation opens with its token or, with none sent, for the signed-in account that wrote it.
+const ticketAccess = (accessToken: string | null): Record<string, string> => (accessToken ? { "x-support-ticket-token": accessToken } : {});
+
+export function readSupportTicket(ticketId: string, accessToken: string | null) {
   return request<{ ticket: SupportTicket; messages: SupportMessage[] }>(`/support/tickets/${encodeURIComponent(ticketId)}`, {
-    headers: { "x-support-ticket-token": accessToken },
+    headers: ticketAccess(accessToken),
   });
 }
 
-export function sendSupportMessage(ticketId: string, accessToken: string, message: string) {
+export function sendSupportMessage(ticketId: string, accessToken: string | null, message: string) {
   return request<{ ok: true }>(`/support/tickets/${encodeURIComponent(ticketId)}/messages`, {
-    method: "POST", headers: { "content-type": "application/json", "x-support-ticket-token": accessToken }, body: JSON.stringify({ message }),
+    method: "POST", headers: { "content-type": "application/json", ...ticketAccess(accessToken) }, body: JSON.stringify({ message }),
   });
 }
 

@@ -47,18 +47,18 @@ function useChange() {
 
 export function SignInWallet({ address }: { address: string }) {
   return (
-    <div className="mt-8 rounded-[20px] bg-[color:var(--r2-soft)] p-5">
-      <p className="text-[16px] font-semibold leading-[22px] text-ink">Sign-in wallet</p>
+    <details className="mt-8 rounded-[20px] bg-[color:var(--r2-soft)] px-5 py-2">
+      <summary className="flex min-h-11 cursor-pointer items-center rounded-[12px] text-[15px] font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">Sign-in wallet</summary>
       <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Listing fees are paid from it.</p>
       <p className="mt-2 break-all font-mono text-[13px] leading-[20px] text-ink">{address}</p>
       <div className="-ml-2 mt-1"><R2Copy text={address} label="Copy address" /></div>
-    </div>
+    </details>
   );
 }
 
 function Balance({ wallet, mainnet, signInWallet }: Props) {
   const held = money(wallet.balance);
-  const outside = mainnet === "loading" ? "Loading" : mainnet === "error" ? "Could not be loaded" : !mainnet ? "Created when you first choose one" : mainnet.balance === null ? "Balance not available right now" : `${n(mainnet.balance)} real USDC`;
+  const outside = mainnet === "loading" ? "Loading" : mainnet === "error" ? "Could not be loaded" : !mainnet ? "Created when you first choose one" : mainnet.balance === null ? "Balance not available right now" : `${n(mainnet.balance)} real money`;
   return (
     <>
       {held !== null ? (
@@ -71,16 +71,15 @@ function Balance({ wallet, mainnet, signInWallet }: Props) {
       <dl className="mt-6 border-t border-[color:var(--r2-edge)] pt-4">
         <R2Line label="Daily limit" value={n(wallet.daily)} />
         <R2Line label="Left today" value={n(wallet.leftToday)} />
-        <R2Line label="Network" value={wallet.network} />
       </dl>
       <div className="mt-6">
         <R2Row href="#limits" tone="attention" icon={<AccountIcon name="sliders" />} title="Spending controls" detail="Lower a limit or freeze spending" />
         <R2Row href="/shop/balance" tone="ok" icon={<AccountIcon name="grid" />} title="Shop balance" detail="See prices in your currency" />
         <R2Row href="#outside" icon={<AccountIcon name="globe" />} title="Outside services" detail={outside} />
-        <R2Row href="#withdraw" icon={<AccountIcon name="send" />} title="Withdraw" detail="Send USDC to another address" />
+        <R2Row href="#withdraw" icon={<AccountIcon name="send" />} title="Withdraw" detail="Send your balance to a wallet you own" />
       </div>
       <div className="mt-10 grid gap-2">
-        <R2Button href="#funds">How to add funds <Arrow /></R2Button>
+        <R2Button href="#funds">Add funds <Arrow /></R2Button>
         <R2Button variant="text" href="#help">Get help</R2Button>
       </div>
       {signInWallet ? <SignInWallet address={signInWallet} /> : null}
@@ -170,8 +169,8 @@ function Funds({ wallet, onChanged }: Props) {
   return (
     <>
       {wallet.testnet
-        ? <R2Notice tone="attention" title="Use test money only">Real funds cannot be used here. Funding methods depend on how you signed in.</R2Notice>
-        : <R2Notice tone="attention" title="This is real money">Send only USDC on {wallet.network}. Other tokens or networks can be lost.</R2Notice>}
+        ? <R2Notice tone="ok" title="This is test money">It has no cash value. Real money cannot be used here.</R2Notice>
+        : <R2Notice tone="attention" title="This is real money">Agon cannot refund outside services.</R2Notice>}
       <div className="mt-6"><AddFunds wallet={wallet} onDone={onChanged} /></div>
       {wallet.testnet ? <div className="mt-4"><R2Row href="/shop/balance" tone="ok" icon={<AccountIcon name="receipt" />} title="Shop test money" detail="Check availability" /></div> : null}
       <div className="mt-8"><R2Button variant="text" href="#wallet">Back to balance</R2Button></div>
@@ -179,7 +178,7 @@ function Funds({ wallet, onChanged }: Props) {
   );
 }
 
-/// The Arc mainnet wallet that pays outside services. It can exist without a test wallet.
+/// The real-money wallet that pays outside services. It can exist without a test wallet.
 export function OutsideWallet({ mainnet: loaded, onMainnetChanged }: { mainnet: Mainnet; onMainnetChanged: () => void }) {
   if (loaded === "loading") return <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">Loading this wallet.</p>;
   if (loaded === "error") return <R2Notice tone="attention" title="This wallet could not be loaded" role="alert">Nothing has changed. Try again in a moment.</R2Notice>;
@@ -209,9 +208,10 @@ function Withdraw({ wallet }: Props) {
   });
   return (
     <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      <R2Field label={`To address on ${wallet.network}`} value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
+      <R2Field label="Wallet address" value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
       <R2Field label={`Amount in ${unitFor(wallet.networkId)}`} value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" autoComplete="off" placeholder="0.00"
         hint={wallet.balance === null ? undefined : `Available ${n(wallet.balance)}`} />
+      <R2Notice tone="attention" title="Check the address first">It must accept USDC on {wallet.network}. Money sent to the wrong place cannot be returned.</R2Notice>
       {change.alert}
       <div className="mt-5 grid gap-2">
         <R2Button type="submit" busy={change.busy}>Continue <Arrow /></R2Button>

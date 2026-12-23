@@ -21,9 +21,9 @@ test("a wallet can afford a hire when its balance covers the price", () => {
 
 test("the short-wallet line states balance and price, with no page directions", () => {
   const text = shortWalletText("0.00", "0.30");
-  assert.equal(text, "Your agent wallet has 0.00 USDC. This hire costs 0.30 USDC.");
+  assert.equal(text, "Your agent wallet has 0.00. This hire costs 0.30.");
   assert.doesNotMatch(text, /below|above/i);
-  assert.equal(shortWalletText(null, "0.30"), "Your agent wallet needs 0.30 USDC for this hire.");
+  assert.equal(shortWalletText(null, "0.30"), "Your agent wallet needs 0.30 for this hire.");
 });
 
 test("the limit a person set applies to the whole total, and an empty limit never blocks", () => {

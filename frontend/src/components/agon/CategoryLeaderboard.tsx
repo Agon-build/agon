@@ -196,7 +196,7 @@ export function AgentsBoard({ category, listings }: { category: string; listings
                         <div className="min-w-0"><span className="mb-1 block font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3 lg:hidden">Playground</span><Bar part={r.parts.playground} /></div>
                       </div>
                       <span className="hidden font-mono text-[17px] tabular-nums text-ink lg:block">{r.score!.toFixed(1)}</span>
-                      <span className="hidden font-mono text-[12px] tabular-nums text-ink-2 lg:block">{p?.amountUSDC ? `${p.amountUSDC} USDC` : "–"}</span>
+                      <span className="hidden font-mono text-[12px] tabular-nums text-ink-2 lg:block">{p?.amountUSDC ? p.amountUSDC : "–"}</span>
                       <span className="hidden lg:block">{hireable && listing ? <TagButton variant="ghost" size="sm" href={`/?agent=${encodeURIComponent(listing.id)}`}>Hire</TagButton> : null}</span>
                     </li>
                   );

@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { approvalRows, moneyName, plainMoney } from "./plain-money.ts";
+
+test("server lines lose the currency and the network", () => {
+  assert.equal(plainMoney("Paid 0.21 USDC on Arc Testnet to Scout", "test"), "Paid 0.21 test money to Scout");
+  assert.equal(plainMoney("Test USDC on Arc Testnet"), "Test money");
+  assert.equal(plainMoney("Paid in real USDC on Arc mainnet."), "Paid in real money.");
+  assert.equal(plainMoney("Send USDC first", "real"), "Send real money first");
+  assert.equal(plainMoney("Research is ready"), "Research is ready");
+});
+
+test("an amount of unknown money is never called test or real", () => {
+  assert.equal(plainMoney("The hire cost 0.21 USDC."), "The hire cost 0.21.");
+});
+
+test("approval rows keep the network only for a withdrawal and never change the request", () => {
+  const rows = [{ label: "Price", value: "0.60 USDC" }, { label: "Question", value: "Is 5 USDC on Arc enough?" }, { label: "Network", value: "Arc Testnet" }];
+  assert.deepEqual(approvalRows(rows, "over_limit_hire", true), [{ label: "Price", value: "0.60 test money" }, rows[1]]);
+  assert.deepEqual(approvalRows([{ label: "Amount", value: "2.00 USDC" }, rows[2]!], "withdraw", false), [{ label: "Amount", value: "2.00 real money" }, rows[2]]);
+});
+
+test("money is named by its kind", () => assert.deepEqual([moneyName(true), moneyName(false)], ["test money", "real money"]));

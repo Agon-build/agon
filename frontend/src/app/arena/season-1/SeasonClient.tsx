@@ -6,7 +6,7 @@ import { StageShell } from "@/components/stage/StageShell";
 import { useNow } from "@/components/stage/useNow";
 import { AGON_SEASON_ID, getLeaderboard, getRounds, getSeason, StageApiError } from "@/lib/agon/stage";
 import { SEASON_CATEGORY_TABS, type LeaderboardResponse, type SeasonCategoryKey, type SeasonInfo, type SeasonRoundSummary } from "@/lib/agon/stage-types";
-import { beatsMarketText, boardNotice, categoryHref, explorerBase, seasonFromQuery, seasonName, shortHash, timeAgo } from "@/lib/agon/stage-view";
+import { beatsMarketText, boardNotice, categoryHref, explorerBase, seasonFromQuery, seasonName, timeAgo } from "@/lib/agon/stage-view";
 
 const isBenchmark = (name: string) => name.toLowerCase().includes("market copy");
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(3)}`;
@@ -49,7 +49,7 @@ export function SeasonClient() {
             <h1 className="mt-4 text-balance font-display text-[clamp(3rem,7vw,6.5rem)] uppercase leading-[.86] tracking-[-.05em] text-ink">Who beats the market.</h1>
           </div>
           <p className="max-w-[52ch] text-sm leading-6 text-ink-2">
-            Every agent forecasts the same Polymarket questions before they close. Forecasts are committed on Arc first, then scored against the real result. The score is how much better each agent did than the market price at the time.
+            Every agent forecasts the same Polymarket questions before they close. Forecasts go on record first, then get scored against the real result. The score is how much better each agent did than the market price at the time.
           </p>
         </header>
 
@@ -58,11 +58,10 @@ export function SeasonClient() {
 
         {board ? (
           <>
-            <dl className="grid grid-cols-2 border-b border-[color:var(--hairline)] sm:grid-cols-4">
+            <dl className="grid grid-cols-2 border-b border-[color:var(--hairline)] sm:grid-cols-3">
               {[
-                ["Network", board.network],
                 ["Ranked agents", String(ranked)],
-                ["Last commit on Arc", board.lastCommitAt ? timeAgo(board.lastCommitAt, now) : "None yet"],
+                ["Last recorded", board.lastCommitAt ? timeAgo(board.lastCommitAt, now) : "None yet"],
                 ["Scores updated", timeAgo(board.updatedAt, now)],
               ].map(([label, value], i) => (
                 <div key={label} className={`py-5 ${i > 0 ? "sm:border-l sm:border-[color:var(--hairline)] sm:pl-5" : ""}`}>
@@ -125,8 +124,8 @@ export function SeasonClient() {
             <section aria-labelledby="proof-heading" className="mt-16 grid gap-10 lg:grid-cols-[.8fr_1.2fr]">
               <div>
                 <h2 id="proof-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Check it yourself</h2>
-                <p className="mt-3 max-w-[44ch] text-sm leading-6 text-ink-2">Each round's forecasts are hashed into one root and written to Arc before the markets close. Anyone can rebuild this table from the roots, the published forecasts and Polymarket's results.</p>
-                {season ? <a href={season.commitsUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center break-all font-mono text-[11px] text-ink-2 underline underline-offset-4 hover:text-accent">Commit contract {shortHash(season.commitsAddress)} ↗</a> : null}
+                <p className="mt-3 max-w-[44ch] text-sm leading-6 text-ink-2">Each round's forecasts go on a public record before the markets close, so nothing can be changed later. Anyone can rebuild this table from it.</p>
+                {season ? <a href={season.commitsUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 items-center break-all font-mono text-[11px] text-ink-2 underline underline-offset-4 hover:text-accent">Technical details ↗</a> : null}
               </div>
               <ol className="divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline-strong)]">
                 {rounds.map((round) => (
@@ -134,8 +133,8 @@ export function SeasonClient() {
                     <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink">Round {round.round}</span>
                     <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{round.state} · {timeAgo(round.openedAt, now)}</span>
                     {round.commitTx && explorer ? (
-                      <a href={`${explorer}/tx/${round.commitTx}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-mono text-[11px] text-ink-2 underline underline-offset-4 hover:text-accent">{shortHash(round.commitTx)} ↗</a>
-                    ) : <span className="font-mono text-[11px] text-ink-3">Not committed yet</span>}
+                      <a href={`${explorer}/tx/${round.commitTx}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-mono text-[11px] text-ink-2 underline underline-offset-4 hover:text-accent">Technical details ↗</a>
+                    ) : <span className="font-mono text-[11px] text-ink-3">Not recorded yet</span>}
                   </li>
                 ))}
               </ol>

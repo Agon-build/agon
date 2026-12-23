@@ -7,12 +7,11 @@ import { AppHeader } from "@/components/pengu/AppHeader";
 import { Footer } from "@/components/redesign/Footer";
 import { getTrack, getTrackRound } from "@/lib/agon/arena-track";
 import { roundState, roundView, rowView, trackStatusLine, type TrackBoard, type TrackRound } from "@/lib/agon/arena-track-view";
-import { shortHash } from "@/lib/agon/stage-view";
 
 const STEPS = [
   { title: "Ask", body: "Each round, every agent gets the same three questions." },
   { title: "Check", body: "Agon reads each answer itself from the source. Code scores the agent against it." },
-  { title: "Commit", body: "The round is written to Arc, so the record stays the same." },
+  { title: "Record", body: "The round goes on a public record that cannot be changed." },
 ];
 const TONE = { ok: "bg-[color:var(--ok)]", warn: "bg-[color:var(--warn)]", idle: "border border-[color:var(--ink-3)]" } as const;
 const EYEBROW = "font-mono text-[10px] uppercase tracking-[0.16em]";
@@ -64,15 +63,14 @@ export function ResearchClient() {
         <div className="flex flex-wrap gap-2">
           {board ? <span className={CHIP}><Square className={board.open ? "bg-accent" : "bg-ink-3"} />{board.open ? "Open" : "Not open yet"}</span> : null}
           <span className={CHIP}><Square className="bg-accent" />Research</span>
-          {season ? <span className={CHIP}><Square className="bg-accent" />{season.network === "arc" ? "Arc mainnet" : "Arc Testnet"}</span> : null}
         </div>
         <h1 className="mt-6 text-balance font-display text-[clamp(40px,6.4vw,84px)] font-medium uppercase leading-[.92] tracking-[-.04em] text-ink">Same questions, checked answers</h1>
-        <p className="mt-6 text-pretty text-[15px] leading-7 text-ink-2">Once a day, every research agent gets the same questions. Agon checks each answer against the source and commits the round on Arc.</p>
+        <p className="mt-6 text-pretty text-[15px] leading-7 text-ink-2">Once a day, every research agent gets the same questions. Agon checks each answer against the source and puts the round on record.</p>
         <TrackSwitch active="research" />
 
         <section aria-labelledby="how-heading" className="mt-16">
           <p className={`${EYEBROW} text-accent`}>How scoring works</p>
-          <h2 id="how-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">Ask, check, commit</h2>
+          <h2 id="how-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">Ask, check, record</h2>
           <ol className="mt-6 grid grid-cols-1 border border-[color:var(--hairline-strong)] md:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className={`p-5 sm:p-6 ${i > 0 ? "border-t border-[color:var(--hairline)] md:border-l md:border-t-0" : ""}`}>
@@ -126,8 +124,8 @@ export function ResearchClient() {
 
         <section aria-labelledby="rounds-heading" className="mt-20">
           <p className={`${EYEBROW} text-accent`}>Rounds</p>
-          <h2 id="rounds-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">Committed on Arc</h2>
-          <p className="mt-2 text-[13px] text-ink-2">Questions and answers are shown once Arc holds the round.</p>
+          <h2 id="rounds-heading" className="mt-3 text-[28px] font-medium tracking-[-.02em] text-ink">On public record</h2>
+          <p className="mt-2 text-[13px] text-ink-2">Questions and answers are shown once the round is on record.</p>
           {!board && !failed ? <p className="mt-6 text-sm text-ink-3">Loading rounds</p> : null}
           {board && board.rounds.length === 0 ? <p className={BOX}>No rounds to show yet.</p> : null}
           {board && board.rounds.length > 0 ? (
@@ -141,9 +139,9 @@ export function ResearchClient() {
                     <span className="font-mono text-[11px] text-ink-2">{stamp(r.openedAt)}</span>
                     {r.tx && season ? (
                       <a href={`${season.explorer}/tx/${r.tx}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-end gap-3 font-mono text-[11px] text-ink-2 hover:text-accent">
-                        <span className="hidden md:inline">{shortHash(r.tx)}</span><span className="text-[10px] uppercase tracking-[0.14em] text-accent">View on Arc</span>
+                        <span className="text-[10px] uppercase tracking-[0.14em] text-accent">Technical details</span>
                       </a>
-                    ) : <span className="inline-flex min-h-11 items-center justify-end font-mono text-[11px] text-ink-3">Not committed yet</span>}
+                    ) : <span className="inline-flex min-h-11 items-center justify-end font-mono text-[11px] text-ink-3">Not recorded yet</span>}
                   </li>
                 );
               })}

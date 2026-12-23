@@ -51,8 +51,7 @@ const LEGACY_ROUTES = [
 ];
 
 
-/// `bare` (the /welcome story) shows only the AGON logo: no routes, bell, network or account.
-export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: boolean; bare?: boolean } = {}) {
+export function TopNav({ hideSignOut = false }: { hideSignOut?: boolean } = {}) {
   const pathname = usePathname() ?? "/";
   const isLogin = pathname === "/login";
   const isLegacyRoute = isLegacyArcRunRoute(pathname);
@@ -77,34 +76,25 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
 
   // Any Agon page counts as having entered, so Hire opens as Hire from here on.
   useEffect(() => {
-    if (!bare && isAgon) markEntered();
-  }, [bare, isAgon]);
-
-  if (bare) return (
-    <header className="sticky top-0 z-20 border-b border-[color:var(--hairline)] bg-canvas">
-      <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-6">
-        <Link href={logoDestination(isAgon)} className="inline-flex min-w-0 shrink-0 items-center text-ink" aria-label="Agon home">
-          {isAgon ? <AgonMark /> : <ArcRunMark />}
-        </Link>
-        <Link href="/" className="inline-flex min-h-11 items-center bg-accent px-4 font-mono text-[11px] uppercase tracking-[0.12em] text-accent-ink transition-colors duration-120 hover:bg-accent-press">Start hiring</Link>
-      </div>
-    </header>
-  );
+    if (isAgon) markEntered();
+  }, [isAgon]);
 
   // R2 Agon header: mark, five destinations on wide screens, Theme, and sign-in or
   // Account. Phones and tablets get the same five destinations in the bottom tab bar.
-  // Signed out, only the market is open, so the header shows the market and Sign in.
-  const marketOnly = !settling && !isSignedIn && !AGON_PREVIEW_MODE;
+  // Signed out, the menu is the landing page, the market and the docs. The landing page starts
+  // with that menu while sign-in is still being read, since most of its visitors are signed out.
+  const signedOut = !isSignedIn && !AGON_PREVIEW_MODE && (!settling || pathname === "/welcome");
+  const menu = navFor(!signedOut);
   if (isAgon) return (
     <>
     <header className="sticky top-0 z-20 border-b border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)]">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-[22px] md:px-10">
-        <Link href={marketOnly ? "/agents" : logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
+        <Link href={logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
           <AgonMark />
         </Link>
         {!isLogin ? (
           <nav aria-label="Main" className="hidden items-center gap-1 xl:flex">
-            {navFor(!marketOnly).map((r) => {
+            {menu.map((r) => {
               const active = navActive(r, pathname);
               return (
                 <Link key={r.href} href={networkHref(r.href, networkKey)} aria-current={active ? "page" : undefined}
@@ -125,7 +115,7 @@ export function TopNav({ hideSignOut = false, bare = false }: { hideSignOut?: bo
         </div>
       </div>
     </header>
-    {!isLogin && !marketOnly ? <AgonTabBar /> : null}
+    {!isLogin ? <AgonTabBar items={menu} /> : null}
     <AgonHelpButton />
     </>
   );

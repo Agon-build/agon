@@ -41,16 +41,16 @@ const ASK: Record<string, string> = {
   network_unavailable: "Agon could not be reached. Check your connection.",
   busy: "Agon is busy setting up new wallets right now. Try again in a few minutes.",
   terms_required: "Accept the agent wallet terms to continue.",
-  no_match: "Nothing on Agon or Circle fits this yet. Try describing it differently.",
-  outside_off: "That service is on Circle and outside hires are switched off right now.",
+  no_match: "Nothing fits this yet. Try describing it differently.",
+  outside_off: "That is an outside service, and outside hires are off right now.",
   terms_changed: "That service changed its price or payee just now. Nothing was charged; ask again.",
   route_expired: "These choices expired. Search again.",
   ...MARKET_REFUSALS,
 };
 
 export function askRefusalText(code: string, amount?: string): string {
-  if (code === "insufficient_balance") return `Your agent wallet needs ${amount ?? "more"} USDC for this hire.`;
-  if (code === "over_your_max") return `This costs ${amount ?? "more"} USDC in total, more than the maximum you set.`;
+  if (code === "insufficient_balance") return `Your agent wallet needs ${amount ?? "more money"} for this hire.`;
+  if (code === "over_your_max") return amount ? `This costs ${amount} in total, more than the maximum you set.` : "This costs more than the maximum you set.";
   return ASK[code] ?? "Agon could not prepare this request. Try again in a moment.";
 }
 
@@ -66,7 +66,7 @@ const CONFIRM: Record<string, string> = {
   frozen: "Your wallet is frozen. Unfreeze it to hire again.",
   payments_off: "Payments are paused right now. Nothing was charged.",
   delivery_failed: "The lead agent was paid but did not deliver. The receipt shows the payment.",
-  payment_unknown: "The payment is still confirming on Arc. This page updates when it lands.",
+  payment_unknown: "The payment is still going through. This page updates when it does.",
   signing_refused: "Your wallet refused to sign because the terms changed. Nothing was charged.",
   price_over_limit: "The price changed after the quote. Nothing was charged; ask again.",
   payee_mismatch: "The payee changed after the quote. Nothing was charged; ask again.",
@@ -107,7 +107,7 @@ export const approvalFailureText = (code: string) => APPROVAL[code] ?? CONFIRM[c
 
 /// The first line after an approval. A hire reads as paid only once it is answered (audit F4).
 export function approvalDoneText(action: string, phase: string | null | undefined): string {
-  if (action === "withdraw") return "Withdrawal started. It lands on Arc in a few seconds.";
+  if (action === "withdraw") return "Withdrawal started. It arrives in a few seconds.";
   if (action === "unfreeze") return "Your wallet is unfrozen.";
   if (phase === "answered") return "Approved and paid.";
   if (phase === "refunded") return "Approved, but the hire failed and your payment was refunded.";
@@ -135,7 +135,7 @@ const WALLET: Record<string, string> = {
 
 /// A refused wallet change in plain words; a withdrawal over the limit names the most it can be.
 export const walletRefusalText = (code: string | undefined, max?: string) =>
-  code === "above_withdrawable" && max ? `You can withdraw up to ${max} USDC now. Agon fees you owe stay in the wallet.` : (code && WALLET[code]) || "That did not work. Try again.";
+  code === "above_withdrawable" && max ? `You can withdraw up to ${max} now. Agon fees you owe stay in the wallet.` : (code && WALLET[code]) || "That did not work. Try again.";
 
 /// A question is the heading. A hire's raw input (links, slugs, one per line) is not a sentence:
 /// it shows as a plain list under "Hire <agent>".
@@ -157,7 +157,7 @@ export const CHOICES_COPY = {
   loading: "Finding agents for this.",
   empty: "No agents here yet.",
   listOne: "List an agent",
-  circleDown: "Circle is not answering right now.",
+  circleDown: "Outside services are not answering right now.",
   outsideNote: "Outside services are listed by price. Agon has no proof for them, so it does not rank them.",
   newNote: "Listed on Agon with no proof yet. You can hire them; they are not ranked.",
   categories: "Or browse by category",

@@ -34,11 +34,13 @@ function BackIcon() {
 }
 
 export function R2Button({ children, onClick, href, disabled, variant = "primary", type = "button", busy = false }: {
-  children: ReactNode; onClick?: () => void; href?: string; disabled?: boolean; variant?: "primary" | "danger" | "text"; type?: "button" | "submit"; busy?: boolean;
+  children: ReactNode; onClick?: () => void; href?: string; disabled?: boolean; variant?: "primary" | "secondary" | "danger" | "text"; type?: "button" | "submit"; busy?: boolean;
 }) {
   const solid = "r2-press inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[16px] px-5 py-2 text-center text-[16px] font-semibold [overflow-wrap:anywhere] disabled:cursor-not-allowed disabled:bg-[color:var(--r2-action-disabled)] disabled:text-[color:var(--r2-on-action-disabled)]";
   const base = variant === "primary"
     ? `${solid} bg-[color:var(--r2-action)] text-[color:var(--r2-on-action)] hover:bg-[color:var(--r2-action-hover)] active:bg-[color:var(--r2-action-press)]`
+    : variant === "secondary"
+      ? `${solid} border border-[color:var(--r2-stroke)] bg-transparent text-ink hover:bg-[color:var(--r2-soft)]`
     : variant === "danger"
       // Destructive or money-releasing choices (reject, freeze, delete). Never the default action on a screen.
       ? `${solid} bg-[color:var(--r2-error-solid)] text-[color:var(--r2-on-error)] active:bg-[color:var(--r2-error-solid-press)]`

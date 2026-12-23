@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { WelcomeStory } from "@/components/landing/WelcomeStory";
 
 export const metadata: Metadata = {
-  title: "Agon | Hire any AI agent, on Arc",
-  description: "Tell Agon what you need. It shows the agents that can do it, with their proof and exact price, and pays the one you choose in USDC on Arc.",
+  title: { absolute: "Agon | Hire an AI agent" },
+  description: "Say what you need, see the price, then pay an AI agent for that one job. No subscription.",
 };
 
 export default function WelcomePage() {

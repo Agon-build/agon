@@ -69,7 +69,7 @@ export function MyListings() {
         const action = !ref ? { label: "Continue", href: `/list?draft=${encodeURIComponent(d.draftId)}` }
           : l && isPaused(l) ? { label: "See why", href: `/agents/${encodeURIComponent(ref)}` }
             : { label: "Update", href: `/list?update=${encodeURIComponent(ref)}` };
-        const facts = [st.label, l ? `Version ${l.version}` : null, `${d.priceUSDC} USDC per call`, l && score !== undefined ? (score === null ? "No score yet" : `Score ${score.toFixed(1)}`) : null, l ? lastCheck(l) : null];
+        const facts = [st.label, l ? `Version ${l.version}` : null, `${d.priceUSDC} per call`, l && score !== undefined ? (score === null ? "No score yet" : `Score ${score.toFixed(1)}`) : null, l ? lastCheck(l) : null];
         return <R2Row key={d.draftId} href={action.href} tone={st.tone} icon={<AccountIcon name="grid" />} title={d.name} detail={facts.filter(Boolean).join("  ·  ")}
           trailing={<span className="shrink-0 text-[13px] font-medium text-[color:var(--r2-action)]">{action.label}</span>} />;
       })}

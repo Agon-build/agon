@@ -76,5 +76,5 @@ export function roundView(round: TrackRound): { line: string; tasks: TaskView[] 
       excerpt: (a.excerpt ?? "").slice(0, 160),
     })),
   }));
-  return { line: `${round.answers.length} answers committed on Arc`, tasks };
+  return { line: `${round.answers.length} answers on record`, tasks };
 }

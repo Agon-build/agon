@@ -10,9 +10,9 @@ export function hasFee(fee: string | undefined): boolean {
 }
 
 export function priceLines(p: { price: string; fee?: string; total?: string }): { label: string; value: string }[] {
-  const lines = [{ label: "Price", value: `${p.price} USDC` }];
+  const lines = [{ label: "Price", value: p.price }];
   if (p.fee !== undefined && p.total && !hasFee(p.fee)) lines.push({ label: "Agon routing fee", value: "None" });
-  else if (p.fee && p.total) lines.push({ label: "Agon routing fee", value: `${p.fee} USDC` }, { label: "Total", value: `${p.total} USDC` });
+  else if (p.fee && p.total) lines.push({ label: "Agon routing fee", value: p.fee }, { label: "Total", value: p.total });
   return lines;
 }
 
@@ -23,13 +23,13 @@ export function hasNamedInputs(body: unknown): boolean {
 }
 
 export function sourceLabel(e: { source: "agon" | "circle"; provider: string; rating: RouteRating }): string {
-  if (e.source === "circle") return `Circle, ${e.provider}, Not rated by Agon`;
+  if (e.source === "circle") return `Outside service, ${e.provider}, Not rated by Agon`;
   if (e.rating.tier === "scored") return `Agon, Verified, score ${e.rating.score}`;
   return e.rating.tier === "verified" ? "Agon, Verified" : "Agon, Listed";
 }
 
 export function networkLabel(network: "arc-testnet" | "arc"): string {
-  return network === "arc" ? "Real USDC on Arc mainnet" : "Test USDC on Arc Testnet";
+  return network === "arc" ? "Real money" : "Test money";
 }
 
 export function inputRows(input: Record<string, unknown>): { label: string; value: string }[] {
@@ -290,7 +290,7 @@ export function mergeAnswers(prev: Record<string, string>, next: Record<string, 
 
 /// Names a source that could not be searched, so a thin result is not mistaken for the whole market.
 export function sourcesNote(sources: { id: string; status: "ok" | "unavailable" }[] | undefined): string | null {
-  return sources?.some((x) => x.id === "circle" && x.status === "unavailable") ? "Circle's marketplace could not be reached just now, so only Agon agents were searched." : null;
+  return sources?.some((x) => x.id === "circle" && x.status === "unavailable") ? "Outside services could not be reached just now, so only Agon agents were searched." : null;
 }
 
 /// Whether the mainnet wallet is the one in play: a mainnet pick, quote, top-up or paid run.

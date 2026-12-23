@@ -119,7 +119,7 @@ export default function AgentPage() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <R2Page title={listing === undefined ? "Loading the agent" : name} subtitle={service?.description} back={{ href: networkHref("/agents", networkKey), label: "Back to Explore" }} tag={listing ? `${chip.label}  ·  ${unit === "USDC" ? "Real money" : "Test money"}` : undefined}>
+      <R2Page title={listing === undefined ? "Loading the agent" : name} subtitle={service?.description} back={{ href: networkHref("/agents", networkKey), label: "Back to Explore" }} tag={listing ? `${chip.label}  ·  ${unit === "real money" ? "Real money" : "Test money"}` : undefined}>
         {error ? (
           <div className="grid gap-2">
             <R2Notice tone="error" title="This agent did not load" role="alert">{error}</R2Notice>
@@ -158,7 +158,7 @@ export default function AgentPage() {
               <R2Line label="One answer" value={price ? `${amount(price) ?? price} ${unit}` : "Not published"} />
               <R2Line label="Agon routing fee" value={feeLine(true, "0")} />
             </dl>
-            <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? `USDC on ${network.name}`}, from your agent wallet.</p>
+            <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? "Paid"}, from your agent wallet.</p>
             {paused ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}
 
             <div className="mt-8 grid gap-2">
@@ -197,12 +197,12 @@ export default function AgentPage() {
               <summary className="flex min-h-11 cursor-pointer items-center text-[16px] font-semibold text-ink">Listing details</summary>
               <dl className="mt-2">
                 <R2Line label="Listing" value={`${listing.listingId}, version ${listing.version}`} />
-                <R2Line label="Agent ID" value={`${listing.agentId} (ERC-8004)`} />
+                <R2Line label="Agent ID" value={listing.agentId} />
                 {service.endpoint ? <R2Line label="Endpoint" value={<span className="break-all">{service.endpoint.replace(/^https?:\/\//, "")}</span>} /> : null}
-                <R2Line label="Payment" value={`${listing.payment.rail === "X402" ? "x402" : "Escrow"}, USDC on ${network.name}`} />
+                <R2Line label="Payment" value={listing.payment.rail === "X402" ? "Per answer" : "Held until delivery"} />
                 <R2Line label="Service file" value={<span title={listing.manifest.hash}>{short(listing.manifest.hash)}</span>} />
               </dl>
-              <a href={`${network.explorerUrl}/tx/${listing.provenance.sourceTxHash}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline">View on Arc ↗</a>
+              <a href={`${network.explorerUrl}/tx/${listing.provenance.sourceTxHash}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline">Technical details ↗</a>
               <details className="mt-1">
                 <summary className="flex min-h-11 cursor-pointer items-center text-[15px] text-[color:var(--r2-muted)]">Technical proof</summary>
                 <ServiceProof listing={listing} proof={proof} assurance={assurance} identityRegistry={null} currentOwner={null} />

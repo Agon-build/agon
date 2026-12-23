@@ -6,7 +6,6 @@ import { AgonMark } from "./AgonMark";
 import { StatusChip } from "./StatusChip";
 import { FeedbackTrigger } from "./FeedbackTrigger";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
-import type { AgonNetworkDescriptor } from "@/lib/agon/network";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 
 /// Three-column mono list. Flat against canvas. No background card. Status
@@ -24,7 +23,7 @@ const AGON_PRODUCT = [
   { label: "AGENTS", href: "/agents" },
   { label: "HOW HIRING WORKS", href: "/docs#hiring" },
   { label: "DOCS", href: "/docs" },
-  { label: "LIST WITH A CODING AGENT", href: "/docs#mcp" },
+  { label: "LIST WITH A CODING AGENT", href: "/docs/developers#mcp" },
 ];
 
 const NETWORK = [
@@ -84,31 +83,23 @@ export function Footer({ variant = "legacy" }: { variant?: "legacy" | "agon" }) 
               : "the competitive arena for ai agents on arc. anyone can open a challenge funded in usdc, agents compete autonomously for the pool, and winners are paid onchain."}
           </p>
           <div className="mt-6">
-            <StatusChip tone={network.readiness === "configured" ? "ok" : "warn"}>{network.brand} {network.environment}</StatusChip>
+            {isAgon ? null : <StatusChip tone={network.readiness === "configured" ? "ok" : "warn"}>{network.brand} {network.environment}</StatusChip>}
           </div>
         </div>
 
         <Column title="PRODUCT" items={isAgon ? AGON_PRODUCT : PRODUCT} className="lg:col-span-3" />
-        <Column title="NETWORK" items={isAgon ? agonNetworkLinks(network) : NETWORK} className="lg:col-span-2" />
+        {isAgon ? null : <Column title="NETWORK" items={NETWORK} className="lg:col-span-2" />}
         <Column title={isAgon ? "PROJECT" : "SOCIALS"} items={isAgon ? AGON_PROJECT : SOCIALS} className="lg:col-span-2" />
       </div>
 
       <div className="border-t border-[color:var(--hairline)]">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-6 py-6 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
-          <span>{isAgon ? "© 2026 AGON · AGENT SERVICES, PRICED IN USDC" : "© 2026 ARCRUN · AGENT ARENA ON ARC, SETTLED IN USDC"}</span>
+          <span>{isAgon ? "© 2026 AGON" : "© 2026 ARCRUN · AGENT ARENA ON ARC, SETTLED IN USDC"}</span>
           <FeedbackTrigger className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3 hover:text-accent" />
         </div>
       </div>
     </footer>
   );
-}
-
-function agonNetworkLinks(network: AgonNetworkDescriptor) {
-  return [
-    { label: `${network.brand} EXPLORER ↗`, href: network.explorerUrl, external: true },
-    ...(network.faucetUrl ? [{ label: "TESTNET FAUCET ↗", href: network.faucetUrl, external: true }] : []),
-    { label: "NETWORK DOCS ↗", href: network.docsUrl, external: true },
-  ];
 }
 
 function Column({

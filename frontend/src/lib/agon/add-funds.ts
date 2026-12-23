@@ -10,6 +10,21 @@ export function parseAmount(input: string): bigint | null {
   return atomic > 0n && atomic <= ADD_FUNDS_MAX ? atomic : null;
 }
 
+export type DepositMethod = { id: "card" | "bank" | "crypto"; title: string; detail: string; ready: boolean };
+
+/// The ways to add money, card and bank first (owner, 2026-12-23). Card and bank wait for a payment
+/// partner. Until then an email account on test money can practise them: the money that moves is the
+/// test money Agon gave its sign-in wallet, so no card or bank is ever asked for.
+export function depositMethods(path: ReturnType<typeof fundingPath>, testnet: boolean): DepositMethod[] {
+  const practice = testnet && path === "circle";
+  const soon = "Not available yet";
+  return [
+    { id: "card", title: "Card", detail: practice ? "Practice with test money" : soon, ready: practice },
+    { id: "bank", title: "Bank transfer", detail: practice ? "Practice with test money" : soon, ready: practice },
+    { id: "crypto", title: "Crypto wallet", detail: "Send it from a wallet you own", ready: true },
+  ];
+}
+
 /// How this account can add funds: sign in the browser wallet, confirm a
 /// transfer from its Circle wallet, or just copy the address. Browser wallets
 /// are set up for Arc Testnet only.

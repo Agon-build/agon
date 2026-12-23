@@ -4,11 +4,11 @@ import test from "node:test";
 import { feeLine, HIRE_STEPS_RAIL, moneyLine, shortfall } from "./hire-layout.ts";
 
 test("money is named from the record's own network", () => {
-  assert.equal(moneyLine("Arc Testnet"), "Test USDC on Arc Testnet");
-  assert.equal(moneyLine("Arc mainnet"), "Real USDC on Arc mainnet");
-  assert.equal(moneyLine("arc-testnet"), "Test USDC on Arc Testnet");
-  assert.equal(moneyLine("arc"), "Real USDC on Arc mainnet");
-  assert.equal(moneyLine("Arc"), "Real USDC on Arc mainnet");
+  assert.equal(moneyLine("Arc Testnet"), "Test money");
+  assert.equal(moneyLine("Arc mainnet"), "Real money");
+  assert.equal(moneyLine("arc-testnet"), "Test money");
+  assert.equal(moneyLine("arc"), "Real money");
+  assert.equal(moneyLine("Arc"), "Real money");
 });
 
 test("an unknown network is never guessed as test money", () => {
@@ -18,7 +18,7 @@ test("an unknown network is never guessed as test money", () => {
 
 test("a direct hire shows no routing fee", () => {
   assert.equal(feeLine(true, "0.015"), "None, you picked it");
-  assert.equal(feeLine(false, "0.015"), "0.015 USDC (5%)");
+  assert.equal(feeLine(false, "0.015"), "0.015 (5%)");
   assert.equal(feeLine(false, "0"), "None");
 });
 

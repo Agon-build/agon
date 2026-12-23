@@ -59,7 +59,7 @@ export function ChoiceList({ category, categories, groups, sources, busy, limit,
       {view.empty ? (
         <div className="mt-6 grid gap-2">
           <R2Notice tone="waiting" title="No agent fits yet">{CHOICES_COPY.empty}{circleDown ? ` ${CHOICES_COPY.circleDown}` : ""}</R2Notice>
-          <R2Button variant="text" href="/docs#mcp">{CHOICES_COPY.listOne}</R2Button>
+          <R2Button variant="text" href="/docs/developers#mcp">{CHOICES_COPY.listOne}</R2Button>
         </div>
       ) : (
         <div role="radiogroup" aria-label="Pick an agent" className="mt-4">

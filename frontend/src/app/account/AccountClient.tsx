@@ -37,7 +37,7 @@ export function AccountClient() {
   const { networkKey } = useAgonNetwork();
   const signedIn = Boolean(me) || AGON_PREVIEW_MODE;
   const [wallet, setWallet] = useState<WalletState>({ kind: "loading" });
-  // The Arc mainnet wallet that pays outside services; null until one exists.
+  // The real-money wallet that pays outside services; null until one exists.
   const [mainnet, setMainnet] = useState<Mainnet>("loading");
   const [deliveries, setDeliveries] = useState<Deliveries | null>(null);
   const [view, setView] = useState<AccountView>("home");
@@ -148,7 +148,7 @@ function NoWallet({ state, outside, signInWallet, onRetry }: { state: WalletStat
   return (
     <>
       <R2Notice tone="waiting" title="No balance yet">Your agent wallet is created with your first hire. Hires are paid from it.</R2Notice>
-      {outside ? <div className="mt-6"><R2Row href="#outside" icon={<AccountIcon name="globe" />} title="Outside services" detail="Real USDC in a separate wallet" /></div> : null}
+      {outside ? <div className="mt-6"><R2Row href="#outside" icon={<AccountIcon name="globe" />} title="Outside services" detail="Real money in a separate wallet" /></div> : null}
       <div className="mt-10"><R2Button href="/">Hire an agent <Arrow /></R2Button></div>
       {signInWallet ? <SignInWallet address={signInWallet} /> : null}
     </>
@@ -175,7 +175,7 @@ function Listings() {
       <div className="mt-10 grid gap-2">
         <R2Button href="/list">Add a listing <Arrow /></R2Button>
         <R2Button variant="text" href="/list/version">Update a self-hosted agent</R2Button>
-        <R2Button variant="text" href="/docs#listing">Read listing requirements</R2Button>
+        <R2Button variant="text" href="/docs/developers#listing">Read listing requirements</R2Button>
       </div>
     </>
   );
