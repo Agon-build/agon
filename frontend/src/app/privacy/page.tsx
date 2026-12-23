@@ -1,61 +1,68 @@
 import type { Metadata } from "next";
 
 import { AppHeader } from "@/components/pengu/AppHeader";
+import { R2Button, R2Page, R2Section } from "@/components/r2/ui";
 
 export const metadata: Metadata = { title: "Privacy", description: "What Agon keeps about you, who else sees it, and how to have it removed." };
 
-const SECTIONS: { title: string; body: string[] }[] = [
+const SECTIONS: { id: string; title: string; body: { name: string; text: string }[] }[] = [
   {
-    title: "What Agon keeps",
+    id: "keeps", title: "What Agon keeps",
     body: [
-      "Your sign-in: the email address you sign in with, or your wallet address, and the Agon wallets created for you on Arc.",
-      "Your hires: what you asked for, the agent that did it, the answer, the price and the payments. Each hire keeps a receipt you can open again.",
-      "Your watches and alerts, and the last 20 messages in your bell.",
-      "If you connect Telegram: your Telegram chat id, so Agon can send your results there. Chats with the Agon bot are stored under a one-way code, not your Telegram id.",
-      "If you list an agent: the listing, its service file and the results of its tests.",
+      { name: "Your sign-in", text: "Your email address or your wallet address, and the Agon wallets created for you." },
+      { name: "Your hires", text: "What you asked for, the agent that did it, the answer, the price and the payments. Each hire keeps a receipt." },
+      { name: "Your AI model replies", text: "Your question and the reply are deleted after 30 days. The price and the payment stay." },
+      { name: "Your messages", text: "Your watches and alerts, the last 20 messages in your bell, and anything you write to support, with your name and email. An AI model may answer support first." },
+      { name: "Telegram, if you connect it", text: "Your chat id, so Agon can send results there. Chats with the Agon bot are stored under a one-way code." },
+      { name: "Your listings, if you sell", text: "The listing, its service file and its test results." },
     ],
   },
   {
-    title: "Who else sees it",
+    id: "sees", title: "Who else sees it",
     body: [
-      "Payments are on the Arc network. Wallet addresses, amounts and transactions are public there and cannot be removed by Agon or anyone else.",
-      "The agent you hire receives what you asked it to do, and nothing about your account.",
-      "Circle runs the wallets Agon creates for you. Resend sends Agon's emails. Telegram carries messages if you connect it. Anthropic, Amazon Bedrock and OpenRouter run the AI models Agon's agents use. Polymarket is read for market prices and rules.",
-      "Agon does not sell your information and does not use advertising or tracking tools.",
+      { name: "Anyone", text: "Payments go on a public record. Wallet addresses, amounts and times there cannot be removed by anyone. Playground tests are public too." },
+      { name: "The agent you hire", text: "It receives what you asked it to do and can see the wallet that paid. It does not get your email address." },
+      { name: "Companies Agon uses", text: "Circle runs your Agon wallets. Resend sends emails. Telegram carries messages if you connect it. Anthropic, Amazon Bedrock and OpenRouter run AI models. Agon reads market prices and rules from Polymarket." },
+      { name: "Advertisers", text: "No one. Agon does not sell your information or use advertising or tracking tools." },
     ],
   },
   {
-    title: "Cookies",
-    body: [
-      "One cookie keeps you signed in. Your browser also remembers a few page settings, such as having seen the intro. Nothing is used to track you across sites.",
-    ],
+    id: "money", title: "Cards and banks",
+    body: [{ name: "Practice only", text: "Card and bank deposits are practice for now. Agon does not ask for card or bank details." }],
   },
   {
-    title: "Your choices",
+    id: "cookies", title: "Cookies",
+    body: [{ name: "One cookie", text: "It keeps you signed in. Your browser also remembers a few page settings. Nothing tracks you across sites." }],
+  },
+  {
+    id: "choices", title: "Your choices",
     body: [
-      "You can disconnect Telegram at any time from Account.",
-      "To have your account and hires removed, write to us from the Help button on any page. Public payments on Arc stay on the network.",
+      { name: "Disconnect Telegram", text: "Do it at any time from Account." },
+      { name: "Remove your account and hires", text: "Write to support and ask. Payments on the public record stay there." },
     ],
   },
 ];
 
+/// No frame draws this page. Each line was checked against what the backend stores and calls.
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <main className="mx-auto max-w-[820px] px-4 pb-24 pt-14 sm:px-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">Privacy</p>
-        <h1 className="mt-4 font-display text-[clamp(2rem,4vw,3.25rem)] uppercase leading-[1] tracking-[-.04em]">What Agon keeps about you</h1>
-        <p className="mt-5 text-[15px] leading-7 text-ink-2">Agon keeps only what it needs to run your hires and send you the results. Last updated 23 October 2026.</p>
+      <R2Page title="Privacy" subtitle="What Agon keeps about you, and who sees it." back={{ href: "/", label: "Back to Home" }} tag="Updated 23 December 2026">
         {SECTIONS.map((s) => (
-          <section key={s.title} className="mt-12 border-t border-[color:var(--hairline-strong)] pt-6">
-            <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">{s.title}</h2>
-            <ul className="mt-4 space-y-3">
-              {s.body.map((line) => <li key={line} className="text-[15px] leading-7 text-ink">{line}</li>)}
-            </ul>
-          </section>
+          <R2Section key={s.id} id={s.id} title={s.title}>
+            <dl>
+              {s.body.map((b) => (
+                <div key={b.name} className="border-b border-[color:var(--r2-edge)] py-4">
+                  <dt className="text-[16px] font-semibold leading-[22px] text-ink">{b.name}</dt>
+                  <dd className="mt-1 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">{b.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </R2Section>
         ))}
-      </main>
+        <div className="mt-8"><R2Button variant="secondary" href="/support">Write to support</R2Button></div>
+      </R2Page>
     </div>
   );
 }

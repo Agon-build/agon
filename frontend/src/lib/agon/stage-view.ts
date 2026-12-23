@@ -230,14 +230,6 @@ export function historyRows(items: HistoryItem[], nowMs: number): { jobId: strin
     }));
 }
 
-/// The Season page address for a tab, keeping every other parameter (stage mode, network).
-export function categoryHref(search: string, key: string): string {
-  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  if (key === "overall") params.delete("category"); else params.set("category", key);
-  const query = params.toString();
-  return `/arena/season-1${query ? `?${query}` : ""}`;
-}
-
 /// Arc Testnet seasons keep their ids (9001, 9002, 9003); the names match the Docs and the Arena page.
 const SEASON_NAMES: Record<string, string> = { "9001": "Season 1", "9002": "Season 2", "9003": "Season 3" };
 export const seasonName = (seasonId: string) => SEASON_NAMES[seasonId] ?? `Season ${seasonId}`;

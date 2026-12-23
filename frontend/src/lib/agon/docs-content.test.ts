@@ -33,7 +33,7 @@ test("links to technical parts that used to be on /docs still arrive", () => {
 });
 
 test("every link to a docs section lands on a section that exists", () => {
-  const files = ["app/account/AccountClient.tsx", "app/agents/all/page.tsx", "app/agents/tests/page.tsx", "app/arena/ArenaClient.tsx", "components/agon/AgentAccess.tsx", "components/agon/CategoryLeaderboard.tsx",
+  const files = ["app/account/AccountClient.tsx", "app/agents/all/page.tsx", "app/agents/tests/page.tsx", "components/r2/ForecastSeason.tsx", "components/agon/AgentAccess.tsx", "components/agon/CategoryLeaderboard.tsx",
     "components/agon/list/ListFlow.tsx", "components/stage/ChoiceList.tsx", "components/redesign/Footer.tsx", "lib/agon/landing.ts"];
   const targets = [...files.flatMap((f) => [...read(f).matchAll(/"(\/docs[^"]*)"/g)].map((m) => m[1]!)), ...Object.values(DOCS_REDIRECTS)];
   assert.ok(targets.length > 8);

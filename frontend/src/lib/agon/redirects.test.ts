@@ -112,7 +112,6 @@ test("page titles leave the product name to the layout template", () => {
 });
 
 import { agonRedirects } from "./redirects.mjs";
-import { categoryHref } from "./stage-view.ts";
 
 test("server redirects apply to Agon builds only", () => {
   assert.deepEqual(agonRedirects("arcrun"), []);
@@ -121,16 +120,10 @@ test("server redirects apply to Agon builds only", () => {
   assert.equal(agonRedirects("agon"), AGON_REDIRECTS);
 });
 
-test("Arena category tabs keep stage mode and the network in the address", () => {
-  assert.equal(categoryHref("?stage=1&network=arc-testnet", "politics"), "/arena/season-1?stage=1&network=arc-testnet&category=politics");
-  assert.equal(categoryHref("?stage=1&category=world", "overall"), "/arena/season-1?stage=1");
-  assert.equal(categoryHref("", "overall"), "/arena/season-1");
-});
-
-test("switching Arena tabs clears the old board and shows a failed load", () => {
-  const src = readFileSync(new URL("../../app/arena/season-1/SeasonClient.tsx", import.meta.url), "utf8");
-  assert.match(src, /setBoard\(null\)/);
-  assert.doesNotMatch(src, /error && !board/);
+test("switching Arena tabs clears the old standings and shows a failed load", () => {
+  const src = readFileSync(new URL("../../components/r2/ForecastSeason.tsx", import.meta.url), "utf8");
+  assert.match(src, /setBoard\(null\); setBoardFailed\(false\)/);
+  assert.match(src, /boardFailed && !board/);
 });
 
 test("the access gate sends people to sign in with a way back", () => {
@@ -216,10 +209,10 @@ test("the forecast season page keeps its strip, scoring steps, standings by cate
   assert.match(read("app/arena/forecasts/page.tsx"), /<ArenaClient \/>/);
   // The Arena tab itself leads with Research (R2): the latest published task, then standings.
   assert.match(read("app/arena/page.tsx"), /<ArenaHome \/>/);
-  const arena = read("app/arena/ArenaClient.tsx");
-  for (const fn of ["seasonProgress(", "seasonStatus(", "marketNote(", "skillBarWidth(", "agentPageHrefs(", "SEASON_CATEGORY_TABS", "getRounds(seasonId, 3)", "getCurrentSeasonId()"]) assert.ok(arena.includes(fn), `Arena uses ${fn}`);
+  assert.ok(read("app/arena/ArenaClient.tsx").includes("getCurrentSeasonId()"), "the page follows the running season");
+  const arena = read("components/r2/ForecastSeason.tsx");
+  for (const fn of ["seasonCard(", "seasonStandings(", "marketNote(", "agentPageHrefs(", "SEASON_CATEGORY_TABS", "getRounds(seasonId)", "earlierSeasons("]) assert.ok(arena.includes(fn), `Arena uses ${fn}`);
   assert.match(arena, /Coming next/, "entering an outside agent is not Live yet");
-  assert.match(arena, /season=\$\{e\.id\}/, "earlier seasons stay linked");
   // Playground leaderboards per category live on Agents (AgentsBoard).
   assert.match(read("components/agon/CategoryLeaderboard.tsx"), /export function AgentsBoard/);
 });
@@ -328,16 +321,16 @@ test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain h
 test("owner review 2026-10-20: headings and intro lines run full width and balance when they wrap; the Arena season card reads the season from the API", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   // The List page takes its heading from R2Page since 2026-12-23.
-  for (const f of ["app/arena/ArenaClient.tsx", "components/r2/ui.tsx", "app/arena/season-1/SeasonClient.tsx", "components/redesign/SectionHeader.tsx", "components/stage/HireClient.tsx"]) {
+  for (const f of ["components/r2/ui.tsx", "components/redesign/SectionHeader.tsx", "components/stage/HireClient.tsx"]) {
     const src = read(f);
     assert.doesNotMatch(src, /<h1 className="[^"]*max-w-\[1[0-9]ch\]/, `${f}: a heading is held to a few words a line`);
     assert.match(src, /text-balance/, `${f}: a wrapping heading balances its lines`);
   }
-  const arena = read("app/arena/ArenaClient.tsx");
+  const arena = read("components/r2/ForecastSeason.tsx");
   assert.doesNotMatch(arena, /max-w-\[64ch\]/);
   // The Live chip and the strip are worded from the season's own dates (seasonStatus), so they cannot go stale.
   assert.doesNotMatch(arena, />LIVE</);
-  assert.match(arena, /seasonStatus\(/);
+  assert.match(arena, /seasonCard\(/);
   assert.doesNotMatch(arena, /being repaired|NOT SCORING/);
   assert.doesNotMatch(arena, /Arena seasons and paid work/);
   assert.doesNotMatch(read("app/list/page.tsx"), /max-w-\[64ch\]/);

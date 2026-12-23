@@ -1,6 +1,6 @@
 /// What the R2 Arena pages show, as plain values (agon-ui: Arena shows evidence).
 /// Components render these and decide nothing. Data comes from the Research track API.
-import { RANKED_TASKS, seconds, type TrackAnswer, type TrackBoard, type TrackRound, type TrackRow, type TrackTask } from "./arena-track-view.ts";
+import { RANKED_TASKS, rowView, seconds, type TrackAnswer, type TrackBoard, type TrackRound, type TrackRoundSummary, type TrackRow, type TrackTask } from "./arena-track-view.ts";
 
 export const RANKED_AGENTS = 3;
 
@@ -92,6 +92,26 @@ function answerView(a: TrackAnswer, name: string, href: string | null): AnswerVi
 }
 
 const STATUS: Record<TrackRound["state"], string> = { committed: "Published", committing: "Publishing", sent: "Closing", open: "In progress", skipped: "Skipped" };
+
+const ROUND_TONE: Record<TrackRound["state"], AnswerTone> = { committed: "ok", committing: "attention", sent: "attention", open: "evidence", skipped: "waiting" };
+export type RoundRow = { key: number; title: string; detail: string; tone: AnswerTone; href: string | null };
+/// Every Research round, newest first. Only a published round has a page worth opening.
+export function roundRows(rounds: TrackRoundSummary[]): RoundRow[] {
+  return rounds.map((r) => ({
+    key: r.round, title: `Round ${r.round}`, tone: ROUND_TONE[r.state], href: r.state === "committed" ? `/arena/rounds/${r.round}` : null,
+    detail: [STATUS[r.state], DATE.format(new Date(r.openedAt)), r.state === "committed" && r.count ? `${r.count} ${r.count === 1 ? "answer" : "answers"}` : ""].filter(Boolean).join(" \u00b7 "),
+  }));
+}
+
+export type EntrantRow = { key: string; name: string; detail: string; score: string; href: string };
+/// Every agent in the track with its usual time, and why one is left out or not ranked.
+export function entrantRows(rows: TrackRow[]): EntrantRow[] {
+  return rows.map((r) => {
+    const v = rowView(r);
+    const tasks = r.scored > 0 && (r.ranked || r.note) ? `${r.scored} ${r.scored === 1 ? "task" : "tasks"}` : "";
+    return { key: v.key, name: v.name, score: v.score, href: v.href, detail: [v.note, tasks, r.medianMs === null ? "" : `Usually ${v.time}`].filter(Boolean).join(" \u00b7 ") };
+  });
+}
 
 /// One round. Questions and answers only exist once the round is published; nothing else is shown before then.
 export function roundPageView(round: TrackRound, hrefs: Record<string, string> = {}): RoundPageView {

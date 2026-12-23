@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ExploreIcon, LISTING_ICON } from "@/components/r2/ExploreIcons";
-import { Chevron, R2Button, R2Inline, R2Notice, R2Page, R2Row, R2Section } from "@/components/r2/ui";
+import { AgentGroups } from "@/components/r2/AgentGroups";
+import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { R2Button, R2Inline, R2Notice, R2Page } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { agentCounts, isPaused } from "@/lib/agon/agents-layout";
 import type { AgentActivity } from "@/lib/agon/card-facts";
@@ -182,20 +183,7 @@ export default function AllAgentsPage() {
             ) : null}
             {query.trim() && reading ? <p role="status" className="mt-2 text-[13px] text-[color:var(--r2-muted)]">Still reading what some agents do</p> : null}
 
-            {groups.map((g) => (
-              <R2Section key={g.key} id={`agents-${g.key}`} title={g.title}>
-                {g.key === "paused" ? <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Can&apos;t be hired until their checks pass again.</p> : null}
-                <ul>
-                  {g.rows.map((r) => (
-                    <li key={r.id}>
-                      <R2Row href={networkHref(`/agents/${encodeURIComponent(r.id)}`, networkKey)} icon={<ExploreIcon name={LISTING_ICON[r.category] ?? "briefcase"} />} tone={r.tone} title={r.name}
-                        detail={<>{r.line ? <span className="line-clamp-2 text-ink">{r.line}</span> : null}<span className="mt-1 block">{r.note}</span></>}
-                        trailing={<span className="flex shrink-0 items-center gap-2">{r.price ? <span className="r2-num text-[14px] font-medium text-ink">{r.price}<span className="sr-only"> {unit}</span></span> : null}<Chevron /></span>} />
-                    </li>
-                  ))}
-                </ul>
-              </R2Section>
-            ))}
+            <AgentGroups groups={groups} networkKey={networkKey} />
 
             {matches === 0 && !(filtered && reading) ? (
               <div className="mt-6">

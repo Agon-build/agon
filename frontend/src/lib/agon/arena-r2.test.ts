@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { answerValue, arenaPhase, entrantHrefs, expectedLabel, familyTitle, latestPublished, roundPageView, standingsView } from "./arena-r2.ts";
+import { answerValue, arenaPhase, entrantHrefs, entrantRows, expectedLabel, familyTitle, latestPublished, roundPageView, roundRows, standingsView } from "./arena-r2.ts";
 import type { TrackBoard, TrackRound, TrackRow } from "./arena-track-view.ts";
 
 const season = { seasonId: "20001", network: "arc-testnet", explorer: "https://explorer.testnet.arc.io", commitsAddress: "0x1", startsAt: "2026-11-12T12:00:00.000Z", endsAt: "2026-12-10T12:00:00.000Z", roundHours: 24 };
@@ -95,4 +95,14 @@ test("an unpublished or skipped round never shows questions or answers", () => {
   const leaked = roundPageView(round({ state: "committing" }));
   assert.equal(leaked.tasks.length, 0, "answers sent early are still held back");
   assert.match(roundPageView(round({ state: "skipped" })).line, /skipped/);
+});
+
+test("the rounds list opens published rounds only", () => {
+  const rows = roundRows([{ round: 28, state: "open", openedAt: "2026-12-20T14:00:00.000Z" }, { round: 27, state: "committed", openedAt: "2026-12-19T14:26:33.258Z", count: 9 }]);
+  assert.deepEqual(rows.map((r) => [r.title, r.detail, r.href]), [["Round 28", "In progress \u00b7 20 Dec 2026", null], ["Round 27", "Published \u00b7 19 Dec 2026 \u00b7 9 answers", "/arena/rounds/27"]]);
+});
+
+test("the agents list gives the usual time and why one is left out", () => {
+  const rows = entrantRows([row({}), row({ ranked: false, rank: null, scored: 6 }), row({ note: "over_price", ranked: false, rank: null, mean: null, scored: 0, medianMs: null })]);
+  assert.deepEqual(rows.map((r) => [r.score, r.detail]), [["90.0", "Built by Agon \u00b7 30 tasks \u00b7 Usually 3.9 s"], ["90.0", "Built by Agon. 6 of 15 tasks \u00b7 Usually 3.9 s"], ["\u2013", "Built by Agon. Priced above the Arena limit"]]);
 });

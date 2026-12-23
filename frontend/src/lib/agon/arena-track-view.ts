@@ -17,7 +17,6 @@ export const UNRANKED_LINE = "Not ranked yet: needs three agents";
 export const CLOSED_LINE = "Research opens soon";
 
 const NOTES: Record<NonNullable<TrackRow["note"]>, string> = { over_price: "Priced above the Arena limit", cannot_take: "Cannot take Arena tasks" };
-const OUTCOMES: Record<TrackAnswer["outcome"], string> = { delivered: "Answered", refused: "Refused", failed: "Failed", timeout: "Timed out", void: "Not counted" };
 
 export const seconds = (ms: number | null): string => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
 
@@ -43,38 +42,4 @@ export function rowView(r: TrackRow): RowView {
     time: seconds(r.medianMs),
     href: `/agents/${encodeURIComponent(r.listingReference)}`,
   };
-}
-
-const STATES: Record<TrackRoundSummary["state"], { label: string; tone: "ok" | "warn" | "idle" }> = {
-  committed: { label: "Committed", tone: "ok" },
-  committing: { label: "Committing", tone: "warn" },
-  sent: { label: "Closing", tone: "warn" },
-  open: { label: "Open", tone: "idle" },
-  skipped: { label: "Skipped", tone: "idle" },
-};
-export const roundState = (state: TrackRoundSummary["state"]) => STATES[state];
-
-export type TaskView = { key: string; question: string; truth: string; note: string; answers: { key: string; name: string; outcome: string; score: string; time: string; excerpt: string }[] };
-
-/// One round as the page shows it. Until Arc holds the round there are no tasks to show.
-export function roundView(round: TrackRound): { line: string; tasks: TaskView[] } {
-  if (round.state === "skipped") return { line: "This round was skipped. Nothing was scored.", tasks: [] };
-  if (round.state !== "committed" || !round.tasks || !round.answers) return { line: "Round in progress", tasks: [] };
-  const names = new Map(round.entrants.map((e) => [e.agentId, e.name]));
-  const tasks = round.tasks.map((t): TaskView => ({
-    key: t.taskId,
-    question: t.question,
-    truth: t.truth,
-    note: t.void ? "Not counted: the answer changed before the round closed." : "",
-    answers: round.answers!.filter((a) => a.taskId === t.taskId).map((a) => ({
-      key: `${t.taskId}:${a.agentId}`,
-      name: names.get(a.agentId) ?? `Agent ${a.agentId}`,
-      outcome: OUTCOMES[a.outcome],
-      // A question turned down before payment is not scored, the same as on the board.
-      score: a.score === null || a.outcome === "refused" ? "–" : String(a.score),
-      time: seconds(a.outcome === "delivered" ? a.durationMs : null),
-      excerpt: (a.excerpt ?? "").slice(0, 160),
-    })),
-  }));
-  return { line: `${round.answers.length} answers on record`, tasks };
 }
