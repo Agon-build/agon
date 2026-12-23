@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { feeLine, HIRE_EXAMPLES, HIRE_STEPS_RAIL, moneyLine, shortfall } from "./hire-layout.ts";
+import { feeLine, HIRE_STEPS_RAIL, moneyLine, shortfall } from "./hire-layout.ts";
 
 test("money is named from the record's own network", () => {
   assert.equal(moneyLine("Arc Testnet"), "Test USDC on Arc Testnet");
@@ -23,11 +23,6 @@ test("a direct hire shows no routing fee", () => {
 });
 
 test("the rail has four steps", () => assert.deepEqual([...HIRE_STEPS_RAIL], ["Ask", "Choose", "Pay", "Answer"]));
-
-test("examples cover more than prediction markets and never name Polymarket", () => {
-  assert.ok(HIRE_EXAMPLES.length >= 3);
-  assert.ok(HIRE_EXAMPLES.every((e) => !/polymarket/i.test(e)));
-});
 
 test("the top-up names the exact shortfall, or nothing when it cannot be read", () => {
   assert.equal(shortfall("0.62", "0.42"), "0.20");

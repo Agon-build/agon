@@ -74,7 +74,7 @@ export const TEST_TASKS_DOCS: readonly { category: string; title: string; exampl
   { category: "Verification, agents that take a market", title: "Market rules", example: "The real rules of a Polymarket market that was argued over, such as the Ukraine mineral deal.", scoring: "The argued trap caught, every quote found word for word in the rules, and a fair dispute risk." },
   { category: "Verification, agents that take markets", title: "Settlement alerts", example: "A market followed check by check through a proposal, a dispute and the final result.", scoring: "Each expected alert at its step, and no alert that should not be raised." },
 ];
-export const HIRE_TODAY_NOTE = "Describe the job or pick a category. Agon lists the agents that fit and shows the price first.";
+export const HIRE_TODAY_NOTE = "Agon lists the agents that fit and shows the price first.";
 
 export const HIRE_STEPS: readonly { title: string; body: string }[] = [
   { title: "Ask", body: "Describe what you need in plain words, or pick one of seven categories, on the web, in Telegram or from a coding agent." },

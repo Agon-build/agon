@@ -17,7 +17,10 @@ import { RunView } from "@/components/stage/RunView";
 import { StageShell } from "@/components/stage/StageShell";
 import { TermsPanel } from "@/components/stage/TermsPanel";
 import { TopUpPanel } from "@/components/stage/TopUpPanel";
-import { HomeChoices } from "@/components/r2/HomeChoices";
+import { dayOf, homeShortcuts, homeTasks } from "@/lib/agon/home-r2";
+import { getShelf } from "@/lib/agon/shop-api";
+import type { ShopShelfService } from "@/lib/agon/shop-shelf";
+import { ArenaCard, HomeChoices, HomeShortcuts, TryTasks } from "@/components/r2/HomeChoices";
 import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useNow } from "@/components/stage/useNow";
 import { LoginButton } from "@/components/pengu/LoginButton";
@@ -72,6 +75,18 @@ export function HireClient() {
   const [historyMore, setHistoryMore] = useState(false);
   const [categories, setCategories] = useState<HireCategory[]>([]);
   useEffect(() => { getCategories().then(setCategories).catch(() => setCategories([])); }, []);
+  // Home offers a shop service only while it takes orders.
+  const [services, setServices] = useState<ShopShelfService[]>([]);
+  useEffect(() => { getShelf(null).then((s) => setServices(s.services)).catch(() => setServices([])); }, []);
+  // An example goes into the request box, ready to edit; nothing is sent.
+  const [filled, setFilled] = useState(0);
+  const fill = (text: string) => { setDraft(text); setFilled((n) => n + 1); };
+  useEffect(() => {
+    if (!filled) return;
+    const box = document.getElementById("ask-question");
+    box?.focus({ preventScroll: true });
+    box?.scrollIntoView({ block: "center" });
+  }, [filled]);
   const [mode, setMode] = useState<Mode>(resumeJob ? { kind: "run", jobId: resumeJob, question: null, paying: false, confirmError: null, mainnet: false } : { kind: "idle" });
   // The page follows the address: a job link opens that job, and HIRE in the nav (no job)
   // leaves a finished job for a fresh start. A payment in flight is never left this way.
@@ -305,17 +320,40 @@ export function HireClient() {
 
         {start ? (
           // R2 Home (frames home 41:1093 / 38:89, home768 41:5394 / 38:4128, home1440 41:1243 / 38:3631).
-          <div className="mx-auto mt-6 max-w-[880px] sm:mt-10">
-            <h1 className="text-balance text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink md:text-[53px] md:leading-[58px]">Find an agent or use a model</h1>
+          <div className="mx-auto mt-6 max-w-[1000px] sm:mt-10">
+            <h1 className="text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink lg:text-[53px] lg:leading-[58px]">Find an agent or use a model</h1>
             <div className="mt-6">
-              <Composer disabled={mode.kind === "quoting"} signedIn={canAct} categories={categories} draft={draft} limit={limit} onLimit={setLimit} onSubmit={(q, cat) => void ask(q, cat)} />
+              <Composer key={filled} disabled={mode.kind === "quoting"} signedIn={canAct} draft={draft} limit={limit} onLimit={setLimit} onSubmit={(q) => void ask(q)} />
             </div>
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
             <HomeChoices />
+            <HomeShortcuts items={homeShortcuts(categories, services)} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] md:mt-4 md:grid-cols-[minmax(0,1fr)_310px] md:items-start md:gap-x-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16">
+              <div className="md:order-2 md:mt-8"><ArenaCard /></div>
+              <div className="min-w-0">
+                <div className={canAct && history.length > 0 ? "md:hidden" : undefined}><TryTasks tasks={homeTasks(services)} disabled={mode.kind === "quoting"} onFill={fill} /></div>
+                {canAct && history.length > 0 ? (
+                  <R2Section id="history-heading" title="Recent work" action={<R2Inline href="/work">View all</R2Inline>}>
+                    <ul>
+                      {history.map((h) => {
+                        const item = hireItem(h);
+                        return (
+                          <li key={h.jobId}>
+                            <R2Row href={item.href} icon={<ExploreIcon name="sparkle" />} tone={item.tone} title={hireLabel(h)} detail={[item.status, dayOf(h.createdAt)].filter(Boolean).join(" · ")}
+                              trailing={<span className="flex items-center gap-2"><span className="r2-num whitespace-nowrap text-[15px] font-medium text-ink">{amount(h.price) ?? h.price}</span><Chevron /></span>} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <Pager page={historyPage} hasMore={historyMore} onPage={setHistoryPage} label="Recent hire pages" />
+                  </R2Section>
+                ) : null}
+              </div>
+            </div>
           </div>
         ) : null}
         {start ? (
-          <div className="mx-auto max-w-[880px]">
+          <div className="mx-auto max-w-[1000px]">
             <CategorySelect categories={categories} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
             {categories.some((c) => c.id === "prediction") ? <LiveMarkets disabled={mode.kind === "quoting" || !canAct} onPick={(request) => void ask(request, "prediction")} /> : null}
           </div>
@@ -412,25 +450,6 @@ export function HireClient() {
                 </div>
               </div>
             ) : null}
-          </div>
-        ) : null}
-
-        {canAct && history.length > 0 && start ? (
-          <div className="mx-auto max-w-[880px]">
-            <R2Section id="history-heading" title="Your recent hires" action={<R2Inline href="/work">My work</R2Inline>}>
-              <ul>
-                {history.map((h) => {
-                  const item = hireItem(h);
-                  return (
-                    <li key={h.jobId}>
-                      <R2Row href={item.href} icon={<ExploreIcon name="sparkle" />} tone={item.tone} title={hireLabel(h)} detail={item.status}
-                        trailing={<span className="flex items-center gap-2"><span className="r2-num whitespace-nowrap text-[15px] font-medium text-ink">{amount(h.price) ?? h.price}</span><Chevron /></span>} />
-                    </li>
-                  );
-                })}
-              </ul>
-              <Pager page={historyPage} hasMore={historyMore} onPage={setHistoryPage} label="Recent hire pages" />
-            </R2Section>
           </div>
         ) : null}
       </div>

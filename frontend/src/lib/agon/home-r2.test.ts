@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { dayOf, homeShortcuts, homeTasks } from "./home-r2.ts";
+import type { ShopShelfService } from "./shop-shelf.ts";
+import type { HireCategory } from "./stage-types.ts";
+
+const service = (key: string, orderable = true): ShopShelfService => ({ key, title: key, youGet: "", pay: "per-call", deliveryTime: "", orderable, price: { amount: 1, currency: "USD" }, samplePrice: null });
+const cats = (...ids: string[]) => ids.map((id) => ({ id, label: id, agon: 1, outside: 0 })) as unknown as HireCategory[];
+
+test("the task list follows the Home frame when product photos can be ordered", () => {
+  assert.deepEqual(homeTasks([service("product-photos")]).map((t) => t.title), ["Compare two quotes", "Make product photos"]);
+});
+
+test("a closed or missing photo service gives way to a task that works", () => {
+  for (const s of [[], [service("product-photos", false)]]) assert.deepEqual(homeTasks(s).map((t) => t.title), ["Compare two quotes", "Check a price"]);
+});
+
+test("every task does one thing, and an example fits the request box and names no market site", () => {
+  for (const t of [...homeTasks([]), ...homeTasks([service("product-photos")])]) {
+    assert.equal(Boolean(t.fill) !== Boolean(t.href), true, t.title);
+    if (t.fill) { assert.ok(t.fill.length >= 8 && t.fill.length <= 300); assert.doesNotMatch(t.fill, /polymarket/i); }
+  }
+});
+
+test("shortcuts match the wide frames when all are open, and only offer what works otherwise", () => {
+  assert.deepEqual(homeShortcuts(cats("research", "market_data"), [service("product-photos"), service("books")]).map((s) => s.title), ["Research", "Product photos", "Use a model", "Bookkeeping"]);
+  assert.deepEqual(homeShortcuts(cats("prediction", "research", "market_data", "social", "creative"), []).map((s) => s.title), ["Research", "Use a model", "Market data", "News"]);
+  assert.deepEqual(homeShortcuts([], []).map((s) => s.title), ["Use a model"]);
+});
+
+test("a day reads as Today, Yesterday or a date", () => {
+  const now = new Date(2026, 11, 23, 9);
+  assert.equal(dayOf(new Date(2026, 11, 23, 1).toISOString(), now), "Today");
+  assert.equal(dayOf(new Date(2026, 11, 22, 23).toISOString(), now), "Yesterday");
+  assert.equal(dayOf(new Date(2026, 11, 20).toISOString(), now), "20 Dec");
+  assert.equal(dayOf(new Date(2025, 11, 20).toISOString(), now), "20 Dec 2025");
+  assert.equal(dayOf("", now), null);
+});
