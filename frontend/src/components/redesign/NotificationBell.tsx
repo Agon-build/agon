@@ -1,137 +1,108 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+
+import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { IconTile, R2Inline } from "@/components/r2/ui";
 import { useNotifications } from "@/hooks/useNotifications";
-import { IS_AGON_DEPLOYMENT } from "@/lib/product";
+import { noticeLook, timeAgo } from "@/lib/agon/notifications-r2";
 import { staysUntilAcknowledged, type AppNotification } from "@/lib/notifications";
+import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 import { setSoundMuted } from "@/lib/sounds";
 
-/// Bell in the top nav. Shows an unread badge, opens a dropdown feed, plays a
-/// chime on new notifications (handled by the hook). Renders nothing when the
-/// operator is not signed in.
+const ICON_BUTTON = "grid size-11 shrink-0 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]";
 
-const KIND_MARK: Record<string, string> = {
-  contest_win: "■",
-  challenge_win: "■",
-  challenge_invite: "■",
-  challenge_refund: "■",
-  syndicate_payout: "■",
-  balance_credit: "■",
-  balance_debit: "■",
-  training_done: "■",
-  mystery_win: "■",
-  custom_request: "■",
-  arena_review_escalation: "!",
-  agon_service_lifecycle: "!",
-};
-
-function timeAgo(iso: string): string {
-  const then = new Date(iso).getTime();
-  const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h`;
-  return `${Math.floor(h / 24)}d`;
-}
-
+/// Bell in the top nav: an unread count and a panel with the feed. The hook plays
+/// the chime. Renders nothing when the operator is not signed in.
 export function NotificationBell() {
-  const { items, unread, markRead, markAllRead, clearAll, acknowledge, setSound, isSignedIn } = useNotifications();
-  const clearable = items.some((n) => !staysUntilAcknowledged(n));
+  const { items, unread, status, refresh, markRead, markAllRead, clearAll, acknowledge, setSound, isSignedIn } = useNotifications();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const [soundOn, setSoundOn] = useState(true);
+  const root = useRef<HTMLDivElement>(null);
+  const bell = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const id = useId();
 
   useEffect(() => {
     setSound(soundOn); // notification chime
-    setSoundMuted(!soundOn); // all other UI sounds (join, win, mystery)
+    setSoundMuted(!soundOn); // all other UI sounds
   }, [soundOn, setSound]);
 
   useEffect(() => {
     if (!open) return;
-    const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    panel.current?.focus();
+    const onPress = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
   }, [open]);
 
   if (!isSignedIn) return null;
 
-  function toggle() {
-    // Don't auto-mark on open; the user marks read explicitly via the button
-    // so unread items stay highlighted until they choose to clear the state.
-    setOpen((v) => !v);
-  }
+  const close = () => { setOpen(false); bell.current?.focus(); };
+  // An action can remove the button that was pressed; focus stays in the panel.
+  const act = (run: () => void) => { run(); panel.current?.focus(); };
+  const clearable = items.some((n) => !staysUntilAcknowledged(n));
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={root} className="relative"
+      onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); } }}
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    >
       <button
-        onClick={toggle}
-        aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`}
-        className="relative flex h-11 w-11 min-h-11 min-w-11 items-center justify-center border border-[color:var(--hairline-strong)] bg-canvas text-ink transition-colors hover:bg-canvas-3"
+        ref={bell} type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
+        aria-label={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`} className={`relative ${ICON_BUTTON}`}
       >
-        <BellGlyph />
+        <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 4a5 5 0 0 0-5 5c0 4-1.2 5.4-2.1 6.3-.4.4-.2 1.2.5 1.2h13.2c.7 0 .9-.8.5-1.2C18.2 14.4 17 13 17 9a5 5 0 0 0-5-5ZM10 19.5a2.2 2.2 0 0 0 4 0" />
+        </svg>
         {unread > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center bg-accent px-1 font-mono text-[9px] font-medium text-accent-ink">
-            {unread > 9 ? "9+" : unread}
-          </span>
+          <span aria-hidden className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-[color:var(--r2-action)] px-1 text-[11px] font-semibold leading-none text-[color:var(--r2-on-action)]">{unread > 9 ? "9+" : unread}</span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="fixed left-3 right-3 top-[4.5rem] z-modal border border-ink bg-canvas shadow-[0_12px_40px_rgba(26,22,18,0.18)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[340px]">
-          <div className="flex items-center justify-between gap-3 border-b border-[color:var(--hairline)] px-4 py-3">
-            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink">
-              <span aria-hidden className="text-accent">■</span> NOTIFICATIONS
-            </span>
-            <div className="flex items-center gap-3">
-              {unread > 0 ? (
-                <button
-                  onClick={() => void markAllRead()}
-                  className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3 hover:text-ink"
-                  title="mark all as read"
-                >
-                  MARK READ
-                </button>
-              ) : null}
-              {clearable ? (
-                <button
-                  onClick={() => void clearAll()}
-                  className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3 hover:text-ink"
-                  title="clear all notifications"
-                >
-                  CLEAR
-                </button>
-              ) : null}
-              <button
-                onClick={() => setSoundOn((s) => !s)}
-                className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3 hover:text-ink"
-                title="toggle sound"
-              >
-                {soundOn ? "SOUND ON" : "SOUND OFF"}
+        // Phones and tablets keep the bottom tab bar clear; wide screens have none.
+        <div
+          ref={panel} id={id} role="dialog" aria-labelledby={`${id}-title`} tabIndex={-1}
+          className="fixed inset-x-3 top-[4.5rem] z-modal flex max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-[20px] border border-[color:var(--r2-stroke)] bg-[color:var(--r2-surface)] focus:outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] xl:max-h-[min(640px,calc(100dvh-6rem))]"
+        >
+          <div className="shrink-0 border-b border-[color:var(--r2-edge)] pb-2 pl-4 pr-2 pt-2">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id={`${id}-title`} className="text-[20px] font-semibold leading-[26px] text-ink">Notifications</h2>
+              <button type="button" onClick={close} aria-label="Close notifications" className={ICON_BUTTON}>
+                <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
               </button>
             </div>
+            {unread > 0 || clearable ? (
+              <div className="-ml-2 flex flex-wrap text-[color:var(--r2-action)]">
+                {unread > 0 ? <R2Inline onClick={() => act(() => void markAllRead())}>Mark all read</R2Inline> : null}
+                {clearable ? <R2Inline onClick={() => act(() => void clearAll())}>Clear all</R2Inline> : null}
+              </div>
+            ) : null}
           </div>
-          <div className="max-h-[60vh] overflow-y-auto">
-            {items.length === 0 ? (
-              <p className="px-4 py-6 font-mono text-[12px] text-ink-3">
-                {IS_AGON_DEPLOYMENT ? "Nothing yet. Hires, deliveries and payments land here." : "nothing yet. wins, invites, and training updates land here."}
-              </p>
-            ) : (
-              <ul className="flex flex-col">
-                {items.map((n) => (
-                  <Row
-                    key={n.id}
-                    n={n}
-                    onRead={() => void markRead(n.id)}
-                    onNavigate={() => setOpen(false)}
-                    onAcknowledge={() => void acknowledge(n.id)}
-                  />
-                ))}
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {status === "failed" ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-[15px] leading-[22px] text-ink">
+                {items.length > 0 ? "Could not refresh." : "Notifications did not load."}
+                <R2Inline onClick={() => act(() => void refresh())}>Try again</R2Inline>
+              </div>
+            ) : null}
+            {items.length > 0 ? (
+              <ul>
+                {items.map((n) => <Row key={n.id} n={n} onRead={() => void markRead(n.id)} onLeave={() => setOpen(false)} onAcknowledge={() => acknowledge(n.id)} onDone={() => panel.current?.focus()} />)}
               </ul>
-            )}
+            ) : status !== "failed" ? (
+              <p role="status" className="px-4 py-8 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">
+                {status === "loading" ? "Loading notifications." : IS_AGON_DEPLOYMENT ? "Nothing yet. Hires, deliveries and payments land here." : "Nothing yet. Wins, invites and training updates land here."}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center justify-between border-t border-[color:var(--r2-edge)] px-2 py-1">
+            <R2Inline onClick={() => setSoundOn((s) => !s)}>{soundOn ? "Sound on" : "Sound off"}</R2Inline>
+            {IS_AGON_DEPLOYMENT ? <span onClick={() => setOpen(false)}><R2Inline href="/account#deliveries">Delivery preferences</R2Inline></span> : null}
           </div>
         </div>
       ) : null}
@@ -139,71 +110,48 @@ export function NotificationBell() {
   );
 }
 
-/// An open critical alert stays until its owner acknowledges it, and says so.
-function Acknowledge({ onAcknowledge }: { onAcknowledge: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--hairline)] bg-canvas-2 px-4 pb-3 pl-10">
-      <span className="font-mono text-[10px] text-ink-3">Stays until you acknowledge it.</span>
-      <button type="button" onClick={onAcknowledge} className="min-h-11 font-mono text-[10px] uppercase tracking-[0.12em] text-ink underline underline-offset-4 hover:text-accent">ACKNOWLEDGE</button>
-    </div>
-  );
-}
-
-function Row({ n, onRead, onNavigate, onAcknowledge }: { n: AppNotification; onRead: () => void; onNavigate: () => void; onAcknowledge: () => void }) {
-  const ack = staysUntilAcknowledged(n) ? <Acknowledge onAcknowledge={onAcknowledge} /> : null;
+function Row({ n, onRead, onLeave, onAcknowledge, onDone }: { n: AppNotification; onRead: () => void; onLeave: () => void; onAcknowledge: () => Promise<boolean>; onDone: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const look = noticeLook(n.kind, n.severity);
   const inner = (
-    <div
-      className={`flex gap-3 border-b border-[color:var(--hairline)] px-4 py-3 transition-colors hover:bg-canvas-2 last:border-0 ${
-        n.read ? "" : "bg-canvas-2"
-      }`}
-    >
-      <span aria-hidden className={`mt-0.5 ${n.read ? "text-ink-3" : "text-accent"}`}>{KIND_MARK[n.kind] ?? "■"}</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className={`font-mono text-[12px] ${n.read ? "text-ink-2" : "text-ink"}`}>
-            {n.title}{n.severity ? <span className="ml-2 text-[9px] uppercase tracking-[0.12em] text-accent">{n.severity}</span> : null}
-          </span>
-          <span className="flex-none font-mono text-[10px] text-ink-3">{timeAgo(n.createdAt)}</span>
-        </div>
-        {n.body ? <p className="mt-1 font-mono text-[11px] leading-[1.5] text-ink-2">{n.body}</p> : null}
-      </div>
-    </div>
+    <>
+      <IconTile tone={look.tone}><ExploreIcon name={look.icon} /></IconTile>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-start gap-2">
+          <span className={`min-w-0 flex-1 text-[15px] leading-[21px] text-ink [overflow-wrap:anywhere] ${n.read ? "" : "font-semibold"}`}>{n.title}</span>
+          {n.read ? null : <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[color:var(--r2-action)]"><span className="sr-only">Unread</span></span>}
+        </span>
+        {n.body ? <span className="mt-1 line-clamp-3 text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">{n.body}</span> : null}
+        <span className="mt-1 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">
+          {n.severity === "critical" ? <span className="font-semibold text-[color:var(--r2-error)]">Critical · </span> : null}{timeAgo(n.createdAt, Date.now())}
+        </span>
+      </span>
+    </>
   );
-  if (n.href) {
-    return (
-      <li>
-        <a
-          href={n.href}
-          onClick={() => { onRead(); onNavigate(); }}
-          className="block"
-        >
-          {inner}
-        </a>
-        {ack}
-      </li>
-    );
-  }
-  // No destination, but a click still clears the unread state.
-  return (
-    <li>
-      <button type="button" onClick={onRead} className="block w-full text-left">
-        {inner}
-      </button>
-      {ack}
-    </li>
-  );
-}
+  const cls = "flex w-full items-start gap-3 px-4 py-4 text-left";
+  const press = `${cls} hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--r2-action)]`;
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setFailed(false);
+    if (await onAcknowledge()) return onDone();
+    setFailed(true);
+    setSaving(false);
+  };
 
-function BellGlyph() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path
-        d="M8 2.2c-2 0-3.3 1.5-3.3 3.4 0 2.6-.8 3.5-1.4 4.1-.3.3-.1.8.3.8h8.8c.4 0 .6-.5.3-.8-.6-.6-1.4-1.5-1.4-4.1 0-1.9-1.3-3.4-3.3-3.4Z"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <path d="M6.6 12.6a1.5 1.5 0 0 0 2.8 0" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
+    <li className="border-b border-[color:var(--r2-edge)] last:border-0">
+      {/* A full page load: Home reads the job in the address only when it starts. */}
+      {n.href ? <a href={n.href} onClick={() => { onRead(); onLeave(); }} className={press}>{inner}</a>
+        : n.read ? <div className={cls}>{inner}</div>
+        : <button type="button" onClick={() => { onRead(); onDone(); }} className={press}>{inner}</button>}
+      {staysUntilAcknowledged(n) ? (
+        <div className="flex flex-wrap items-center justify-between pb-2 pl-[72px] text-[13px] leading-[18px]">
+          {failed ? <span role="alert" className="text-[color:var(--r2-error)]">That did not save. Try again.</span> : <span className="text-[color:var(--r2-muted)]">Stays until you acknowledge it.</span>}
+          <span className="-ml-2"><R2Inline onClick={() => void save()}>{saving ? "Saving" : "Acknowledge"}</R2Inline></span>
+        </div>
+      ) : null}
+    </li>
   );
 }

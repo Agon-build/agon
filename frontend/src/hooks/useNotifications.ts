@@ -23,6 +23,7 @@ export function useNotifications() {
   const { isSignedIn } = useOperatorAddress();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const seenIds = useRef<Set<number>>(new Set());
   const itemsRef = useRef<AppNotification[]>([]);
   const primed = useRef(false);
@@ -37,6 +38,9 @@ export function useNotifications() {
   const refresh = useCallback(async () => {
     if (!isSignedIn) return;
     const feed = await fetchNotifications();
+    // A failed read keeps the last feed on screen.
+    if (!feed) { setStatus("failed"); return; }
+    setStatus("ready");
     setItems(feed.items);
     setUnread(feed.unread);
 
@@ -59,6 +63,7 @@ export function useNotifications() {
     if (!isSignedIn) {
       setItems([]);
       setUnread(0);
+      setStatus("loading");
       seenIds.current.clear();
       primed.current = false;
       return;
@@ -94,15 +99,16 @@ export function useNotifications() {
   }, []);
 
   const acknowledge = useCallback(async (id: number) => {
-    if (!(await acknowledgeNotification(id))) return;
+    if (!(await acknowledgeNotification(id))) return false;
     const target = itemsRef.current.find((n) => n.id === id);
     setItems((prev) => prev.filter((n) => n.id !== id));
     if (target && !target.read) setUnread((u) => Math.max(0, u - 1));
+    return true;
   }, []);
 
   const setSound = useCallback((on: boolean) => {
     soundOn.current = on;
   }, []);
 
-  return { items, unread, refresh, markRead, markAllRead, clearAll, acknowledge, setSound, isSignedIn };
+  return { items, unread, status, refresh, markRead, markAllRead, clearAll, acknowledge, setSound, isSignedIn };
 }

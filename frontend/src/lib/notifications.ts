@@ -36,13 +36,14 @@ export interface NotificationFeed {
   items: AppNotification[];
 }
 
-export async function fetchNotifications(): Promise<NotificationFeed> {
+/// Null when the feed could not be read, so a failure is never shown as an empty feed.
+export async function fetchNotifications(): Promise<NotificationFeed | null> {
   try {
     const res = await fetch(`${AUTH_URL}/notifications`, { credentials: "include" });
-    if (!res.ok) return { unread: 0, items: [] };
+    if (!res.ok) return null;
     return (await res.json()) as NotificationFeed;
   } catch {
-    return { unread: 0, items: [] };
+    return null;
   }
 }
 

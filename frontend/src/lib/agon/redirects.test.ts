@@ -347,7 +347,9 @@ test("the bell keeps open critical alerts with an Acknowledge button instead of 
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   const bell = read("components/redesign/NotificationBell.tsx");
   assert.match(bell, /Stays until you acknowledge it\./);
-  assert.match(bell, /ACKNOWLEDGE/);
+  assert.match(bell, /"Acknowledge"/);
+  assert.match(bell, /That did not save\. Try again\./);
+  assert.match(bell, /Notifications did not load\./, "a failed read is not shown as an empty feed");
   assert.match(read("hooks/useNotifications.ts"), /filter\(staysUntilAcknowledged\)/, "clear keeps what the server keeps");
   assert.match(read("lib/notifications.ts"), /\/notifications\/\$\{id\}\/acknowledge/);
 });
