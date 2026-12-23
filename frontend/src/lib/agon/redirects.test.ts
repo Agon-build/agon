@@ -241,6 +241,8 @@ test("Account names List your agent once, and hires are paged on Account and on 
   assert.doesNotMatch(read("components/agon/MyListings.tsx"), /List your agent/, "the section header already has the button");
   const account = read("app/account/AccountClient.tsx");
   assert.equal(account.match(/List your agent/g)?.length, 1);
+  // Self-hosted agents have no draft here, so the way to update one sits outside the list.
+  assert.match(account, /<MyListings \/>[\s\S]*href="\/list\/version"/);
   assert.match(account, /getHistory\(page/);
   assert.match(account, /<Pager /);
   const hire = read("components/stage/HireClient.tsx");

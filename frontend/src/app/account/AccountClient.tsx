@@ -174,6 +174,7 @@ function Listings() {
       <MyListings />
       <div className="mt-10 grid gap-2">
         <R2Button href="/list">Add a listing <Arrow /></R2Button>
+        <R2Button variant="text" href="/list/version">Update a self-hosted agent</R2Button>
         <R2Button variant="text" href="/docs#listing">Read listing requirements</R2Button>
       </div>
     </>
