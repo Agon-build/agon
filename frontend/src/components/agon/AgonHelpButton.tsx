@@ -1,20 +1,20 @@
 import Link from "next/link";
 
+/// Opens the help page from any Agon screen. It sits above the tab bar and under the header's
+/// menus; the word shows only where the page leaves room beside it. Phones do not get it.
 export function AgonHelpButton() {
   return (
     <Link
       href="/support"
-      aria-label="Open AGON help"
-      className="fixed bottom-20 right-4 z-40 hidden min-h-11 sm:inline-flex xl:bottom-6 items-center gap-2 border border-[color:var(--hairline-strong)] bg-canvas px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink shadow-[4px_4px_0_var(--hairline)] transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:right-6"
+      aria-label="Agon help"
+      className="r2-press fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-10 hidden h-12 min-w-12 sm:inline-flex sm:right-6 xl:bottom-6 items-center justify-center gap-2 rounded-full border border-[color:var(--r2-stroke)] bg-[color:var(--r2-surface)] text-[15px] font-semibold text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--r2-surface)] min-[1600px]:px-4"
     >
-      <span aria-hidden="true" className="grid h-6 w-6 place-items-center border border-current">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="1.8">
-          <circle cx="12" cy="12" r="8" />
-          <path d="M9.7 9.2a2.5 2.5 0 1 1 4.05 1.95c-1.2.9-1.75 1.35-1.75 2.85" />
-          <path d="M12 16.9h.01" strokeLinecap="round" />
-        </svg>
-      </span>
-      <span className="hidden sm:inline">Help</span>
+      <svg aria-hidden viewBox="0 0 24 24" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.6 9.3a2.5 2.5 0 1 1 4 2c-1.1.8-1.6 1.3-1.6 2.5" />
+        <path d="M12 16.8h.01" strokeWidth="2.2" />
+      </svg>
+      <span className="hidden min-[1600px]:inline">Help</span>
     </Link>
   );
 }
