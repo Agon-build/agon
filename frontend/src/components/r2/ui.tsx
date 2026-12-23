@@ -22,7 +22,7 @@ export function R2Page({ title, subtitle, back, tag, children, wide = false, tit
         ) : <span />}
         {tag ? <span className="text-right text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{tag}</span> : null}
       </div>
-      <h1 id={titleId} tabIndex={-1} className="mt-4 text-balance focus:outline-none text-[32px] font-bold leading-[36px] tracking-[-0.01em] text-ink">{title}</h1>
+      <h1 id={titleId} tabIndex={-1} className="mt-4 text-balance break-words focus:outline-none text-[32px] font-bold leading-[36px] tracking-[-0.01em] text-ink">{title}</h1>
       {subtitle ? <p className="mt-2 text-[16px] leading-[22px] text-[color:var(--r2-muted)]">{subtitle}</p> : null}
       <div className="mt-6">{children}</div>
     </div>
@@ -95,7 +95,7 @@ export function R2Row({ href, onClick, icon, tone, title, detail, trailing, disa
 export function R2Notice({ tone, title, children, role }: { tone: Tone; title: string; children: ReactNode; role?: "status" | "alert" }) {
   return (
     <div role={role} className="rounded-[20px] p-5" style={{ background: TONE[tone].surface }}>
-      <p className="text-[16px] font-semibold leading-[22px]" style={{ color: TONE[tone].ink }}>{title}</p>
+      <p className="text-[16px] font-semibold leading-[22px]" style={{ color: tone === "waiting" ? "var(--ink)" : TONE[tone].ink }}>{title}</p>
       <div className="mt-2 text-[15px] leading-[22px] text-ink">{children}</div>
     </div>
   );

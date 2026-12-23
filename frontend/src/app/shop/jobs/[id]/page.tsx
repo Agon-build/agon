@@ -110,7 +110,7 @@ export default function JobPage() {
           </R2Notice>
         </div>
         <div className="mt-10 grid gap-2">
-          <R2Button href="/support">Contact support <Arrow /></R2Button>
+          <R2Button href={`/support?ref=${encodeURIComponent(id)}`}>Contact support <Arrow /></R2Button>
           <R2Button variant="text" href="/work">Go to My work</R2Button>
         </div>
       </ShopFrame>
@@ -223,7 +223,7 @@ export default function JobPage() {
           {screen.notice ? <div className="mt-8"><R2Notice tone={screen.notice.tone} title={screen.notice.title} role={screen.notice.tone === "error" ? "alert" : undefined}>{screen.notice.body}</R2Notice></div> : null}
           {failure}
           <div className="mt-10 grid gap-2">
-            <Primary k={screen.key} reload={() => void load()} />
+            <Primary k={screen.key} id={id} reload={() => void load()} />
             <R2Button variant="text" href="/work">Back</R2Button>
           </div>
         </>
@@ -233,13 +233,13 @@ export default function JobPage() {
 }
 
 /// The main button each waiting or finished screen carries in its frame.
-function Primary({ k, reload }: { k: string; reload: () => void }) {
+function Primary({ k, id, reload }: { k: string; id: string; reload: () => void }) {
   switch (k) {
     case "working": return <R2Button onClick={reload}>Check delivery <Arrow /></R2Button>;
     case "making-sample":
     case "holding": return <R2Button onClick={reload}>Check again <Arrow /></R2Button>;
     case "refund-pending": return <R2Button onClick={reload}>Check refund status <Arrow /></R2Button>;
-    case "dispute": return <R2Button href="/support">Get help <Arrow /></R2Button>;
+    case "dispute": return <R2Button href={`/support?ref=${encodeURIComponent(id)}`}>Get help <Arrow /></R2Button>;
     case "refunded": return <R2Button href="/shop/balance">View shop balance <Arrow /></R2Button>;
     case "failed":
     case "not-paid": return <R2Button href="/shop">Back to services <Arrow /></R2Button>;

@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { authorLabel, cleanReference, formProblems, MESSAGE_LIMIT, statusView, supportTrouble, withReference } from "./support-r2.ts";
+
+test("every ticket status reads as a sentence, and only a closed one stops replies", () => {
+  // The statuses in backend/src/support/routes.ts.
+  for (const s of ["ai_triage", "open", "in_progress", "waiting_user", "resolved", "closed"]) {
+    const v = statusView(s);
+    assert.match(v.text, /\.$/, s);
+    assert.equal(v.open, s !== "closed", s);
+  }
+});
+
+test("the form names what is wrong before anything is sent", () => {
+  assert.deepEqual(formProblems({ email: "a@b.co", subject: "Late", message: "ok" }), {});
+  assert.deepEqual(Object.keys(formProblems({ email: "a@b", subject: " hi ", message: " " })), ["email", "subject", "message"]);
+});
+
+test("a reference is added once, fits the limit, and odd values are dropped", () => {
+  assert.equal(cleanReference("0xabc123"), "0xabc123");
+  assert.equal(cleanReference("<script>"), null);
+  assert.equal(cleanReference(null), null);
+  assert.equal(withReference(" No answer ", "0xabc123"), "No answer\n\nReference: 0xabc123");
+  assert.equal(withReference("0xabc123 failed", "0xabc123"), "0xabc123 failed");
+  const long = withReference("x".repeat(MESSAGE_LIMIT), "0xabc123");
+  assert.equal(long.length, MESSAGE_LIMIT);
+  assert.ok(long.endsWith("0xabc123"));
+});
+
+test("failures read in plain words", () => {
+  assert.equal(supportTrouble(new Error("ticket not found")).gone, true);
+  assert.match(supportTrouble(new Error("too many messages; try again later")).text, /Wait an hour/);
+  assert.match(supportTrouble(new TypeError("Failed to fetch")).text, /connection/);
+});
+
+test("each message says who wrote it", () => {
+  assert.equal(authorLabel({ authorType: "assistant", authorName: "AGON guide" }), "Agon guide");
+  assert.equal(authorLabel({ authorType: "staff", authorName: "Ada" }), "Ada, Agon team");
+});
+
+test("signed-out visitors can reach help on a phone, where the floating button is hidden", () => {
+  const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+  assert.match(read("app/agents/page.tsx"), /href="\/support"/);
+  assert.match(read("components/r2/SignInFlow.tsx"), /href="\/support"/);
+});

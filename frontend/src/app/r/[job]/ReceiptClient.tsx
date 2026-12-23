@@ -69,7 +69,7 @@ export function ReceiptClient() {
         {money?.feeOwed ? <p className="mt-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">The Agon fee has not left your wallet yet.</p> : null}
 
         <div className="mt-6">
-          <R2Row href="/support" icon={<BookIcon />} title="Get help" detail="Include the job number below" />
+          <R2Row href={`/support?topic=payment&ref=${encodeURIComponent(live.jobId)}`} icon={<BookIcon />} title="Get help" detail="Your job number is added for you" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <span className="text-[13px] text-[color:var(--r2-muted)]">Job <span className="r2-num break-all">{shortHash(live.jobId)}</span></span>

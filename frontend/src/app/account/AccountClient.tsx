@@ -160,7 +160,7 @@ function Help() {
     <>
       <R2Notice tone="waiting" title="Waiting for an answer?">Open My work to check the payment and find your receipt. Avoid paying twice.</R2Notice>
       <div className="mt-6">
-        <R2Row href="/support" tone="ok" icon={<AccountIcon name="receipt" />} title="Payment issue" detail="Get help with a receipt" />
+        <R2Row href="/support?topic=payment" tone="ok" icon={<AccountIcon name="receipt" />} title="Payment issue" detail="Get help with a receipt" />
         <R2Row href="/docs" tone="evidence" icon={<AccountIcon name="book" />} title="How Agon works" detail="Read the guides" />
       </div>
       <div className="mt-10"><R2Button href="/work">Open My work <Arrow /></R2Button></div>

@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 /// Opens the help page from any Agon screen. It sits above the tab bar and under the header's
-/// menus; the word shows only where the page leaves room beside it. Phones do not get it.
+/// menus; the word shows only where the page leaves room beside it. Phones do not get it,
+/// and neither does the help page itself.
 export function AgonHelpButton() {
+  if (usePathname() === "/support") return null;
   return (
     <Link
       href="/support"

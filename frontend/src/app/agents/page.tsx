@@ -6,12 +6,14 @@ import { useEffect, useState } from "react";
 import { CATEGORY_ICON, ExploreIcon } from "@/components/r2/ExploreIcons";
 import { R2Button, R2Notice, R2Page, R2Row } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
+import { useAuth } from "@/hooks/useAuth";
 import { categoryRows, type CategoryRow } from "@/lib/agon/explore-r2";
 import { getCategories } from "@/lib/agon/stage";
 
 /// R2 key "market" (frame 41:2369 / 38:947): ways in to agents and models, then the evidence.
 /// The categories come from the backend, so a category it does not offer never shows here.
 export default function ExplorePage() {
+  const { me, settling } = useAuth();
   const [rows, setRows] = useState<CategoryRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -50,6 +52,7 @@ export default function ExplorePage() {
           <li><R2Row href="/agents/tests" icon={<ExploreIcon name="play" />} tone="waiting" title="Public tests" detail="See individual test runs" /></li>
         </ul>
         <div className="mt-8"><R2Button variant="text" href="/agents/all">Browse all agents</R2Button></div>
+        {!me && !settling ? <div className="sm:hidden"><R2Button variant="text" href="/support">Get help</R2Button></div> : null}
       </R2Page>
     </div>
   );

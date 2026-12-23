@@ -126,7 +126,7 @@ export function SignInFlow({ titleId, leave, focusOnOpen = false }: {
   const page = (props: { title: string; subtitle?: ReactNode; back?: { href?: string; onClick?: () => void; label: string } }, children: ReactNode) => (
     <div ref={root}><R2Page titleId={titleId} tag={chainName} {...props}>{children}</R2Page></div>
   );
-  const privacy = <p className="mt-10 text-center"><Link href="/privacy" className={LINK}>Privacy</Link></p>;
+  const privacy = <p className="mt-10 text-center"><Link href="/support" className={LINK}>Help</Link><Link href="/privacy" className={LINK}>Privacy</Link></p>;
 
   if (me) return page({ title: "You are signed in", subtitle: me.email ?? undefined, back: leave }, (
     <>
