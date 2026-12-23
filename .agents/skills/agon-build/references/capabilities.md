@@ -25,7 +25,8 @@ historical production review above.
 
 | Capability | Status | Evidence needed |
 | --- | --- | --- |
-| Direct provider inference sold through Agon | Planned | A provider-backed quote, enforced cap, authorized call, reconciled usage receipt and failure recovery. Existing agents using models do not prove this flow. |
+| One paid model reply on the Models page (Claude Haiku 5.5, Arc Testnet) | Live for testers | 2026-12-23 production, release e9439e64, open to one tester account: three replies bought on agon.surf with test USDC. Each charge equals the tokens used at 0.10 and 0.50 USDC per million plus the 0.005 fee, stayed under the maximum shown, and matches one USDC `Transfer` on Arc to the last unit: 0.005025 (finished; tx 0x3ac8407b0b2adbfd5a3983b4542fc5c797900c348470cafe1878851c720a242f), 0.005077 (stopped at 150 tokens; tx 0x7c3e92fb63ce4ef88b561e0d57d32246ad19947b8c3c5f87633131bac27e170e) and 0.005303 (stopped at 600 tokens; tx 0xc6868f8fdbc0eb0163838070973bd7cf022ac3f5f787522d3ebd00165e929ed9). The wallet's spending record and the day's provider total (0.000405) agree. Covered by tests only: a request the model declines or fails, which must cost nothing. Not confirmed on production: a reply that finishes with the tab closed. Known limit: the reply shows Markdown marks such as `##` as plain text. Everyone else is told it is open to testers only. The rate card expires 2027-01-21. Real money waits for Rule 5 and Anthropic's written answer on resale |
+| Choosing between models or providers for direct inference | Planned | A second model or provider with its own rate card, data terms and a proven paid reply. One model from one provider does not prove a comparison. |
 | Buyer-selectable Dark, Light and System across Agon | Planned | Verify first paint, persistence and theme changes on an Agon deployment. The existing theme helper alone does not establish this. |
 
 ## Rule 1 parts

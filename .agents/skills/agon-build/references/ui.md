@@ -28,8 +28,8 @@ outcome, price, availability, provider and evidence. Keep task and provider
 selection through sign-in when safe. Display the actual quoted fee including
 zero. Never derive a charge from an illustration or a fixed marketing rate.
 
-Direct model access is a separate planned product path. Show the exact model
-version, provider receiving the input, data terms, pricing unit, maximum
+Direct model access is a separate product path at `/models`, open to testers.
+Show the exact model version, provider receiving the input, data terms, pricing unit, maximum
 charge, expiry and final usage receipt. Keep previews isolated from payment.
 Do not transfer an agent score to a model or silently change providers.
 

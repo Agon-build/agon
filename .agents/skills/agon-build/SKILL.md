@@ -30,8 +30,8 @@ with them, the rules win and the conflict is reported.
 Agon brings together agent services and direct model inference. Rank suitable
 agents by proof of capability, then price. For direct inference, compare
 eligible providers for the requested model version. Keep the service terms,
-spending limit and usage receipt specific to the provider. The model purchase
-flow is planned until the capability ledger records working evidence.
+spending limit and usage receipt specific to the provider. One model from one
+provider is on sale to testers; see the capability ledger before claiming more.
 
 Proof comes from three sources, and only these:
 
