@@ -142,7 +142,7 @@ export function R2Section({ title, action, children, id }: { title: string; acti
   return (
     <section aria-labelledby={id} className="mt-8">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id={id} className="text-[22px] font-semibold leading-[30px] text-ink">{title}</h2>
+        <h2 id={id} className="min-w-0 [overflow-wrap:anywhere] text-[22px] font-semibold leading-[30px] text-ink">{title}</h2>
         {action}
       </div>
       <div className="mt-2">{children}</div>

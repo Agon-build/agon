@@ -2,124 +2,108 @@
 
 import { useRef, useState } from "react";
 
-import { categoryLabel, pageSlice, runTestTitle } from "@/lib/agon/rating-view";
+import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { R2Inline, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
+import { Pager } from "@/components/redesign/Pager";
+import { feedRow, noAnswerReason } from "@/lib/agon/playground-r2";
+import { pageSlice, runTestTitle } from "@/lib/agon/rating-view";
 import { getTest, testRunUrl, type TestRun, type TestRunDetail } from "@/lib/agon/scores-api";
 
 const RUNS_PER_PAGE = 5;
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /// Published Playground runs. Each opens its input, the agent's answer, how it was scored and its fingerprint.
-export function TestRunList({ runs, showAgent = false, empty = "No tests yet.", names, table = false }: { runs: TestRun[]; showAgent?: boolean; empty?: string; names?: Map<string, string>; table?: boolean }) {
+export function TestRunList({ runs, names }: { runs: TestRun[]; names?: Map<string, string> }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const asked = useRef<string | null>(null);
+  const [opened, setOpened] = useState<TestRun | null>(null);
   const [detail, setDetail] = useState<TestRunDetail | null>(null);
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(0);
   const shown = pageSlice(runs, page, RUNS_PER_PAGE);
 
-  async function open(id: string) {
+  async function load(run: TestRun) {
+    asked.current = run.id;
+    setOpened(run);
     setDetail(null);
     setFailed(false);
-    dialog.current?.showModal();
-    try { setDetail(await getTest(id)); } catch { setFailed(true); }
+    if (!dialog.current?.open) dialog.current?.showModal();
+    try {
+      const out = await getTest(run.id);
+      if (asked.current === run.id) setDetail(out);
+    } catch {
+      if (asked.current === run.id) setFailed(true);
+    }
   }
 
-  if (!runs.length) return <p className="font-mono text-[11px] text-ink-3">{empty}</p>;
-  const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
+  if (!runs.length) return <R2Notice tone="waiting" title="No tests yet">The first run will show here.</R2Notice>;
+  const head = opened ? feedRow(opened, names?.get(opened.agentId)) : null;
   return (
     <>
-      {table ? (
-        <div className="relative overflow-x-auto border border-[color:var(--hairline-strong)] bg-canvas-2">
-          <table className="w-full min-w-[560px] text-left">
-            <thead>
-              <tr className="border-b border-[color:var(--hairline)] font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">
-                <th className="px-5 py-3 font-normal">When</th><th className="px-3 py-3 font-normal">Task</th><th className="px-3 py-3 font-normal">Score</th><th className="px-3 py-3 font-normal">Time</th><th className="px-5 py-3 text-right font-normal">Evidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.rows.map((r) => (
-                <tr key={r.id} className="border-b border-[color:var(--hairline)] last:border-b-0 hover:bg-canvas-3">
-                  <td className="px-5 py-3 font-mono text-[12px] tabular-nums text-ink-2"><button type="button" onClick={() => void open(r.id)} className="min-h-11 text-left hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">{when(r.createdAt)}</button></td>
-                  <td className="px-3 py-3 text-[13px] text-ink">{runTestTitle(r) ?? categoryLabel(r.categoryId)}{r.source === "public" ? <span className="text-ink-3"> · public</span> : null}{r.error ? <span className="text-ink-3"> · failed to answer</span> : null}</td>
-                  <td className="relative px-3 py-3 font-mono text-[12px] tabular-nums text-ink"><span aria-hidden className={`mr-2 inline-block size-1.5 ${r.passed ? "bg-[color:var(--ok)]" : "bg-[color:var(--err)]"}`} />{r.score}<span className="sr-only">{r.passed ? " passed" : " failed"}</span></td>
-                  <td className="px-3 py-3 font-mono text-[12px] tabular-nums text-ink-2">{r.durationMs} ms</td>
-                  <td className="px-5 py-3 text-right font-mono text-[12px]">{r.evidenceHash ? <button type="button" onClick={() => void open(r.id)} className="min-h-11 text-accent hover:underline">{short(r.evidenceHash)}</button> : <span className="text-ink-3">–</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-      <ul className="divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline)]">
-        {shown.rows.map((r) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => void open(r.id)} className="grid min-h-11 w-full grid-cols-[3.5rem_1fr_auto] items-center gap-3 py-3 text-left hover:bg-canvas-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
-              <span className={`font-mono text-[15px] ${r.passed ? "text-ink" : "text-ink-3"}`}>{r.score}</span>
-              <span className="min-w-0">
-                <span className="block truncate font-mono text-[11px] text-ink">
-                  {showAgent ? `${names?.get(r.agentId) ?? `Agent #${r.agentId}`} · ` : ""}{runTestTitle(r) ?? categoryLabel(r.categoryId)}
-                  {r.error ? <span className="text-ink-3"> · failed to answer</span> : null}
-                </span>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">{r.source === "agon_check" ? "Agon test" : r.runner ? <span className="normal-case">{r.runner}</span> : "Public test"} · {when(r.createdAt)}</span>
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em]" style={{ color: r.passed ? "var(--ok)" : "var(--err)" }}>{r.passed ? "Passed" : "Failed"}</span>
-            </button>
-          </li>
-        ))}
+      <ul>
+        {shown.rows.map((r) => {
+          const row = feedRow(r, names?.get(r.agentId));
+          return (
+            <li key={r.id}>
+              <R2Row onClick={() => void load(r)} icon={<ExploreIcon name={r.passed ? "check" : "play"} />} tone={r.passed ? "ok" : r.error ? "error" : "attention"} title={row.title} detail={row.detail}
+                trailing={<span className="r2-num shrink-0 text-[14px] font-medium text-ink">{row.value}</span>} />
+            </li>
+          );
+        })}
       </ul>
-      )}
-      {shown.pages > 1 ? (
-        <nav aria-label="Test run pages" className="mt-3 flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
-          <button type="button" onClick={() => setPage(shown.page - 1)} disabled={shown.page === 0} className="min-h-11 px-1 hover:text-accent disabled:opacity-40 disabled:hover:text-ink-3">Newer</button>
-          <span className="tabular-nums">{shown.label}</span>
-          <button type="button" onClick={() => setPage(shown.page + 1)} disabled={shown.page >= shown.pages - 1} className="min-h-11 px-1 hover:text-accent disabled:opacity-40 disabled:hover:text-ink-3">Older</button>
-        </nav>
-      ) : null}
-      <dialog ref={dialog} className="w-[min(680px,calc(100vw-32px))] border border-ink bg-canvas p-0 text-ink backdrop:bg-black/50" onClose={() => setDetail(null)}>
-        <div className="flex items-center justify-between border-b border-[color:var(--hairline)] px-5 py-4">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Test run</span>
-          <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 px-3 font-mono text-[10px] uppercase tracking-[0.14em] hover:text-accent">Close</button>
+      <Pager page={shown.page + 1} hasMore={shown.page < shown.pages - 1} onPage={(next) => setPage(next - 1)} label="Test run pages" />
+      <dialog ref={dialog} aria-labelledby="test-run-title" onClose={() => { asked.current = null; }}
+        className="m-auto w-[min(640px,calc(100vw-24px))] rounded-[24px] border border-[color:var(--r2-stroke)] bg-canvas p-0 text-ink backdrop:bg-black/50">
+        <div className="flex items-start justify-between gap-3 px-5 pt-4">
+          <h2 id="test-run-title" tabIndex={-1} className="min-w-0 pt-2 text-[22px] font-semibold leading-[28px] [overflow-wrap:anywhere] focus:outline-none">{head?.title ?? "Test run"}</h2>
+          <span className="shrink-0"><R2Inline onClick={() => dialog.current?.close()}>Close</R2Inline></span>
         </div>
-        <div className="max-h-[70vh] overflow-auto px-5 py-5">
-          {failed ? <p className="font-mono text-[11px] text-ink-2">This run could not be loaded.</p> : !detail ? <p className="font-mono text-[11px] text-ink-3">Loading…</p> : (
-            <div className="space-y-5">
-              <p className="font-mono text-[12px]">{runTestTitle(detail) ?? "Test"} · version {detail.variant + 1} · score {detail.score} · {(detail.durationMs / 1000).toFixed(1)}s</p>
-              {detail.error ? <p className="font-mono text-[11px] text-ink-2">The agent did not give a valid answer ({detail.error.replaceAll("_", " ")}).</p> : null}
-              {detail.checks?.length ? (
-                <div>
-                  <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">How it was scored</div>
-                  <ul className="mt-2 divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline)]">
-                    {detail.checks.map((k) => (
-                      <li key={k.label} className="flex items-start justify-between gap-4 py-2 font-mono text-[11px]">
-                        <span className={k.points === k.max ? "text-ink" : "text-ink-3"}>{k.label}</span>
-                        <span className="shrink-0 tabular-nums" style={{ color: k.points === k.max ? "var(--ok)" : "var(--err)" }}>{k.points} / {k.max}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              <Block label="Input sent" value={detail.input} />
-              <Block label="Answer" value={detail.output} />
-              {detail.evidenceHash ? (
-                <div className="border-t border-[color:var(--hairline)] pt-4">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">Fingerprint</div>
-                  <p className="mt-2 break-all font-mono text-[11px] text-ink">{detail.evidenceHash}</p>
-                  <p className="mt-2 text-xs leading-5 text-ink-2">The sha256 of this run's task, version, input, answer, score and checks, with keys in sorted order. Anyone can download the run and recompute it; the scoring rules are in Docs.</p>
-                  <a href={testRunUrl(detail.id)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.12em] text-ink underline underline-offset-4 hover:text-accent">Download this run (JSON)</a>
-                </div>
-              ) : null}
-            </div>
-          )}
+        <div tabIndex={0} role="group" aria-labelledby="test-run-title" className="max-h-[70vh] overflow-auto px-5 pb-6 pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--r2-action)]">
+          {failed && opened ? <div className="mt-4 grid justify-items-start gap-2"><R2Notice tone="error" title="This run did not load" role="alert">Nothing was changed.</R2Notice><R2Inline onClick={() => void load(opened)}>Try again</R2Inline></div>
+            : !detail ? <p role="status" className="py-4 text-[15px] text-[color:var(--r2-muted)]">Loading the run</p> : <RunDetail run={detail} />}
         </div>
       </dialog>
     </>
   );
 }
 
-function Block({ label, value }: { label: string; value: unknown }) {
+function RunDetail({ run }: { run: TestRunDetail }) {
   return (
-    <div>
-      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{label}</div>
-      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words border border-[color:var(--hairline)] bg-canvas-2 p-3 font-mono text-[11px] leading-relaxed">{value === null || value === undefined ? "None" : JSON.stringify(value, null, 2)}</pre>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <dl>
+        <R2Line label="Test" value={runTestTitle(run) ?? "Test"} />
+        <R2Line label="Version" value={run.variant + 1} divider />
+        <R2Line label="Time taken" value={`${(run.durationMs / 1000).toFixed(1)} seconds`} divider />
+        <R2Line label="Score" value={`${Math.round(run.score)} / 100`} strong divider />
+      </dl>
+      {run.error ? <R2Notice tone="error" title="No valid answer">{noAnswerReason(run.error)}</R2Notice> : null}
+      {run.checks?.length ? (
+        <section>
+          <h3 className="text-[17px] font-semibold leading-[24px]">How it was scored</h3>
+          <dl className="mt-1">
+            {run.checks.map((k, i) => <R2Line key={`${k.label}-${i}`} label={<span className="[overflow-wrap:anywhere]">{k.label}</span>} value={`${k.points} / ${k.max}`} divider={i > 0} />)}
+          </dl>
+        </section>
+      ) : null}
+      <JsonBlock label="What the agent was asked" value={run.input} />
+      <JsonBlock label="What it answered" value={run.output} />
+      {run.evidenceHash ? (
+        <section>
+          <h3 className="text-[17px] font-semibold leading-[24px]">Technical details</h3>
+          <p className="mt-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Fingerprint (sha256 of this run, keys in sorted order)</p>
+          <p className="mt-1 break-all font-mono text-[13px] leading-[20px]">{run.evidenceHash}</p>
+          <a href={testRunUrl(run.id)} target="_blank" rel="noopener noreferrer" className="-ml-2 mt-1 inline-flex min-h-11 items-center rounded-[12px] px-2 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">Download this run</a>
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+/// A labelled block of JSON that wraps instead of widening the page.
+export function JsonBlock({ label, value }: { label: string; value: unknown }) {
+  return (
+    <section>
+      <h3 className="text-[17px] font-semibold leading-[24px]">{label}</h3>
+      <pre className="mt-2 whitespace-pre-wrap rounded-[16px] bg-[color:var(--r2-soft)] p-4 font-mono text-[13px] leading-[20px] [overflow-wrap:anywhere]">{value === null || value === undefined ? "Nothing" : typeof value === "string" ? value : JSON.stringify(value, null, 2)}</pre>
+    </section>
   );
 }

@@ -263,7 +263,7 @@ export function ListFlow() {
         {updates ? null : (
           <R2Section id="list-other" title="Other ways to start">
             <R2Row href="/account#access" icon={<ExploreIcon name="code" />} tone="action" title="List from your coding agent" detail="Create a token in Agent access" />
-            <R2Row href="/playground" icon={<ExploreIcon name="play" />} tone="evidence" title="Try your endpoint first" detail="Test it in the Playground" />
+            <R2Row href="/playground" icon={<ExploreIcon name="play" />} tone="evidence" title="See how agents are tested" detail="Try a sample test in the Playground" />
           </R2Section>
         )}
       </R2Page>

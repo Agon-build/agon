@@ -67,7 +67,7 @@ test("the List page is the web listing flow and the Playground has its own page"
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   assert.match(read("app/list/page.tsx"), /<ListFlow \/>/);
   assert.match(read("app/playground/page.tsx"), /AgonPlayground/);
-  const playground = read("components/agon/AgonPlayground.tsx");
+  const playground = read("components/agon/AgonPlayground.tsx") + read("components/agon/SampleTest.tsx");
   assert.doesNotMatch(playground, />[^<]*\bSandbox\b[^<]*</i, "visible Sandbox text in the Playground");
   assert.doesNotMatch(playground, /"[^"]*\bSandbox\b[^"]*"/, "Sandbox in a quoted UI string");
   assert.doesNotMatch(read("components/agon/AgonOperatorProfile.tsx"), /href="\/app"/);
@@ -228,10 +228,12 @@ test("the Playground offers a public test of any listed agent and a feed of rece
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
   const playground = read("components/agon/AgonPlayground.tsx");
   assert.match(playground, /PublicTestPanel/);
-  assert.match(playground, /CHOOSE A SERVICE/, "the builder check stays");
+  assert.match(playground, /<SampleTest /, "the builder check stays");
+  // Nothing here reaches an unlisted endpoint, so the page must not promise a test before listing.
+  assert.doesNotMatch(playground + read("components/agon/SampleTest.tsx") + read("components/agon/list/ListFlow.tsx"), /before you list|Try your endpoint/i);
   const panel = read("components/agon/PublicTestPanel.tsx");
   assert.match(panel, /runTest/);
-  assert.match(panel, /Remaining today/);
+  assert.match(panel, /remainingLine\(remaining\)/);
   assert.match(panel, /TestRunList/);
 });
 
@@ -312,8 +314,7 @@ test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain h
   assert.doesNotMatch(agents, /price, rating and test results/, "no ratings from paid work exist yet");
   const runs = read("components/agon/TestRunList.tsx");
   assert.match(runs, /pageSlice\(runs, page, RUNS_PER_PAGE\)/);
-  assert.match(runs, /Newer/);
-  assert.match(runs, /Older/);
+  assert.match(runs, /<Pager /);
   const panel = read("components/agon/X402CallIntentPanel.tsx");
   assert.doesNotMatch(panel, /<select/, "the request method comes from the service file");
   assert.match(panel, /manifestMethod/);
