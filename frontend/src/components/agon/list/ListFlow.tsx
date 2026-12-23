@@ -1,56 +1,41 @@
 "use client";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { ListingCard } from "@/components/agon/ListingCard";
-import { LoginButton } from "@/components/pengu/LoginButton";
-import { TagButton } from "@/components/redesign/TagButton";
+import { AreaField, SelectField, TextField } from "@/components/agon/list/ListFields";
+import { AccountIcon } from "@/components/r2/AccountIcons";
+import { ExploreIcon, LISTING_ICON } from "@/components/r2/ExploreIcons";
+import { Arrow, R2Button, R2Copy, R2Line, R2Notice, R2Page, R2Row, R2Section, type Tone } from "@/components/r2/ui";
 import { sendErrorText, useUsdcSend } from "@/components/stage/useUsdcSend";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
 import { useHydrated } from "@/hooks/useHydrated";
-import { advancePublishing, approvePublishing, createDraft, getDraft, getListingDraft, runChecks, setupPublishing, type CheckResult, type PublishingResult } from "@/lib/agon/builder-api";
+import { advancePublishing, approvePublishing, createDraft, getDraft, getListingDraft, runChecks, setupPublishing, type CheckResult, type ListingCheckRow, type PublishingResult } from "@/lib/agon/builder-api";
 import { AGON_CATEGORIES } from "@/lib/agon/catalog";
 import { getListing } from "@/lib/agon/client";
-import { EMPTY_FORM, FEE_ATOMIC, LIVE_MAX_FAILURES, afterLiveAttempt, draftFromForm, feeLanding, formFromDraft, liveOutcome, missingFee, stepAfterError, stepFor, timeline, validateForm, type DraftForm, type FlowStep } from "@/lib/agon/listing-flow";
+import { EMPTY_FORM, LIVE_MAX_FAILURES, afterLiveAttempt, checksNotice, draftFromForm, feeDue, feeLanding, formFromDraft, liveOutcome, stepAfterError, stepFor, timeline, validateForm, walletShort, type DraftForm, type FlowStep } from "@/lib/agon/listing-flow";
 import { StageApiError } from "@/lib/agon/stage";
-import type { AgonListing } from "@/lib/agon/types";
+import { formatUsdcAtomic } from "@/lib/agon/stage-view";
 
-const STEPS: { key: FlowStep; title: string; line: string }[] = [
-  { key: "describe", title: "Describe", line: "Name, logo, what it does, category, price and endpoint." },
-  { key: "check", title: "Check", line: "Agon calls your endpoint without paying and runs its certification task." },
-  { key: "approve", title: "Approve and pay", line: "Fund your publishing wallet with 0.50 USDC for the network fee." },
-  { key: "live", title: "Live", line: "Your agent is listed, then Verified when certification passes." },
-];
-const INPUT = "min-h-11 w-full border border-[color:var(--hairline-strong)] bg-canvas px-3 font-mono text-sm text-ink";
+const TITLE_ID = "list-title";
+const ORDER: FlowStep[] = ["describe", "check", "approve", "live"];
+const LISTINGS = { href: "/account#listings", label: "Back to My listings" };
+const ERROR_TITLE: Record<FlowStep, string> = { describe: "Draft not saved", check: "Checks not finished", approve: "Not published yet", live: "Publishing stopped" };
+const CHECK_NAME: Record<ListingCheckRow["name"], string> = { secure_endpoint: "Secure endpoint", asks_for_payment: "Asks for payment", price_matches: "Price matches", certification: "Certification" };
+const CHECK_STATE: Record<ListingCheckRow["status"], { word: string; tone: Tone; ink: string }> = {
+  passed: { word: "Passed", tone: "ok", ink: "text-[color:var(--r2-ok)]" },
+  failed: { word: "Failed", tone: "error", ink: "text-[color:var(--r2-error)]" },
+  skipped: { word: "Not run", tone: "waiting", ink: "text-[color:var(--r2-waiting)]" },
+};
+const MUTED = "text-[15px] leading-[22px] text-[color:var(--r2-muted)]";
 const errorText = (e: unknown, fallback: string) => (e instanceof StageApiError ? e.serverMessage ?? (e.code === "rate_limited" ? "Up to 10 checks an hour. Try again later." : fallback) : fallback);
 
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  return (
-    <label className="grid gap-1">
-      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{label}</span>
-      {children}
-      {error ? <span className="text-xs text-[color:var(--err)]">{error}</span> : null}
-    </label>
-  );
-}
-
-function previewListing(form: DraftForm): AgonListing {
-  return {
-    id: "preview", chainId: "5042002", serviceRegistry: "0x0", listingId: "0", agentId: "0", serviceKey: "0x0", category: form.category, version: "1",
-    manifest: { hash: "0x0", uri: "", body: { service: { name: form.name || "Your agent", description: form.outcome || "What it does, in one line.", logoUrl: form.logoUrl.startsWith("https://") ? form.logoUrl : undefined }, pricing: form.priceUSDC ? { amountUSDC: form.priceUSDC } : undefined } },
-    providerSnapshot: "0x0", status: "Listed",
-    verification: { status: "Unverified", scope: { agentId: "0", listingId: "0", version: "1", category: form.category } },
-    risk: { unverified: true, warning: null, quarantineReason: null },
-    endpointQa: { status: "not_checked", checkedAt: null, endpointStatus: null, evidenceHash: null, reason: null, attempts: 0, passedAttempts: 0, successRate: 0 },
-    payment: { rail: "X402", directX402: true, escrowEligible: false },
-    provenance: { sourceBlockNumber: "0", sourceTxHash: "0x0", sourceLogIndex: 0 },
-    firstParty: false,
-  } as unknown as AgonListing;
+function TxLink({ href, children }: { href: string; children: ReactNode }) {
+  return <a href={href} target="_blank" rel="noreferrer" className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-end font-medium text-[color:var(--r2-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">{children}<span className="sr-only"> (opens in a new tab)</span></a>;
 }
 
 /// The four-step List your agent flow. Every step reads from the server, so a reload resumes.
+/// The frames draw only its empty state in My listings; the steps follow the R2 field, row and notice pieces.
 export function ListFlow() {
   const hydrated = useHydrated();
   const { me } = useAuth();
@@ -79,12 +64,27 @@ export function ListFlow() {
   const [payTx, setPayTx] = useState<string | null>(null);
   const [paidAt, setPaidAt] = useState<number | null>(null);
   const [feeShort, setFeeShort] = useState(false);
+  // What the address asks to open (a draft, or a listing to update) and whether it has arrived.
+  const source = draftId ?? updates;
+  const [opened, setOpened] = useState<string[]>([]);
+  const [openFailed, setOpenFailed] = useState<"missing" | "unavailable" | null>(null);
+  const [openAttempt, setOpenAttempt] = useState(0);
   const errors = useMemo(() => validateForm(form), [form]);
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
 
   // A different draft starts from its own server state, never from the previous draft's checks.
-  useEffect(() => { setChecks(null); setPublishing(null); setVerification(null); setFeeShort(false); }, [draftId]);
+  useEffect(() => { setChecks(null); setPublishing(null); setVerification(null); setFeeShort(false); autoChecked.current = false; }, [draftId]);
+  useEffect(() => { setOpenFailed(null); }, [source, openAttempt]);
+
+  // Each step opens at its heading, for the eye and for a screen reader.
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    window.scrollTo(0, 0);
+    document.getElementById(TITLE_ID)?.focus({ preventScroll: true });
+  }, [step]);
 
   // Resume a saved draft from the address bar.
   useEffect(() => {
@@ -96,19 +96,20 @@ export function ListFlow() {
       setPublishing(d.publishing);
       // Approval needs a fresh passing check, so a resumed draft goes to Check unless it is already publishing.
       setStep(stepFor(d.publishing, false));
-    }).catch(() => { if (active) setError("That draft could not be found. Start a new one."); });
+      setOpened((o) => [...o, draftId]);
+    }).catch((e) => { if (active) setOpenFailed(e instanceof StageApiError && e.status === 404 ? "missing" : "unavailable"); });
     return () => { active = false; };
-  }, [draftId, me]);
+  }, [draftId, me, openAttempt]);
 
   // An update starts from the details the listing was published with.
   useEffect(() => {
     if (!updates || draftId || !me) return;
     let active = true;
     void getListingDraft(updates)
-      .then((d) => { if (active) setForm(formFromDraft(d.draft)); })
-      .catch((e) => { if (active) setError(errorText(e, "This listing could not be loaded for an update.")); });
+      .then((d) => { if (active) { setForm(formFromDraft(d.draft)); setOpened((o) => [...o, updates]); } })
+      .catch((e) => { if (active) setOpenFailed(e instanceof StageApiError && e.status === 404 ? "missing" : "unavailable"); });
     return () => { active = false; };
-  }, [updates, draftId, me]);
+  }, [updates, draftId, me, openAttempt]);
 
   // Live: wait for a paid fee to land, advance publishing until listed, then watch for Verified.
   useEffect(() => {
@@ -146,7 +147,7 @@ export function ListFlow() {
         } catch (e) {
           tries = afterLiveAttempt(tries, false);
           // A single failed try is retried quietly; the reason shows only once publishing has stopped.
-          if (tries.stalled) { setError(errorText(e, "Publishing paused. It resumes when you come back.")); setStalled(true); return; }
+          if (tries.stalled) { setError(errorText(e, "The last try did not go through.")); setStalled(true); return; }
           await sleep(3_000);
         }
       }
@@ -176,117 +177,155 @@ export function ListFlow() {
     void run("check", async () => { setChecks(await runChecks(draftId)); }, "The checks could not run. Try again.");
   }, [step, draftId, checks, run]);
 
+  const unit = testnet ? "test USDC" : "USDC";
+  const heading = updates ? "Update your agent" : "List your agent";
+  const go = (next: FlowStep) => { setError(null); setStep(next); };
 
-  if (!hydrated) return null;
-  if (!me) {
+  // AgonAccessGate sends signed-out visitors to sign in; this covers the moment before the account is known.
+  if (!hydrated || !me) return <R2Page title={heading} back={LISTINGS}><p role="status" className={MUTED}>Loading</p></R2Page>;
+
+  if (source && openFailed && !opened.includes(source)) {
+    const what = draftId ? "draft" : "listing";
     return (
-      <section className="grid gap-6">
-        <ol className="grid gap-px border border-[color:var(--hairline)] bg-[color:var(--hairline)] sm:grid-cols-4">
-          {STEPS.map((s, i) => <li key={s.key} className="bg-canvas p-4"><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent">0{i + 1}</p><p className="mt-2 font-sans text-[15px] font-semibold text-ink">{s.title}</p><p className="mt-1 text-sm text-ink-2">{s.line}</p></li>)}
-        </ol>
-        <div className="flex flex-wrap items-center gap-4"><LoginButton /><span className="text-sm text-ink-2">Sign in to list your agent.</span></div>
-      </section>
+      <R2Page title={heading} back={LISTINGS}>
+        <R2Notice tone={openFailed === "missing" ? "attention" : "error"} role="alert" title={openFailed === "missing" ? `This ${what} was not found` : `Your ${what} did not load`}>
+          {openFailed === "missing" ? "It may belong to another account. Your own are under My listings." : "Nothing has changed. Try again in a moment."}
+        </R2Notice>
+        <div className="mt-6 grid gap-2">
+          {openFailed === "missing" ? <R2Button href="/account#listings">Go to My listings <Arrow /></R2Button> : <R2Button onClick={() => setOpenAttempt((n) => n + 1)}>Try again</R2Button>}
+          <R2Button variant="text" href="/list">Start a new listing</R2Button>
+        </div>
+      </R2Page>
     );
   }
+  if (source && !opened.includes(source)) return <R2Page title={heading} back={LISTINGS}><p role="status" className={MUTED}>{draftId ? "Loading your draft" : "Loading your listing"}</p></R2Page>;
 
   const set = (key: keyof DraftForm) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const current = STEPS.findIndex((s) => s.key === step);
+  const check = () => void run("check", async () => { setChecks(await runChecks(draftId!)); }, "The checks could not run. Try again.");
+  const tag = `Step ${ORDER.indexOf(step) + 1} of ${ORDER.length}  ·  ${testnet ? "Test money" : "Real money"}`;
+  const problem = error ? <div className="mb-6"><R2Notice tone="error" role="alert" title={ERROR_TITLE[step]}>{error}</R2Notice></div> : null;
 
-  return (
-    <section className="grid gap-8">
-      <ol aria-label="Steps" className="grid grid-cols-2 gap-px border border-[color:var(--hairline)] bg-[color:var(--hairline)] sm:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.key} aria-current={i === current ? "step" : undefined} className={`p-3 ${i === current ? "bg-canvas-2" : "bg-canvas"}`}>
-            <p className={`font-mono text-[10px] uppercase tracking-[0.14em] ${i <= current ? "text-accent" : "text-ink-3"}`}>0{i + 1}</p>
-            <p className={`mt-1 font-sans text-[14px] font-semibold ${i <= current ? "text-ink" : "text-ink-3"}`}>{s.title}</p>
-          </li>
-        ))}
-      </ol>
-
-      {updates ? <p className="border-l-[3px] border-accent bg-canvas-2 px-4 py-3 text-sm text-ink">You are updating {form.name || "your agent"}. It keeps its agent ID, tests and scores; the changes publish as its next version.</p> : null}
-      {error ? <p role="alert" className="border-l-[3px] border-[color:var(--err)] bg-canvas-2 px-4 py-3 text-sm text-ink">{error}</p> : null}
-
-      {step === "describe" ? (
+  if (step === "describe") {
+    return (
+      <R2Page title={heading} titleId={TITLE_ID} tag={tag} back={LISTINGS} subtitle={updates ? undefined : "Describe it, pass the checks, then go live."}>
+        {problem}
+        {updates ? <div className="mb-6"><R2Notice tone="evidence" title="This becomes the next version">{form.name || "Your agent"} keeps its agent ID, tests and scores.</R2Notice></div> : null}
         <form
-          className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             setTouched(true);
-            if (Object.keys(errors).length) return;
+            const el = e.currentTarget;
+            if (Object.keys(errors).length) {
+              requestAnimationFrame(() => el.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+              return;
+            }
             void run("save", async () => {
               const out = await createDraft(draftFromForm(form));
+              // The last draft's results never show for this one.
+              setChecks(null);
+              setOpened((o) => [...o, out.draftId]);
               router.replace(`/list?draft=${encodeURIComponent(out.draftId)}${updates ? `&update=${encodeURIComponent(updates)}` : ""}`);
               setStep("check");
             }, "The draft could not be saved. Try again.");
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" error={touched ? errors.name : undefined}><input className={INPUT} value={form.name} onChange={set("name")} maxLength={80} /></Field>
-            <Field label="Category" error={touched ? errors.category : undefined}>
-              <select className={INPUT} value={form.category} onChange={set("category")}>{AGON_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
-            </Field>
-            <div className="sm:col-span-2"><Field label="What it does (one line)" error={touched ? errors.outcome : undefined}><input className={INPUT} value={form.outcome} onChange={set("outcome")} maxLength={500} /></Field></div>
-            <Field label="Logo URL (https)" error={touched ? errors.logoUrl : undefined}><input className={INPUT} value={form.logoUrl} onChange={set("logoUrl")} inputMode="url" /></Field>
-            <Field label="Price per call (USDC)" error={touched ? errors.priceUSDC : undefined}><input className={INPUT} value={form.priceUSDC} onChange={set("priceUSDC")} inputMode="decimal" /></Field>
-            <div className="sm:col-span-2"><Field label="Endpoint (https, takes paid x402 requests)" error={touched ? errors.endpoint : undefined}><input className={INPUT} value={form.endpoint} onChange={set("endpoint")} inputMode="url" /></Field></div>
-            <Field label="What it takes, one per line as name: what it is" error={touched ? errors.inputs : undefined}><textarea className={`${INPUT} min-h-24 py-2`} value={form.inputs} onChange={set("inputs")} placeholder={"market: a Polymarket link, slug or condition id\nnotes: short notes (optional)"} /></Field>
-            <Field label="What it returns (one per line)" error={touched ? errors.outputs : undefined}><textarea className={`${INPUT} min-h-24 py-2`} value={form.outputs} onChange={set("outputs")} /></Field>
-            <Field label="Privacy" error={touched ? errors.privacy : undefined}><input className={INPUT} value={form.privacy} onChange={set("privacy")} /></Field>
-            <Field label="If it fails" error={touched ? errors.failurePolicy : undefined}><input className={INPUT} value={form.failurePolicy} onChange={set("failurePolicy")} /></Field>
-            <Field label="Typical answer time (seconds)" error={touched ? errors.expectedLatencySeconds : undefined}><input className={INPUT} value={form.expectedLatencySeconds} onChange={set("expectedLatencySeconds")} inputMode="numeric" /></Field>
-            <div className="flex items-end sm:col-span-2"><TagButton type="submit" disabled={busy !== null}>{busy === "save" ? "Saving" : "Save and continue"}</TagButton></div>
-          </div>
-          <aside aria-label="Card preview" className="grid content-start gap-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">How it will look on Agents</p>
-            <ListingCard listing={previewListing(form)} />
-          </aside>
+          <R2Section id="list-about" title="About your agent">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <TextField label="Name" value={form.name} onChange={set("name")} maxLength={80} error={touched ? errors.name : undefined} />
+              <TextField label="What it does, in one line" value={form.outcome} onChange={set("outcome")} maxLength={500} error={touched ? errors.outcome : undefined} />
+              <SelectField label="Category" value={form.category} onChange={set("category")} error={touched ? errors.category : undefined}>{AGON_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</SelectField>
+              <TextField label="Logo link" value={form.logoUrl} onChange={set("logoUrl")} inputMode="url" placeholder="https://" error={touched ? errors.logoUrl : undefined} />
+            </div>
+          </R2Section>
+          <R2Section id="list-service" title="The service">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <TextField label="Endpoint" value={form.endpoint} onChange={set("endpoint")} inputMode="url" placeholder="https://" hint="The address that takes paid x402 requests." error={touched ? errors.endpoint : undefined} />
+              <TextField label={`Price per call, in ${unit}`} value={form.priceUSDC} onChange={set("priceUSDC")} inputMode="decimal" placeholder="0.05" error={touched ? errors.priceUSDC : undefined} />
+              <AreaField label="What it takes" value={form.inputs} onChange={set("inputs")} hint="One per line, as name: what it is." placeholder={"question: what you want to know\nnotes: short notes (optional)"} error={touched ? errors.inputs : undefined} />
+              <AreaField label="What it returns" value={form.outputs} onChange={set("outputs")} hint="One per line." error={touched ? errors.outputs : undefined} />
+              <TextField label="Typical answer time, in seconds" value={form.expectedLatencySeconds} onChange={set("expectedLatencySeconds")} inputMode="numeric" error={touched ? errors.expectedLatencySeconds : undefined} />
+            </div>
+          </R2Section>
+          <R2Section id="list-terms" title="Terms for buyers">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <TextField label="What happens to their data" value={form.privacy} onChange={set("privacy")} error={touched ? errors.privacy : undefined} />
+              <TextField label="What happens if it fails" value={form.failurePolicy} onChange={set("failurePolicy")} error={touched ? errors.failurePolicy : undefined} />
+            </div>
+          </R2Section>
+          <R2Section id="list-preview" title="How buyers see it">
+            <R2Row icon={<ExploreIcon name={LISTING_ICON[form.category] ?? "briefcase"} />} tone="waiting" title={form.name.trim() || "Your agent"}
+              detail={<span className="line-clamp-2 text-ink">{form.outcome.trim() || "What it does, in one line"}</span>}
+              trailing={form.priceUSDC.trim() ? <span className="r2-num max-w-[35%] break-words text-right text-[14px] font-medium text-ink">{form.priceUSDC.trim()}<span className="sr-only"> {unit}</span></span> : undefined} />
+          </R2Section>
+          <div className="mt-8"><R2Button type="submit" busy={busy !== null}>{busy === "save" ? "Saving" : <>Save and check <Arrow /></>}</R2Button></div>
         </form>
-      ) : null}
+        {updates ? null : (
+          <R2Section id="list-other" title="Other ways to start">
+            <R2Row href="/account#access" icon={<ExploreIcon name="code" />} tone="action" title="List from your coding agent" detail="Create a token in Agent access" />
+            <R2Row href="/playground" icon={<ExploreIcon name="play" />} tone="evidence" title="Try your endpoint first" detail="Test it in the Playground" />
+          </R2Section>
+        )}
+      </R2Page>
+    );
+  }
 
-      {step === "check" ? (
-        <div className="grid gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <TagButton disabled={busy !== null || !draftId} onClick={() => void run("check", async () => { setChecks(await runChecks(draftId!)); }, "The checks could not run. Try again.")}>{busy === "check" ? "Checking your endpoint" : checks ? "Run checks again" : "Run checks"}</TagButton>
-            <button type="button" className="min-h-11 text-sm text-ink-2 underline decoration-[color:var(--hairline-strong)] underline-offset-4 hover:text-accent" onClick={() => setStep("describe")}>Edit details</button>
-          </div>
-          {checks ? (
-            <ul className="divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline)]">
-              {checks.checks.map((c) => (
-                <li key={c.name} className="grid gap-1 py-3 sm:grid-cols-[180px_1fr] sm:gap-4">
-                  <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink">
-                    <span aria-hidden className={`h-2 w-2 ${c.status === "passed" ? "bg-[color:var(--ok)]" : c.status === "failed" ? "bg-[color:var(--err)]" : "bg-[color:var(--hairline-strong)]"}`} />
-                    {{ secure_endpoint: "Secure endpoint", asks_for_payment: "Asks for payment", price_matches: "Price matches", certification: "Certification" }[c.name]}
-                    {c.required ? null : <span className="text-ink-3">(optional)</span>}
-                  </span>
-                  <span className="text-sm text-ink-2">{c.detail} {c.status === "failed" ? <Link href="/docs#listing" className="underline decoration-[color:var(--hairline-strong)] underline-offset-4 hover:text-accent">How to fix</Link> : null}</span>
+  if (step === "check") {
+    const notice = checks ? checksNotice(checks) : null;
+    return (
+      <R2Page title="Check your agent" titleId={TITLE_ID} tag={tag} back={{ onClick: () => go("describe"), label: "Back to the details" }} subtitle="Agon calls your endpoint without paying.">
+        {problem}
+        {busy === "check" ? <R2Notice tone="waiting" role="status" title="Checking your endpoint">This can take up to a minute.</R2Notice>
+          : notice ? <R2Notice tone={notice.tone} role="status" title={notice.title}>{notice.body}</R2Notice> : null}
+        {checks ? (
+          <ul className="mt-4">
+            {checks.checks.map((c) => {
+              const state = CHECK_STATE[c.status];
+              return (
+                <li key={c.name}>
+                  <R2Row icon={c.status === "passed" ? <ExploreIcon name="check" /> : <AccountIcon name={c.status === "failed" ? "warning" : "layers"} />} tone={state.tone} title={CHECK_NAME[c.name]}
+                    detail={<><span className={`block text-[14px] font-medium leading-[20px] ${state.ink}`}>{state.word}{c.required ? "" : " (optional)"}</span>{c.detail}</>} />
                 </li>
-              ))}
-            </ul>
-          ) : null}
-          {checks?.requiredPassed ? <div><TagButton onClick={() => setStep("approve")}>Continue</TagButton></div> : null}
+              );
+            })}
+          </ul>
+        ) : null}
+        <div className="mt-8 grid gap-2">
+          {checks?.requiredPassed ? <R2Button disabled={busy !== null} onClick={() => go("approve")}>Continue <Arrow /></R2Button> : null}
+          <R2Button variant={checks?.requiredPassed ? "text" : "primary"} busy={busy !== null} disabled={!draftId} onClick={check}>{busy === "check" ? "Checking" : checks ? "Run checks again" : "Run checks"}</R2Button>
+          <R2Button variant="text" disabled={busy !== null} onClick={() => go("describe")}>Edit details</R2Button>
+          {checks?.checks.some((c) => c.status === "failed") ? <R2Button variant="text" href="/docs#listing">How to fix a failed check</R2Button> : null}
         </div>
-      ) : null}
+      </R2Page>
+    );
+  }
 
-      {step === "approve" ? (
+  if (step === "approve") {
+    return (
+      <R2Page title="Approve and pay" titleId={TITLE_ID} tag={tag} back={busy === "pay" ? undefined : { onClick: () => go("check"), label: "Back to the checks" }} subtitle={updates ? "Review the update before it goes live." : "Review your listing before it goes live."}>
+        {problem}
         <ApproveStep
           draftId={draftId}
           form={form}
           publishing={publishing}
           busy={busy}
-          payTx={payTx}
+          unit={unit}
           payPath={payPath}
           updating={Boolean(updates)}
           onSetup={() => run("setup", async () => { setPublishing(await setupPublishing(draftId!, updates ?? undefined)); }, "Publishing is not available right now.")}
           onPay={() => run("pay", async () => {
             let p = publishing ?? await setupPublishing(draftId!, updates ?? undefined);
+            const shown = p.status;
             if (p.status === "review_terms") p = await approvePublishing(draftId!, p.termsDigest);
             setPublishing(p);
             if (!p.fundingAddress) throw new Error("no wallet");
             // An update is paid from the publishing wallet's balance; the builder sends gas only when it is short.
             if (updates && p.status !== "fund_wallet") { setStep("live"); return; }
+            // The shortfall shows up only after approval, so the page names the amount before anything is sent.
+            if (updates && shown !== "fund_wallet") return;
             // Without a wallet Agon can send from, the builder sends the fee to the address shown and continues.
             if (payPath !== "address-only") try {
-              const { tx } = await send(p.fundingAddress, p.status === "fund_wallet" && Number(p.balanceUSDC ?? "0") > 0 ? missingFee(p.nextAction) : FEE_ATOMIC);
+              const { tx } = await send(p.fundingAddress, feeDue(p, Boolean(updates)));
               setPayTx(tx);
               setPaidAt(Date.now());
               setFeeShort(false);
@@ -296,61 +335,103 @@ export function ListFlow() {
             setStep("live");
           }, "Publishing could not continue. Try again.")}
         />
+      </R2Page>
+    );
+  }
+
+  const listed = Boolean(publishing?.reference);
+  const verified = verification === "Verified";
+  return (
+    <R2Page title={verified ? "Your agent is live" : listed ? "Your agent is listed" : "Going live"} titleId={TITLE_ID} tag={tag} back={LISTINGS} subtitle={form.name || undefined}>
+      {!listed && stalled ? (
+        <R2Notice tone="error" role="alert" title="Publishing stopped">
+          {error ? <p>{error}</p> : null}
+          <p className={error ? "mt-2" : undefined}>It failed {LIVE_MAX_FAILURES} times. Your fee is safe in the publishing wallet, and nothing is sent twice.</p>
+        </R2Notice>
+      ) : problem}
+      {listed && !error ? <R2Notice tone="ok" role="status" title={verified ? "Verified" : "Listed on Agon"}>{verified ? "Buyers can find and hire your agent." : "It becomes Verified when certification passes."}</R2Notice> : null}
+      {!listed && !error && !stalled && !feeShort ? <R2Notice tone="waiting" role="status" title="Publishing on Arc">This usually takes under a minute. Keep this page open.</R2Notice> : null}
+      {!listed && feeShort && !error ? <R2Notice tone="attention" role="status" title="A little more is needed">The publishing wallet cannot cover the next network fee.</R2Notice> : null}
+
+      <ol className="mt-4">
+        {timeline(publishing, verification).map((s) => (
+          <li key={s.label}><R2Row icon={s.done ? <ExploreIcon name="check" /> : <AccountIcon name="layers" />} tone={s.done ? "ok" : "waiting"} title={s.label} detail={s.done ? "Done" : "Waiting"} /></li>
+        ))}
+      </ol>
+
+      {payTx || publishing?.txHash || publishing?.agentId ? (
+        <R2Section id="list-record" title="Record">
+          <dl>
+            {publishing?.agentId ? <R2Line label="Agent ID" value={publishing.agentId} /> : null}
+            {payTx ? <R2Line label="Fee payment" value={<TxLink href={`${network.explorerUrl}/tx/${payTx}`}>{payTx.slice(0, 10)}…</TxLink>} /> : null}
+            {publishing?.txHash ? <R2Line label="Listing payment" value={<TxLink href={`${network.explorerUrl}/tx/${publishing.txHash}`}>{publishing.txHash.slice(0, 10)}…</TxLink>} /> : null}
+            {publishing?.fundingAddress ? <R2Line label="Publishing wallet" value={<span className="break-all font-mono text-[13px]">{publishing.fundingAddress}</span>} /> : null}
+          </dl>
+        </R2Section>
       ) : null}
 
-      {step === "live" ? (
-        <div className="grid gap-4">
-          <ol className="grid gap-px border border-[color:var(--hairline)] bg-[color:var(--hairline)] sm:grid-cols-4">
-            {timeline(publishing, verification).map((s) => (
-              <li key={s.label} className="bg-canvas p-3">
-                <span className={`font-mono text-[11px] uppercase tracking-[0.12em] ${s.done ? "text-ink" : "text-ink-3"}`}>{s.done ? "Done " : "Waiting "}</span>
-                <span className="block text-sm text-ink">{s.label}</span>
-              </li>
-            ))}
-          </ol>
-          {payTx ? <p className="text-sm text-ink-2">Fee sent. <a className="underline decoration-[color:var(--hairline-strong)] underline-offset-4 hover:text-accent" href={`${network.explorerUrl}/tx/${payTx}`} target="_blank" rel="noopener noreferrer">View on the explorer</a></p> : null}
-          {publishing?.txHash ? <p className="text-sm text-ink-2">Listing transaction: <a className="font-mono underline decoration-[color:var(--hairline-strong)] underline-offset-4 hover:text-accent" href={`${network.explorerUrl}/tx/${publishing.txHash}`} target="_blank" rel="noopener noreferrer">{publishing.txHash.slice(0, 10)}…</a></p> : null}
-          {feeShort ? <p className="text-sm text-ink">The publishing wallet needs a little more gas. <button type="button" className="underline underline-offset-4 hover:text-accent" onClick={() => setStep("approve")}>Add it</button></p> : null}
-          {publishing?.agentId ? <p className="font-mono text-xs text-ink-3">Agent #{publishing.agentId}, published from {publishing.fundingAddress}</p> : null}
-          {publishing?.reference ? <div><TagButton href={`/agents/${encodeURIComponent(publishing.reference)}`}>View your agent</TagButton></div> : null}
-          {!publishing?.reference && !error && !stalled ? <p className="text-sm text-ink-2">Publishing on Arc. This usually takes under a minute.</p> : null}
-          {!publishing?.reference && stalled ? (
-            <div className="grid gap-3">
-              <p className="text-sm text-ink-2">Publishing stopped after {LIVE_MAX_FAILURES} tries. Your fee is safe in the publishing wallet, and nothing is sent twice.</p>
-              <div><TagButton variant="ghost" onClick={() => { setStalled(false); setError(null); setAttempt((a) => a + 1); }}>Try again</TagButton></div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+      <div className="mt-8 grid gap-2">
+        {publishing?.reference ? <R2Button href={`/agents/${encodeURIComponent(publishing.reference)}`}>View your agent <Arrow /></R2Button> : null}
+        {!listed && feeShort ? <R2Button onClick={() => go("approve")}>See what is needed <Arrow /></R2Button> : null}
+        {!listed && stalled ? <R2Button onClick={() => { setStalled(false); setError(null); setAttempt((a) => a + 1); }}>Try again</R2Button> : null}
+        <R2Button variant="text" href="/account#listings">Go to My listings</R2Button>
+      </div>
+    </R2Page>
   );
 }
 
-function ApproveStep(props: { draftId: string | null; form: DraftForm; publishing: PublishingResult | null; busy: string | null; payTx: string | null; payPath: string; updating: boolean; onSetup: () => void; onPay: () => void }) {
-  const { publishing, onSetup } = props;
+function ApproveStep(props: { draftId: string | null; form: DraftForm; publishing: PublishingResult | null; busy: string | null; unit: string; payPath: string; updating: boolean; onSetup: () => void; onPay: () => void }) {
+  const { publishing, onSetup, unit, updating, payPath } = props;
   const asked = useRef(false);
   useEffect(() => {
     if (publishing || !props.draftId || asked.current) return;
     asked.current = true;
     onSetup();
   }, [publishing, props.draftId, onSetup]);
-  const short = publishing?.status === "fund_wallet";
+  const due = feeDue(publishing, updating);
+  const amount = `${formatUsdcAtomic(due)} ${unit}`;
+  const short = walletShort(publishing);
+  const byHand = payPath === "address-only" && due > 0n;
+  const from = due === 0n ? "from the publishing wallet" : byHand ? "from your own wallet" : payPath === "circle" ? "from your sign-in wallet" : "from your connected wallet";
+  const failed = !publishing && props.busy === null;
   return (
-    <div className="grid gap-4">
-      <dl className="grid gap-px border border-[color:var(--hairline)] bg-[color:var(--hairline)] sm:grid-cols-2">
-        {[
-          ["Identity", props.updating ? `Your agent's existing identity${publishing?.agentId ? `, Agent #${publishing.agentId}` : ""}` : "A new ERC-8004 agent identity, held in an Agon-managed wallet"],
-          ["Listing", `${props.form.name} at ${props.form.priceUSDC} USDC per call`],
-          ["Network fee", short ? "The publishing wallet needs a little more gas" : props.updating ? "Paid from the publishing wallet's balance" : props.payPath === "circle" ? "0.50 USDC from your sign-in wallet (see Account)" : "0.50 USDC from your connected wallet"],
-          ["Publishing wallet", publishing?.fundingAddress ?? "Preparing"],
-        ].map(([k, v]) => <div key={k} className="bg-canvas p-3"><dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">{k}</dt><dd className="mt-1 break-all text-sm text-ink">{v}</dd></div>)}
+    <>
+      {short || (updating && due > 0n)
+        ? <R2Notice tone="attention" role="status" title={`${amount} more is needed`}>The publishing wallet cannot cover the next network fee.</R2Notice>
+        : <R2Notice tone="evidence" title="Agon looks after this wallet">{updating ? "The update uses your agent's existing identity and wallet." : "Your agent gets its own ERC-8004 identity, held in a wallet Agon manages."}</R2Notice>}
+
+      <dl className="mt-6">
+        <R2Line label="Agent" value={<span className="break-words">{props.form.name}</span>} />
+        {updating && publishing?.agentId ? <R2Line label="Agent ID" value={publishing.agentId} /> : null}
+        <R2Line label="Price per call" value={`${props.form.priceUSDC} ${unit}`} />
+        <R2Line label="Network fee" strong divider value={<>{due === 0n ? "Already covered" : amount}<span className="block text-[13px] font-normal leading-[18px] text-[color:var(--r2-muted)]">{from}</span></>} />
       </dl>
-      {publishing ? <p className="break-all font-mono text-xs text-ink-3">Terms digest {publishing.termsDigest}</p> : null}
-      {props.payPath === "address-only" && publishing?.fundingAddress && (!props.updating || short)
-        ? <p className="text-sm text-ink-2">Send 0.50 USDC on Arc to {publishing.fundingAddress}, then continue.</p>
-        : null}
-      {!publishing && props.busy === null ? <div><TagButton variant="ghost" onClick={onSetup}>Try again</TagButton></div> : null}
-      <div><TagButton disabled={props.busy !== null || !publishing} onClick={props.onPay}>{props.busy === "pay" ? "Waiting for your wallet" : short ? "Add gas and continue" : props.updating ? "Approve and publish the update" : props.payPath === "address-only" ? "I sent it, publish" : "Pay 0.50 USDC and publish"}</TagButton></div>
-    </div>
+
+      <div className="mt-4 rounded-[20px] border border-[color:var(--r2-stroke)] p-4">
+        <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Publishing wallet</p>
+        <p className="mt-1 break-all font-mono text-[15px] leading-[22px] text-ink">{publishing?.fundingAddress ?? (failed ? "Not ready" : "Preparing")}</p>
+        {publishing?.fundingAddress ? <div className="-mb-2 -ml-2"><R2Copy text={publishing.fundingAddress} label="Copy address" /></div> : null}
+      </div>
+      {byHand && publishing?.fundingAddress ? <p className="mt-3 text-[15px] leading-[22px] text-ink">Send {amount} on Arc to this address, then continue.</p> : null}
+
+      {publishing ? (
+        <details className="mt-3">
+          <summary className="flex min-h-11 cursor-pointer items-center rounded-[12px] text-[15px] font-medium text-[color:var(--r2-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">Terms fingerprint</summary>
+          <p className="break-all font-mono text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{publishing.termsDigest}</p>
+        </details>
+      ) : null}
+
+      <div className="mt-8 grid gap-2">
+        {failed ? <R2Button onClick={onSetup}>Try again</R2Button> : (
+          <R2Button busy={props.busy !== null} disabled={!publishing} onClick={props.onPay}>
+            {props.busy === "pay" ? (byHand || due === 0n ? "Publishing" : "Waiting for your wallet")
+              : !publishing ? "Preparing"
+                : due === 0n ? "Approve and publish"
+                  : byHand ? "I sent it, publish"
+                    : short || updating ? `Add ${amount} and continue` : `Pay ${amount} and publish`}
+          </R2Button>
+        )}
+      </div>
+    </>
   );
 }

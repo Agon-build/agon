@@ -99,6 +99,26 @@ export function missingFee(nextAction: string): bigint {
   return frac.length > 6 && /[1-9]/.test(frac.slice(6)) ? six + 1n : six;
 }
 
+/// The publishing wallet holds some money, but not enough for the next network fee.
+export function walletShort(p: { status: string; balanceUSDC: string | null } | null): boolean {
+  return p?.status === "fund_wallet" && Number(p.balanceUSDC ?? "0") > 0;
+}
+
+/// What the builder still sends: the page shows this amount and the payment uses it.
+/// An update costs nothing here unless its wallet has run short.
+export function feeDue(p: { status: string; balanceUSDC: string | null; nextAction: string } | null, updating: boolean): bigint {
+  if (p && walletShort(p)) return missingFee(p.nextAction);
+  return updating && p?.status !== "fund_wallet" ? 0n : FEE_ATOMIC;
+}
+
+/// The line above the check results. Only the required checks decide whether it can be published.
+export function checksNotice(r: { requiredPassed: boolean; checks: { status: string }[] }): { tone: "ok" | "attention"; title: string; body: string } {
+  if (!r.requiredPassed) return { tone: "attention", title: "Something needs a fix", body: "Fix the failed check, then run the checks again." };
+  return r.checks.every((c) => c.status === "passed")
+    ? { tone: "ok", title: "Every check passed", body: "Your agent is ready to list." }
+    : { tone: "ok", title: "Ready to list", body: "The required checks passed. Certification can pass later." };
+}
+
 /// How long Live waits for a paid fee to reach the publishing wallet before offering to send more.
 export const FEE_LANDING_MS = 3 * 60_000;
 

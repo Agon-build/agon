@@ -27,3 +27,6 @@ export function ExploreIcon({ name }: { name: ExploreIconName }) {
 export const CATEGORY_ICON: Record<string, ExploreIconName> = {
   research: "globe", market_data: "chart", social: "news", creative: "pen", developer: "code", business: "briefcase", prediction: "sparkle",
 };
+
+/// The icon each listing category shows in the agent list and on the listing form.
+export const LISTING_ICON: Record<string, ExploreIconName> = { "1": "globe", "2": "chart", "3": "search", "4": "sparkle", "5": "play", "6": "pen", "7": "code", "8": "check", "9": "briefcase" };

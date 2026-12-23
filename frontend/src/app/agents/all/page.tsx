@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { ExploreIcon, type ExploreIconName } from "@/components/r2/ExploreIcons";
+import { ExploreIcon, LISTING_ICON } from "@/components/r2/ExploreIcons";
 import { Chevron, R2Button, R2Inline, R2Notice, R2Page, R2Row, R2Section } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { agentCounts, isPaused } from "@/lib/agon/agents-layout";
@@ -21,7 +21,6 @@ import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 const PAGE_SIZE = 100;
 /// The list waits this long for scores, so rows do not jump between groups; then it shows without them.
 const SCORES_WAIT_MS = 4000;
-const ICON: Record<string, ExploreIconName> = { "1": "globe", "2": "chart", "3": "search", "4": "sparkle", "5": "play", "6": "pen", "7": "code", "8": "check", "9": "briefcase" };
 const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]";
 
 /// Every agent listed on Agon. It has no frame; the rows follow "Choose an agent" (41:1699).
@@ -189,7 +188,7 @@ export default function AllAgentsPage() {
                 <ul>
                   {g.rows.map((r) => (
                     <li key={r.id}>
-                      <R2Row href={networkHref(`/agents/${encodeURIComponent(r.id)}`, networkKey)} icon={<ExploreIcon name={ICON[r.category] ?? "briefcase"} />} tone={r.tone} title={r.name}
+                      <R2Row href={networkHref(`/agents/${encodeURIComponent(r.id)}`, networkKey)} icon={<ExploreIcon name={LISTING_ICON[r.category] ?? "briefcase"} />} tone={r.tone} title={r.name}
                         detail={<>{r.line ? <span className="line-clamp-2 text-ink">{r.line}</span> : null}<span className="mt-1 block">{r.note}</span></>}
                         trailing={<span className="flex shrink-0 items-center gap-2">{r.price ? <span className="r2-num text-[14px] font-medium text-ink">{r.price}<span className="sr-only"> {unit}</span></span> : null}<Chevron /></span>} />
                     </li>

@@ -109,3 +109,26 @@ test("while stalled the page shows the reason and Try again, never the under-a-m
   assert.match(src, /Try again/);
   assert.match(src, /!error && !stalled/);
 });
+
+test("the amount on the page is the amount sent: the full fee, only the shortfall, or nothing for a funded update", async () => {
+  const { feeDue, walletShort } = await import("./listing-flow.ts");
+  const p = (status: string, balanceUSDC: string | null, nextAction = "") => ({ status, balanceUSDC, nextAction });
+  assert.equal(feeDue(null, false), FEE_ATOMIC);
+  assert.equal(feeDue(p("review_terms", "0"), false), FEE_ATOMIC);
+  assert.equal(feeDue(p("fund_wallet", "0"), false), FEE_ATOMIC, "an empty wallet needs the whole fee, not a top-up");
+  assert.equal(feeDue(p("fund_wallet", "0.4", "Fund 0.0123 more Arc Testnet native USDC for the next contract action."), false), 12_300n);
+  assert.equal(feeDue(p("review_terms", "0.4"), true), 0n);
+  assert.equal(feeDue(p("fund_wallet", "0.1", "Fund 0.03 more Arc Testnet native USDC"), true), 30_000n);
+  assert.equal(walletShort(p("fund_wallet", "0")), false);
+  const src = readFileSync(new URL("../../components/agon/list/ListFlow.tsx", import.meta.url), "utf8");
+  assert.match(src, /send\(p\.fundingAddress, feeDue\(p, Boolean\(updates\)\)\)/);
+  assert.match(src, /if \(updates && shown !== "fund_wallet"\) return;/, "an update names a shortfall before asking for it");
+});
+
+test("the check summary follows the required checks only", async () => {
+  const { checksNotice } = await import("./listing-flow.ts");
+  const r = (requiredPassed: boolean, ...s: string[]) => checksNotice({ requiredPassed, checks: s.map((status) => ({ status })) });
+  assert.equal(r(false, "passed", "failed").tone, "attention");
+  assert.equal(r(true, "passed", "passed").title, "Every check passed");
+  assert.match(r(true, "passed", "failed").body, /Certification can pass later/);
+});

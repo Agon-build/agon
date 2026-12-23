@@ -326,7 +326,8 @@ test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain h
 
 test("owner review 2026-10-20: headings and intro lines run full width and balance when they wrap; the Arena season card reads the season from the API", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  for (const f of ["app/arena/ArenaClient.tsx", "app/list/page.tsx", "app/arena/season-1/SeasonClient.tsx", "components/redesign/SectionHeader.tsx", "components/stage/HireClient.tsx"]) {
+  // The List page takes its heading from R2Page since 2026-12-23.
+  for (const f of ["app/arena/ArenaClient.tsx", "components/r2/ui.tsx", "app/arena/season-1/SeasonClient.tsx", "components/redesign/SectionHeader.tsx", "components/stage/HireClient.tsx"]) {
     const src = read(f);
     assert.doesNotMatch(src, /<h1 className="[^"]*max-w-\[1[0-9]ch\]/, `${f}: a heading is held to a few words a line`);
     assert.match(src, /text-balance/, `${f}: a wrapping heading balances its lines`);
