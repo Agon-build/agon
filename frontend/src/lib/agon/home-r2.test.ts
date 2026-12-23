@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dayOf, homeShortcuts, homeTasks } from "./home-r2.ts";
+import { briefFor, dayOf, homeShortcuts, homeTasks } from "./home-r2.ts";
+import { taskProblem } from "./hire-start.ts";
 import type { ShopShelfService } from "./shop-shelf.ts";
 import type { HireCategory } from "./stage-types.ts";
 
@@ -21,6 +22,14 @@ test("every task does one thing, and an example fits the request box and names n
     assert.equal(Boolean(t.fill) !== Boolean(t.href), true, t.title);
     if (t.fill) { assert.ok(t.fill.length >= 8 && t.fill.length <= 300); assert.doesNotMatch(t.fill, /polymarket/i); }
   }
+});
+
+test("Compare two quotes opens its own screen with an example that can be sent as it is", () => {
+  const task = homeTasks([])[0]!;
+  const brief = briefFor(new URL(task.href!, "http://x").searchParams.get("task"))!;
+  assert.equal(brief.title, task.title);
+  assert.equal(taskProblem(brief.example), null);
+  for (const other of [null, "", "nope", "constructor"]) assert.equal(briefFor(other), null);
 });
 
 test("shortcuts match the wide frames when all are open, and only offer what works otherwise", () => {

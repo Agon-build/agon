@@ -17,7 +17,8 @@ import { RunView } from "@/components/stage/RunView";
 import { StageShell } from "@/components/stage/StageShell";
 import { TermsPanel } from "@/components/stage/TermsPanel";
 import { TopUpPanel } from "@/components/stage/TopUpPanel";
-import { dayOf, homeShortcuts, homeTasks } from "@/lib/agon/home-r2";
+import { TaskBrief } from "@/components/stage/TaskBrief";
+import { briefFor, dayOf, homeShortcuts, homeTasks } from "@/lib/agon/home-r2";
 import { getShelf } from "@/lib/agon/shop-api";
 import type { ShopShelfService } from "@/lib/agon/shop-shelf";
 import { ArenaCard, HomeChoices, HomeShortcuts, TryTasks } from "@/components/r2/HomeChoices";
@@ -87,6 +88,10 @@ export function HireClient() {
     box?.focus({ preventScroll: true });
     box?.scrollIntoView({ block: "center" });
   }, [filled]);
+  // A task with its own request screen; what the person wrote there is kept when they step back to it.
+  const taskKey = agentRef || resumeJob ? null : params?.get("task") ?? null;
+  const brief = briefFor(taskKey);
+  const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(resumeJob ? { kind: "run", jobId: resumeJob, question: null, paying: false, confirmError: null, mainnet: false } : { kind: "idle" });
   // The page follows the address: a job link opens that job, and HIRE in the nav (no job)
   // leaves a finished job for a fresh start. A payment in flight is never left this way.
@@ -96,6 +101,8 @@ export function HireClient() {
       return m.kind === "run" && !m.paying ? { kind: "idle" } : m;
     });
   }, [resumeJob]);
+  // The browser's Back between Home and a task screen closes whatever the last request opened.
+  useEffect(() => { setMode((m) => (m.kind === "run" ? m : { kind: "idle" })); }, [taskKey]);
   const { live, error: liveError } = useLiveJob(mode.kind === "run" ? mode.jobId : null, { active: mode.kind === "run" && mode.paying });
 
   const canAct = Boolean(me) || Boolean(config?.preview);
@@ -261,7 +268,15 @@ export function HireClient() {
   /// Back to the first screen. The request stays in the box unless the person asked for a new one.
   function reset() {
     setMode({ kind: "idle" });
-    router.replace(agentRef ? `/?agent=${encodeURIComponent(agentRef)}` : `/${stageQuery ? "?stage=1" : ""}`, { scroll: false });
+    router.replace(agentRef ? `/?agent=${encodeURIComponent(agentRef)}` : brief && taskKey ? `/?task=${encodeURIComponent(taskKey)}${stageQuery}` : `/${stageQuery ? "?stage=1" : ""}`, { scroll: false });
+  }
+
+  /// Home with an empty box, or the chosen agent's start screen.
+  function startOver() {
+    setDraft("");
+    setBriefDraft(null);
+    reset();
+    if (brief) router.replace(`/${stageQuery ? "?stage=1" : ""}`, { scroll: false });
   }
 
   // While the payment is in flight the job can still read "quoted"; show it as paying, not as unpaid.
@@ -300,6 +315,17 @@ export function HireClient() {
         <AgentStart
           key={agentRef} agent={agent} reference={agentRef} signedIn={canAct} busy={mode.kind === "quoting"} draft={draft}
           onSubmit={(task) => void ask(task)} onRetry={() => setAgentTry((n) => n + 1)}
+        />
+      </StageShell>
+    );
+  }
+
+  if (start && brief) {
+    return (
+      <StageShell network={config?.network ?? null} preview={config?.preview}>
+        <TaskBrief
+          key={taskKey} brief={brief} draft={briefDraft ?? brief.example} signedIn={canAct} busy={mode.kind === "quoting"}
+          onSubmit={(task) => { setBriefDraft(task); void ask(task); }}
         />
       </StageShell>
     );
@@ -389,7 +415,7 @@ export function HireClient() {
                     <div className="mt-6 grid gap-2">
                       {mode.back ? <R2Button onClick={() => setMode(mode.back!.choices ?? { ...mode.back!, busy: false })}>{mode.back.choices ? "Compare agents" : "Back"} <Arrow /></R2Button> : null}
                       {mode.code === "over_your_max" ? <R2Button variant={mode.back ? "text" : "primary"} onClick={() => { setLimit(""); retry(mode, ""); }}>Remove my limit and show the price</R2Button> : null}
-                      <R2Button variant={mode.back || mode.code === "over_your_max" ? "text" : "primary"} onClick={() => { setDraft(""); reset(); }}>Describe something else</R2Button>
+                      <R2Button variant={mode.back || mode.code === "over_your_max" ? "text" : "primary"} onClick={startOver}>Describe something else</R2Button>
                     </div>
                   </div>
                 ) : null}

@@ -8,13 +8,22 @@ export type HomeIcon = "search" | "photo" | "model" | "chart" | "receipt" | "glo
 export type HomeTask = { key: string; title: string; detail: string; icon: HomeIcon; tone: Tone; fill?: string; href?: string };
 export type HomeShortcut = { key: string; title: string; icon: HomeIcon; tone: Tone; href?: string; category?: HireCategoryId };
 
-export const COMPARE_EXAMPLE = "100 boxes. Kola asks NGN 450 each plus NGN 3,000 delivery. Ada asks NGN 470 each, delivered. Which costs less?";
+/// A task with its own request screen, opened at /?task=<key> (frame brief 41:1658).
+export type Brief = { title: string; lead: string; example: string };
+const BRIEFS: Record<string, Brief> = {
+  quotes: {
+    title: "Compare two quotes",
+    lead: "Include the amount, quantity and any extra costs for each offer.",
+    example: "100 boxes. Kola asks NGN 450 each plus NGN 3,000 delivery. Ada asks NGN 470 each, delivered. Which costs less?",
+  },
+};
+export const briefFor = (key: string | null | undefined): Brief | null => (key && Object.hasOwn(BRIEFS, key) ? BRIEFS[key]! : null);
 
 const isOpen = (services: ShopShelfService[], key: string) => services.some((s) => s.key === key && s.orderable && s.price !== null);
 
 export function homeTasks(services: ShopShelfService[]): HomeTask[] {
   return [
-    { key: "quotes", title: "Compare two quotes", detail: "Find the better deal with delivery", icon: "search", tone: "evidence", fill: COMPARE_EXAMPLE },
+    { key: "quotes", title: "Compare two quotes", detail: "Find the better deal with delivery", icon: "search", tone: "evidence", href: "/?task=quotes" },
     isOpen(services, "product-photos")
       ? { key: "photos", title: "Make product photos", detail: "Start with a phone picture", icon: "photo", tone: "attention", href: "/shop/order/product-photos" }
       : { key: "price", title: "Check a price", detail: "ETH and SOL right now", icon: "chart", tone: "ok", fill: "Price of ETH and SOL right now" },
