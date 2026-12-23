@@ -9,6 +9,8 @@ import { getRequest, type ModelRequestView } from "@/lib/agon/model-api";
 import { pollDelay, screenFor } from "@/lib/agon/model-view";
 import { StageApiError } from "@/lib/agon/stage";
 
+import { ReplyText } from "./ReplyText";
+
 const show = (v: string) => amount(v) ?? v;
 const TAG = "Test USDC on Arc Testnet";
 const BACK = { href: "/work", label: "Back to My work" };
@@ -121,7 +123,7 @@ export function ReplyView({ id, seed, signedIn, checking, onNew, onReview }: {
         ) : null}
         {r.reply !== null ? (
           <>
-            <div dir="auto" className="whitespace-pre-wrap break-words rounded-[20px] bg-[color:var(--r2-soft)] p-5 text-[17px] leading-[26px] text-ink">{r.reply}</div>
+            <ReplyText text={r.reply} />
             <div className="mt-2 flex items-start justify-between gap-4">
               <p className="py-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Replies can be wrong. Check facts before you rely on them. They don&apos;t reflect Anthropic&apos;s views.</p>
               <R2Copy text={r.reply} />
