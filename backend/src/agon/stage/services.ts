@@ -29,6 +29,8 @@ export type StageAnswer = {
 };
 export type LiveView = {
   jobId: string; rootId: string; question: string | null; phase: LivePhase; state: JobState; network: string; startedAt: string | null;
+  /** When the hire was paid; null while it is unpaid or nothing was charged. */
+  paidAt: string | null;
   events: LiveEvent[]; haggle: BargainStep[]; answer: StageAnswer | null; failure: string | null; refunded: boolean; receipt: ReceiptNode | null; receiptUrl: string;
   /** What a routed service returned, for hires of anything other than the Lead agent. */
   result: unknown;
@@ -220,11 +222,13 @@ export function createStageServices(deps: StageServiceDeps): StageServices {
       const answer = answerOf(result);
       const phase = phaseOf(root, result, events, answer);
       const failure = phase === "failed" || phase === "refunded" ? String(result?.error ?? result?.code ?? "not_delivered") : null;
+      const receipt = receiptTree(root.rootId, tree, payments);
       return {
         jobId: root.jobId, rootId: root.rootId, question: questionOf(root), phase, state: root.state, network: agonNetwork(root.network).label,
         startedAt: typeof result?.startedAt === "string" ? result.startedAt : (events[0]?.at ?? null),
+        paidAt: receipt?.payments.find((p) => p.kind === "hire" && p.paidAt)?.paidAt ?? null,
         events, haggle: haggleOf(result), answer, failure, refunded: phase === "refunded",
-        receipt: receiptTree(root.rootId, tree, payments), receiptUrl: receiptUrl(root.jobId),
+        receipt, receiptUrl: receiptUrl(root.jobId),
         result: root.providerRef !== LEAD_PROVIDER_REF && root.state === "delivered" ? (root.result ?? null) : null,
         // Every delivered answer is read as data before anyone sees it (safety/answer-scan.ts).
         warning: root.state === "delivered" ? answerWarning(root.result ?? null) : null,

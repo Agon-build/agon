@@ -2,13 +2,17 @@ import { ANSWER_WARNING, scanAnswer } from "../safety/answer-scan.ts";
 /// What a person is told when their hire finishes: a title and one short paragraph in plain words,
 /// written by code from the stored result (no model), and the page to open.
 
-export type DeliveryMessage = { title: string; body: string; href: string };
+/// How a paid job ended. "not_delivered" was paid with no answer and no refund yet.
+export type DeliveryOutcome = "answered" | "watching" | "refunded" | "not_charged" | "not_delivered";
+export type DeliveryMessage = { title: string; body: string; href: string; outcome?: DeliveryOutcome | null };
 export type DeliverableJob = {
   jobId: string;
   depth: number;
   providerLabel: string;
   priceAtomic: bigint;
   state: string;
+  /** Whether the payment settled; null or unset when that is not known yet. */
+  charged?: boolean | null;
   request: unknown;
   result: unknown;
 };
@@ -80,7 +84,7 @@ export function deliveryForJob(job: DeliverableJob, siteUrl: string): DeliveryMe
   const receipt = `${site}/r/${job.jobId}`;
   const name = job.providerLabel;
   const r = rec(job.result);
-  const paid = `You paid ${usdc(job.priceAtomic)} USDC.`;
+  const paid = job.charged === false ? "Nothing was charged." : `You paid ${usdc(job.priceAtomic)} USDC.`;
 
   if (job.state === "delivered") {
     if (typeof r.watchId === "string" && Array.isArray(r.markets)) {
@@ -89,27 +93,33 @@ export function deliveryForJob(job: DeliverableJob, siteUrl: string): DeliveryMe
         title: `${name} is watching ${n} ${n === 1 ? "market" : "markets"}`,
         body: `You will get an alert when a result is proposed, challenged or final. ${paid}`,
         href: `${site}/watch/${encodeURIComponent(r.watchId)}`,
+        outcome: "watching",
       };
     }
     // A Lead job can end "delivered" with a refund inside its answer.
     if (r.ok === false && r.refunded === true) return refunded(name, r, receipt);
+    // Or with no answer, when its refund did not go through.
+    if (r.ok === false && r.refunded === false && job.charged !== false) return undelivered(name, receipt);
     // An answer that reads like instructions, or holds hidden text, is not repeated in a message.
-    if (scanAnswer(job.result).flagged) return { title: `Your answer from ${name} needs a careful look`, body: `${ANSWER_WARNING} ${paid}`, href: receipt };
+    if (scanAnswer(job.result).flagged) return { title: `Your answer from ${name} needs a careful look`, body: `${ANSWER_WARNING} ${paid}`, href: receipt, outcome: "answered" };
     const text = answerText(name, r);
-    return { title: `Your answer from ${name}`, body: `${text ?? "It is ready on Agon."} ${paid}`, href: receipt };
+    return { title: `Your answer from ${name}`, body: `${text ?? "It is ready on Agon."} ${paid}`, href: receipt, outcome: "answered" };
   }
   if (job.state === "refunded") return refunded(name, r, receipt);
   if (job.state === "failed") {
     const code = str(r.error) || str(r.code);
-    if (code === "delivery_failed") {
-      return { title: `${name} was paid but did not deliver`, body: "The receipt shows the payment. Agon is checking what happened.", href: receipt };
-    }
-    return { title: `${name} did not run, and nothing was charged`, body: `${REASONS[code] ?? "It could not start."} You can try again on Agon.`, href: receipt };
+    // The payment decides, not the reason: several failures can happen after the money moved.
+    if (job.charged ?? code === "delivery_failed") return undelivered(name, receipt);
+    return { title: `${name} did not run, and nothing was charged`, body: `${REASONS[code] ?? "It could not start."} You can try again on Agon.`, href: receipt, outcome: "not_charged" };
   }
   return null;
 }
 
+function undelivered(name: string, href: string): DeliveryMessage {
+  return { title: `${name} was paid but did not deliver`, body: "The receipt shows the payment. Agon is checking what happened.", href, outcome: "not_delivered" };
+}
+
 function refunded(name: string, r: Record<string, unknown>, href: string): DeliveryMessage {
   const code = str(r.code) || str(r.error);
-  return { title: `${name} could not finish, and you were refunded`, body: `${REASONS[code] ?? "It could not finish this job."} Your payment came back to your agent wallet.`, href };
+  return { title: `${name} could not finish, and you were refunded`, body: `${REASONS[code] ?? "It could not finish this job."} Your payment came back to your agent wallet.`, href, outcome: "refunded" };
 }

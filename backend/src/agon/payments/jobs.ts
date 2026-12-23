@@ -73,7 +73,7 @@ export function checkSubHire(input: { tree: Job[]; payments: JobPayment[]; paren
   return { ok: true };
 }
 
-export type ReceiptPayment = { kind: string; amount: string; payer: string; payee: string; status: string; txUrl: string | null; detail: string | null };
+export type ReceiptPayment = { kind: string; amount: string; payer: string; payee: string; status: string; txUrl: string | null; detail: string | null; paidAt: string | null };
 /// Where the hired service comes from: the Lead agent, an Agon listing or Circle's Agent Marketplace.
 export type ReceiptSource = "lead" | "agon" | "circle";
 export type ReceiptNode = { jobId: string; label: string; source: ReceiptSource; buyer: string; state: string; price: string; network: string; payments: ReceiptPayment[]; children: ReceiptNode[] };
@@ -102,6 +102,7 @@ export function receiptTree(rootId: string, tree: Job[], payments: JobPayment[])
         .map((p) => ({
           kind: p.kind, amount: formatUsdc(p.amount), payer: p.payer, payee: p.payee, status: p.status,
           txUrl: p.txHash ? explorerTxUrl(agonNetwork(p.network), p.txHash) : null, detail: p.detail,
+          paidAt: p.status === "settled" ? (p.settledAt?.toISOString() ?? null) : null,
         })),
       children: tree.filter((j) => j.parentId === job.jobId).map(build),
     };

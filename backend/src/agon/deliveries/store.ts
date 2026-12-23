@@ -1,6 +1,7 @@
 import type pg from "pg";
 
-import type { DeliveryChannel, DeliveryRow, DeliveryStore, FinishedJob, WatchAlertRow } from "./worker.ts";
+import type { DeliveryOutcome } from "./summary.ts";
+import type { DeliveryChannel, DeliveryRow, DeliveryStore, FinishedJob, NewDelivery, SupportReplyRow, WatchAlertRow } from "./worker.ts";
 
 export class PostgresDeliveryStore implements DeliveryStore {
   private readonly pool: pg.Pool;
@@ -9,8 +10,10 @@ export class PostgresDeliveryStore implements DeliveryStore {
   }
 
   async finishedJobs(since: Date, limit: number): Promise<FinishedJob[]> {
-    const { rows } = await this.pool.query<{ job_id: string; depth: number; provider_label: string; price_atomic: string; state: string; request: unknown; result: unknown; buyer_ref: string }>(
-      `select j.job_id, j.depth, j.provider_label, j.price_atomic::text, j.state, j.request, j.result, j.buyer_ref
+    const { rows } = await this.pool.query<{ job_id: string; depth: number; provider_label: string; price_atomic: string; state: string; request: unknown; result: unknown; buyer_ref: string; charged: boolean | null }>(
+      `select j.job_id, j.depth, j.provider_label, j.price_atomic::text, j.state, j.request, j.result, j.buyer_ref,
+              (select case when bool_or(p.status = 'settled') then true when bool_or(p.status = 'pending') then null else false end
+                 from agon_job_payments p where p.job_id = j.job_id and p.kind = 'hire' having count(*) > 0) as charged
          from agon_jobs j
         where j.depth = 0 and j.state in ('delivered','failed','refunded') and j.updated_at >= $1
           and j.buyer_ref like 'budget:op:%'
@@ -21,7 +24,7 @@ export class PostgresDeliveryStore implements DeliveryStore {
     );
     return rows.map((r) => ({
       jobId: r.job_id, depth: r.depth, providerLabel: r.provider_label, priceAtomic: BigInt(r.price_atomic), state: r.state,
-      request: r.request, result: r.result, buyerRef: r.buyer_ref,
+      request: r.request, result: r.result, buyerRef: r.buyer_ref, charged: r.charged,
     }));
   }
 
@@ -39,13 +42,26 @@ export class PostgresDeliveryStore implements DeliveryStore {
     return rows.map((r) => ({ eventKey: r.event_key, operator: r.operator, title: r.title, body: r.body, watchId: r.watch_id }));
   }
 
-  async enqueue(rows: Parameters<DeliveryStore["enqueue"]>[0], now: Date): Promise<number> {
+  async supportReplies(since: Date, limit: number): Promise<SupportReplyRow[]> {
+    const { rows } = await this.pool.query<{ message_id: string; ticket_id: string; reference: string; body: string; requester_email: string; owner_address: string | null }>(
+      `select m.message_id::text, m.ticket_id::text, t.reference, m.body, t.requester_email, t.owner_address
+         from agon_support_messages m join agon_support_tickets t on t.ticket_id = m.ticket_id
+        where m.author_type = 'staff' and m.visibility = 'public' and m.created_at >= $1
+          and not exists (select 1 from agon_deliveries d where d.event_key = 'support:' || m.ticket_id || ':' || m.message_id)
+        order by m.created_at
+        limit $2`,
+      [since, limit],
+    );
+    return rows.map((r) => ({ messageId: r.message_id, ticketId: r.ticket_id, reference: r.reference, body: r.body, email: r.requester_email, operator: r.owner_address }));
+  }
+
+  async enqueue(rows: NewDelivery[], now: Date): Promise<number> {
     let added = 0;
     for (const r of rows) {
       const res = await this.pool.query(
-        `insert into agon_deliveries (event_key, channel, operator, title, body, href, next_attempt_at, created_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $7) on conflict (event_key, channel) do nothing`,
-        [r.eventKey, r.channel, r.operator.toLowerCase(), r.title.slice(0, 300), r.body.slice(0, 2000), r.href, now],
+        `insert into agon_deliveries (event_key, channel, operator, title, body, href, next_attempt_at, created_at, recipient, outcome)
+         values ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9) on conflict (event_key, channel) do nothing`,
+        [r.eventKey, r.channel, r.operator?.toLowerCase() ?? null, r.title.slice(0, 300), r.body.slice(0, 4000), r.href, now, r.recipient ?? null, r.outcome ?? null],
       );
       added += res.rowCount ?? 0;
     }
@@ -53,12 +69,12 @@ export class PostgresDeliveryStore implements DeliveryStore {
   }
 
   async due(now: Date, limit: number): Promise<DeliveryRow[]> {
-    const { rows } = await this.pool.query<{ event_key: string; channel: DeliveryChannel; operator: string; title: string; body: string; href: string; attempts: number }>(
-      `select event_key, channel, operator, title, body, href, attempts from agon_deliveries
+    const { rows } = await this.pool.query<{ event_key: string; channel: DeliveryChannel; operator: string | null; recipient: string | null; outcome: DeliveryOutcome | null; title: string; body: string; href: string; attempts: number }>(
+      `select event_key, channel, operator, recipient, outcome, title, body, href, attempts from agon_deliveries
         where status = 'pending' and next_attempt_at <= $1 order by next_attempt_at limit $2`,
       [now, limit],
     );
-    return rows.map((r) => ({ eventKey: r.event_key, channel: r.channel, operator: r.operator, title: r.title, body: r.body, href: r.href, attempts: r.attempts }));
+    return rows.map((r) => ({ eventKey: r.event_key, channel: r.channel, operator: r.operator, recipient: r.recipient, outcome: r.outcome, title: r.title, body: r.body, href: r.href, attempts: r.attempts }));
   }
 
   async markSent(eventKey: string, channel: DeliveryChannel, now: Date): Promise<void> {

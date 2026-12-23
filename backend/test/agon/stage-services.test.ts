@@ -65,6 +65,7 @@ test("confirming pays once and the live view shows the answer, events, haggle an
   assert.equal(live.receipt!.payments[0]!.amount, "0.30");
   assert.equal(live.receiptUrl, `${SITE}/r/${quote.jobId}`);
   assert.equal(live.network, "Arc Testnet");
+  assert.ok(Number.isFinite(Date.parse(live.paidAt ?? "")), "the time the hire was paid");
 });
 
 test("a refunded run shows as refunded with its events", async () => {

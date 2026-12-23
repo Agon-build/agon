@@ -6,6 +6,7 @@ import { PostgresDeliveryStore } from "../../src/agon/deliveries/store.ts";
 import { PostgresTelegramLinks } from "../../src/agon/deliveries/telegram-link.ts";
 import { operatorOf, runDeliveryTick, type DeliveryDeps } from "../../src/agon/deliveries/worker.ts";
 import type { DeliveryMessage } from "../../src/agon/deliveries/summary.ts";
+import { hashSupportPassword } from "../../src/support/security.ts";
 import { createAgonTestDatabase, type AgonTestDatabase } from "./database-test-helper.ts";
 
 const OWNER = `0x${"a1".repeat(20)}`;
@@ -112,4 +113,76 @@ test("a linked Telegram chat gets the delivery through the AGON bot; an unlinked
   assert.deepEqual(rows[0], { status: "skipped", last_error: "not_linked" });
   await links.unlink(OWNER);
   assert.equal(await links.chatOf(OWNER), null);
+});
+
+test("the bell is told how a job ended, read from its payment", async () => {
+  const now = new Date("2026-10-24T10:00:00Z");
+  const at = new Date(now.getTime() - 60_000);
+  const pay = (id: string, status: string) => db.pool.query(
+    "insert into agon_job_payments (idempotency_key, job_id, kind, payer, payee, amount, network, status) values ($1, $2, 'hire', $3, $3, 150000, 'arc-testnet', $4)", [`hire:${id}`, id, OWNER, status]);
+  await pay(await job({ state: "delivered", result: { foo: 1 }, label: "A", updatedAt: at }), "settled");
+  await pay(await job({ state: "failed", result: { error: "not_finished" }, label: "B", updatedAt: at }), "settled");
+  await pay(await job({ state: "failed", result: { error: "not_finished" }, label: "C", updatedAt: at }), "failed");
+  await job({ state: "refunded", result: { error: "delivery_failed" }, label: "D", updatedAt: at });
+  const sent = { bell: [] as DeliveryMessage[], email: [] as { to: string; m: DeliveryMessage }[] };
+  await runDeliveryTick(deps(now, sent));
+  assert.deepEqual(Object.fromEntries(sent.bell.map((b) => [b.title, b.outcome])), {
+    "Your answer from A": "answered",
+    "B was paid but did not deliver": "not_delivered",
+    "C did not run, and nothing was charged": "not_charged",
+    "D could not finish, and you were refunded": "refunded",
+  });
+});
+
+async function ticket(opts: { owner: string | null; email: string }): Promise<string> {
+  const id = randomUUID();
+  await db.pool.query(
+    `insert into agon_support_tickets (ticket_id, reference, requester_name, requester_email, access_token_hash, subject, owner_address)
+     values ($1, $2, 'Customer', $3, $4, 'Where is my answer?', $5)`,
+    [id, `AGN-${id.slice(0, 8).toUpperCase()}`, opts.email, "0".repeat(64), opts.owner]);
+  return id;
+}
+async function supportMessage(ticketId: string, author: "user" | "assistant" | "staff", body: string, at: Date, visibility = "public"): Promise<string> {
+  const id = randomUUID();
+  let staff: string | null = null;
+  if (author === "staff") {
+    staff = randomUUID();
+    await db.pool.query("insert into agon_support_staff (staff_id, email, display_name, password_hash, role, status, must_change_password, created_by) values ($1, $2, 'Ada', $3, 'support', 'active', false, 'test')", [staff, `${staff}@example.com`, await hashSupportPassword("A-reliable-passphrase-42")]);
+  }
+  await db.pool.query("insert into agon_support_messages (message_id, ticket_id, author_type, author_staff_id, author_name, body, visibility, created_at) values ($1, $2, $3, $4, 'Ada', $5, $6, $7)", [id, ticketId, author, staff, body, visibility, at]);
+  return id;
+}
+
+test("a reply from the support team goes to the email on the request, and to the bell of the account that wrote it", async () => {
+  const now = new Date("2026-10-25T10:00:00Z");
+  const at = new Date(now.getTime() - 60_000);
+  const mine = await ticket({ owner: OWNER, email: "typed@example.com" });
+  const guest = await ticket({ owner: null, email: "guest@example.com" });
+  const long = `Hello.\n\n${"Your refund is on its way. ".repeat(140)}`.trim();
+  const replied = await supportMessage(mine, "staff", long, at);
+  await supportMessage(guest, "staff", "We found your payment.", at);
+  await supportMessage(guest, "staff", "Internal: check the ledger.", at, "internal");
+  await supportMessage(guest, "assistant", "Open the service terms.", at);
+  await supportMessage(guest, "user", "Thanks", at);
+  await supportMessage(guest, "staff", "An old reply.", new Date(now.getTime() - 5 * 3_600_000));
+
+  const sent = { bell: [] as DeliveryMessage[], email: [] as { to: string; m: DeliveryMessage }[] };
+  assert.deepEqual(await runDeliveryTick(deps(now, sent)), { queued: 3, sent: 3, failed: 0 });
+  await runDeliveryTick(deps(now, sent));
+  assert.deepEqual(sent.email.map((e) => e.to).sort(), ["guest@example.com", "typed@example.com"], "the address on the request, once each");
+  assert.equal(sent.bell.length, 1, "a guest has no bell");
+  assert.equal(sent.bell[0]!.href, `${SITE}/support?ticket=${mine}`);
+  assert.equal((sent.bell[0] as { eventKey?: string }).eventKey, `support:${mine}:${replied}`);
+  assert.ok(sent.bell[0]!.body.length <= 200 && sent.bell[0]!.body.endsWith("…"), "the bell shows the start of a long reply");
+  assert.equal(sent.email.find((e) => e.to === "typed@example.com")!.m.body, long, "the email carries the whole reply");
+  assert.equal(sent.bell[0]!.outcome ?? null, null);
+});
+
+test("a support email that fails is tried again", async () => {
+  const now = new Date("2026-10-26T10:00:00Z");
+  await supportMessage(await ticket({ owner: null, email: "again@example.com" }), "staff", "Done.", new Date(now.getTime() - 60_000));
+  const sent = { bell: [] as DeliveryMessage[], email: [] as { to: string; m: DeliveryMessage }[] };
+  assert.equal((await runDeliveryTick(deps(now, sent, 1))).failed, 1);
+  assert.equal((await runDeliveryTick(deps(new Date(now.getTime() + 61_000), sent))).sent, 1);
+  assert.equal(sent.email[0]!.to, "again@example.com");
 });

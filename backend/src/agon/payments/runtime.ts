@@ -1,6 +1,7 @@
 import { createPublicClient, fallback, http, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 import type { Hono } from "hono";
 
+import { config } from "../../config/index.js";
 import { pool } from "../../db/pool.js";
 import { callModel } from "../../runners/llm/client.js";
 import { createAgonWallet, createPlatformUsdcTransfer, executeContractCall, getTxState, seedTestnetUsdc, signTypedDataJson } from "../../chain/circleDev.ts";
@@ -22,8 +23,7 @@ import { createGammaWatchReader, startWatchWorker } from "../agents/watch-worker
 import { parseOwnerRef } from "../stage/settings.ts";
 import { notify } from "../../notifications/index.js";
 import { sendEmail } from "../../email/client.js";
-import { deliveryEmail } from "../deliveries/email.ts";
-import { bellDelivery } from "../deliveries/rate-links.ts";
+import { bellNotice, messageEmail } from "../deliveries/messages.ts";
 import { rateButtons, ratableJobOf } from "../channels/telegram/rate-tap.ts";
 import { PostgresDeliveryStore } from "../deliveries/store.ts";
 import { startDeliveryWorker } from "../deliveries/worker.ts";
@@ -280,14 +280,15 @@ export function startPaymentsRuntime(input: {
       });
       log("resolution watch worker on");
     }
-    // Every finished hire reaches the person who paid: the bell always, and email once a delivery sender is set.
+    // Every finished hire reaches the person who paid, and every support reply the person who asked: the bell
+    // for an Agon account, and email once a delivery sender is set.
     if (input.siteUrl && input.startLoops !== false) {
       const deliveryFrom = (input.env ?? process.env).AGON_DELIVERY_EMAIL_FROM?.trim() || null;
       const agonBot = input.telegramBotToken ? createTelegramApi({ token: input.telegramBotToken, log: (m) => console.warn(`[deliveries] ${m}`) }) : null;
       startDeliveryWorker({
         store: new PostgresDeliveryStore(pool), siteUrl: input.siteUrl, now: () => new Date(), log: (m) => console.log(`[deliveries] ${m}`),
-        bell: (operator, m) => { const b = bellDelivery(m); return notify(operator, { kind: "agon_delivery", title: b.title.slice(0, 180), body: b.body, href: b.href }); },
-        email: deliveryFrom ? (to, m) => sendEmail({ to, ...deliveryEmail(m), from: deliveryFrom }) : undefined,
+        bell: (operator, m) => notify(operator, bellNotice(m)),
+        email: deliveryFrom ? (to, m) => sendEmail({ to, ...messageEmail(m, config.auth.jwtSecret), from: deliveryFrom }) : undefined,
         telegram: agonBot ? async (chatId, m) => {
           const ratable = m.eventKey ? ratableJobOf(m.eventKey) : null;
           const sent = await agonBot.send(Number(chatId), { text: `${m.title}

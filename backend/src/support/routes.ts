@@ -1,4 +1,4 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { query } from "../db/pool.js";
 import { answerSupportMessage } from "./assistant.js";
 import { redactSupportMessage } from "./core.js";
 import { clientAddress } from "../http/client-address.ts";
+import { supportLinkValid } from "./link.ts";
 import { llmConfigured } from "../runners/llm/client.js";
 import {
   hashOpaqueToken,
@@ -96,13 +97,18 @@ function serializeMessage(row: Record<string, unknown>) {
   };
 }
 
-async function ticketForAccess(ticketId: string, token: string | undefined) {
-  if (!token) return null;
+/// Three ways into a conversation: the token kept by the tab that started it, the key from a support
+/// email, or being signed in as the account that wrote it.
+async function ticketForAccess(ticketId: string, token: string | undefined, signedIn: () => Promise<string | null>) {
+  if (!z.string().uuid().safeParse(ticketId).success) return null;
+  const byLink = supportLinkValid(config.auth.jwtSecret, ticketId, token);
+  const owner = token ? null : await signedIn();
+  if (!token && !owner) return null;
   const { rows } = await query<Record<string, unknown>>(
     `select ticket_id::text, reference, requester_name, requester_email, subject, category, status, priority,
             assigned_staff_id::text, ai_enabled, created_at, updated_at, last_message_at
-       from agon_support_tickets where ticket_id = $1 and access_token_hash = $2 limit 1`,
-    [ticketId, hashOpaqueToken(token)],
+       from agon_support_tickets where ticket_id = $1 and (access_token_hash = $2 or $3::boolean or owner_address = $4) limit 1`,
+    [ticketId, token ? hashOpaqueToken(token) : null, byLink, owner],
   );
   return rows[0] ?? null;
 }
@@ -129,8 +135,9 @@ async function appendAssistant(ticketId: string, userMessage: string) {
   return answer;
 }
 
-export function createSupportRoutes() {
+export function createSupportRoutes(deps: { signedIn: (c: Context) => Promise<string | null> }) {
   const app = new Hono<{ Variables: Variables }>();
+  const openTicket = (c: Context) => ticketForAccess(c.req.param("ticketId") ?? "", c.req.header("x-support-ticket-token"), () => deps.signedIn(c));
 
   const requireStaff: MiddlewareHandler<{ Variables: Variables }> = async (c, next) => {
     const staff = await getStaffFromSession(getCookie(c, SESSION_COOKIE));
@@ -157,9 +164,9 @@ export function createSupportRoutes() {
     const requesterName = parsed.data.requesterName ?? "Customer";
     await query(
       `insert into agon_support_tickets
-         (ticket_id, reference, requester_name, requester_email, access_token_hash, subject, category, status, priority)
-       values ($1, $2, $3, $4, $5, $6, 'general', 'ai_triage', 'normal')`,
-      [ticketId, reference, requesterName, normalizeSupportEmail(parsed.data.requesterEmail), hashOpaqueToken(accessToken), parsed.data.subject],
+         (ticket_id, reference, requester_name, requester_email, access_token_hash, subject, category, status, priority, owner_address)
+       values ($1, $2, $3, $4, $5, $6, 'general', 'ai_triage', 'normal', $7)`,
+      [ticketId, reference, requesterName, normalizeSupportEmail(parsed.data.requesterEmail), hashOpaqueToken(accessToken), parsed.data.subject, await deps.signedIn(c)],
     );
     await query(
       `insert into agon_support_messages (message_id, ticket_id, author_type, author_name, body, visibility)
@@ -172,7 +179,7 @@ export function createSupportRoutes() {
   });
 
   app.get("/support/tickets/:ticketId", async (c) => {
-    const ticket = await ticketForAccess(c.req.param("ticketId"), c.req.header("x-support-ticket-token"));
+    const ticket = await openTicket(c);
     if (!ticket) return c.json({ error: "ticket not found" }, 404);
     const messages = await query<Record<string, unknown>>(
       `select message_id::text, author_type, author_name, body, visibility, created_at
@@ -183,7 +190,7 @@ export function createSupportRoutes() {
   });
 
   app.post("/support/tickets/:ticketId/messages", async (c) => {
-    const ticket = await ticketForAccess(c.req.param("ticketId"), c.req.header("x-support-ticket-token"));
+    const ticket = await openTicket(c);
     if (!ticket) return c.json({ error: "ticket not found" }, 404);
     const parsed = messageSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "message is required" }, 400);

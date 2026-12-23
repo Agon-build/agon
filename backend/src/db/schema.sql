@@ -2104,6 +2104,8 @@ create table if not exists agon_support_tickets (
   last_message_at          timestamptz not null default now(),
   resolved_at              timestamptz
 );
+-- The signed-in account that wrote the request, when there was one (2026-12-23).
+alter table agon_support_tickets add column if not exists owner_address text check (owner_address ~ '^0x[0-9a-f]{40}$');
 create index if not exists agon_support_tickets_queue_idx on agon_support_tickets(status, priority, last_message_at desc);
 create index if not exists agon_support_tickets_assignee_idx on agon_support_tickets(assigned_staff_id, status, last_message_at desc);
 
@@ -2409,6 +2411,9 @@ create table if not exists agon_job_payments (
 alter table agon_job_payments drop constraint if exists agon_job_payments_kind_check;
 alter table agon_job_payments add constraint agon_job_payments_kind_check check (kind in ('hire', 'data', 'refund', 'fee'));
 create index if not exists agon_job_payments_job_idx on agon_job_payments(job_id);
+-- When the payment was first recorded as settled (2026-12-23). Older settled rows take their last update.
+alter table agon_job_payments add column if not exists settled_at timestamptz;
+update agon_job_payments set settled_at = updated_at where status = 'settled' and settled_at is null;
 
 -- Agon channels (Plan 3). Chat users are stored only as a keyed hash.
 create table if not exists agon_channel_accounts (
@@ -2640,6 +2645,14 @@ create table if not exists agon_deliveries (
   primary key (event_key, channel)
 );
 create index if not exists agon_deliveries_due on agon_deliveries(status, next_attempt_at);
+-- How the job ended, and an address for a message to someone with no Agon account (2026-12-23).
+alter table agon_deliveries add column if not exists outcome text;
+alter table agon_deliveries add column if not exists recipient text;
+alter table agon_deliveries alter column operator drop not null;
+alter table agon_deliveries drop constraint if exists agon_deliveries_outcome_check;
+alter table agon_deliveries add constraint agon_deliveries_outcome_check check (outcome in ('answered','watching','refunded','not_charged','not_delivered'));
+alter table agon_deliveries drop constraint if exists agon_deliveries_to_check;
+alter table agon_deliveries add constraint agon_deliveries_to_check check (operator is not null or recipient is not null);
 
 -- An email a wallet account added for deliveries (2026-11-05), confirmed with a 6-digit
 -- code; kept apart from the sign-in email so it never makes the account an email account.

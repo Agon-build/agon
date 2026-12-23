@@ -19,7 +19,7 @@ export type JobRow = {
 };
 export type PaymentRow = {
   idempotency_key: string; job_id: string; kind: JobPayment["kind"]; payer: Address; payee: Address; amount: string; network: AgonNetworkId; status: JobPayment["status"];
-  tx_hash: Hex | null; detail: string | null; auth_nonce: Hex | null; auth_valid_before: Date | null; created_at: Date; updated_at: Date;
+  tx_hash: Hex | null; detail: string | null; auth_nonce: Hex | null; auth_valid_before: Date | null; created_at: Date; updated_at: Date; settled_at: Date | null;
 };
 
 const toWallet = (r: WalletRow): BudgetWallet => ({
@@ -39,7 +39,7 @@ export const toJob = (r: JobRow): Job => ({
 });
 export const toPayment = (r: PaymentRow): JobPayment => ({
   idempotencyKey: r.idempotency_key, jobId: r.job_id, kind: r.kind, payer: r.payer, payee: r.payee, amount: BigInt(r.amount), network: r.network,
-  status: r.status, txHash: r.tx_hash, detail: r.detail, authNonce: r.auth_nonce, authValidBefore: r.auth_valid_before, createdAt: r.created_at, updatedAt: r.updated_at,
+  status: r.status, txHash: r.tx_hash, detail: r.detail, authNonce: r.auth_nonce, authValidBefore: r.auth_valid_before, createdAt: r.created_at, updatedAt: r.updated_at, settledAt: r.settled_at,
 });
 
 export class PostgresPaymentsStore implements PaymentsStore {
@@ -311,14 +311,15 @@ export class PostgresPaymentsStore implements PaymentsStore {
 
   async upsertJobPayment(p: JobPayment): Promise<void> {
     await this.pool.query(
-      `insert into agon_job_payments (idempotency_key, job_id, kind, payer, payee, amount, network, status, tx_hash, detail, auth_nonce, auth_valid_before)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `insert into agon_job_payments (idempotency_key, job_id, kind, payer, payee, amount, network, status, tx_hash, detail, auth_nonce, auth_valid_before, settled_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8::text, $9, $10, $11, $12, case when $8::text = 'settled' then now() end)
        on conflict (idempotency_key) do update set
          status = excluded.status,
          tx_hash = coalesce(excluded.tx_hash, agon_job_payments.tx_hash),
          detail = coalesce(excluded.detail, agon_job_payments.detail),
          auth_nonce = coalesce(agon_job_payments.auth_nonce, excluded.auth_nonce),
          auth_valid_before = coalesce(agon_job_payments.auth_valid_before, excluded.auth_valid_before),
+         settled_at = coalesce(agon_job_payments.settled_at, excluded.settled_at),
          updated_at = now()`,
       [p.idempotencyKey, p.jobId, p.kind, lower(p.payer), lower(p.payee), p.amount.toString(), p.network, p.status,
         p.txHash ? lower(p.txHash) : null, p.detail, p.authNonce ? lower(p.authNonce) : null, p.authValidBefore],

@@ -146,6 +146,7 @@ import { setTierGate, getTierGate, type GateSurface } from "../lib/tierGate.js";
 import { merkleProof, merkleRoot, payoutLeaf } from "../coordinator/merkle.js";
 import { redis } from "../redis.js";
 import { issueToken, requestClaims, requireAgonScope, requireAuth, SESSION_COOKIE, verifyTokenClaims } from "./jwt.js";
+import { canUseBrowserSessionRoute } from "./scope-policy.ts";
 import { authorizeWalletExecute, createWalletExecutePolicy } from "./wallet-execute-policy.ts";
 import { walletPrincipalForOperator } from "./wallet-principal.js";
 import { walletPrincipalForLinkedCircleWallet } from "./wallet-principal.js";
@@ -638,7 +639,13 @@ const jobEscrowExecutionEnabled = Boolean(
   && jobEscrowCalldataSupported,
 );
 
-app.route("/", createSupportRoutes());
+app.route("/", createSupportRoutes({
+  // The website's own session only: a CLI or agent token never opens a support conversation.
+  signedIn: async (c) => {
+    const claims = await requestClaims(c);
+    return claims && canUseBrowserSessionRoute(claims) ? claims.address.toLowerCase() : null;
+  },
+}));
 const jobEscrowTransactionWriter = configuredJobEscrow && configuredJobEscrowVersion
   ? createViemAgonJobEscrowTransactionWriter({
       enabled: jobEscrowExecutionEnabled,
@@ -5378,9 +5385,9 @@ app.get("/notifications", requireAuth, async (c) => {
   const { rows } = await query<{
     id: string; kind: string; title: string; body: string | null;
     href: string | null; read: boolean; created_at: Date;
-    alert_id: string | null; severity: string | null; alert_status: string | null;
+    alert_id: string | null; severity: string | null; alert_status: string | null; outcome: string | null;
   }>(
-    `select n.id::text, n.kind, n.title, n.body, n.href, n.read, n.created_at,
+    `select n.id::text, n.kind, n.title, n.body, n.href, n.read, n.created_at, n.context->>'outcome' as outcome,
             a.alert_id, a.severity, a.status as alert_status
        from notifications n
        left join agon_alert_recipients ar on ar.notification_id = n.id
@@ -5404,6 +5411,8 @@ app.get("/notifications", requireAuth, async (c) => {
       alertId: r.alert_id,
       severity: r.severity,
       alertStatus: r.alert_status,
+      // How a finished job ended; null for everything else and for notices sent before 2026-12-23.
+      outcome: r.kind === "agon_delivery" ? r.outcome : null,
       createdAt: r.created_at,
     })),
   });

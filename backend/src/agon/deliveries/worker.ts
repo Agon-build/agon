@@ -1,17 +1,23 @@
+import { supportHref } from "../../support/link.ts";
 import { deliveryForJob, type DeliverableJob, type DeliveryMessage } from "./summary.ts";
 
 export type DeliveryChannel = "bell" | "email" | "telegram";
-export type DeliveryRow = DeliveryMessage & { eventKey: string; channel: DeliveryChannel; operator: string; attempts: number };
+export type DeliveryRow = DeliveryMessage & { eventKey: string; channel: DeliveryChannel; operator: string | null; recipient: string | null; attempts: number };
+/// One message to queue: for an Agon account (`operator`), or for one email address (`recipient`).
+export type NewDelivery = DeliveryMessage & { eventKey: string; channel: DeliveryChannel; operator: string | null; recipient?: string | null };
 export type FinishedJob = DeliverableJob & { buyerRef: string };
 export type WatchAlertRow = { eventKey: string; operator: string; title: string; body: string; watchId: string };
+export type SupportReplyRow = { messageId: string; ticketId: string; reference: string; body: string; email: string; operator: string | null };
 
 export interface DeliveryStore {
   /** Paid-for jobs that reached a final state since `since` and have no delivery yet. */
   finishedJobs(since: Date, limit: number): Promise<FinishedJob[]>;
   /** Watch alerts since `since` with no delivery yet (the watch worker already rings the bell). */
   watchAlerts(since: Date, limit: number): Promise<WatchAlertRow[]>;
+  /** Public replies from the support team since `since` with no delivery yet. */
+  supportReplies(since: Date, limit: number): Promise<SupportReplyRow[]>;
   /** Adds rows; a (event, channel) pair already there is left as it is. */
-  enqueue(rows: (DeliveryMessage & { eventKey: string; channel: DeliveryChannel; operator: string })[], now: Date): Promise<number>;
+  enqueue(rows: NewDelivery[], now: Date): Promise<number>;
   due(now: Date, limit: number): Promise<DeliveryRow[]>;
   markSent(eventKey: string, channel: DeliveryChannel, now: Date): Promise<void>;
   /** Records a failed attempt: tries again at `next`, or gives up when `next` is null. */
@@ -44,6 +50,12 @@ export function operatorOf(buyerRef: string): string | null {
   return m ? m[1]!.toLowerCase() : null;
 }
 
+/// The start of a long message, on one line, for the bell.
+function opening(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= 200 ? line : `${line.slice(0, 199).trimEnd()}…`;
+}
+
 export async function runDeliveryTick(deps: DeliveryDeps): Promise<{ queued: number; sent: number; failed: number }> {
   const now = deps.now();
   const since = new Date(now.getTime() - DELIVERY_LOOKBACK_MS);
@@ -65,6 +77,11 @@ export async function runDeliveryTick(deps: DeliveryDeps): Promise<{ queued: num
       if (deps.telegram) rows.push({ ...m, eventKey: a.eventKey, channel: "telegram", operator: a.operator });
     }
   }
+  for (const r of await deps.store.supportReplies(since, 100)) {
+    const m = { title: `Agon support replied: ${r.reference}`, href: supportHref(deps.siteUrl, r.ticketId), eventKey: `support:${r.ticketId}:${r.messageId}` };
+    if (r.operator) rows.push({ ...m, body: opening(r.body), channel: "bell", operator: r.operator });
+    if (deps.email) rows.push({ ...m, body: r.body, channel: "email", operator: r.operator, recipient: r.email });
+  }
   const queued = rows.length ? await deps.store.enqueue(rows, now) : 0;
 
   let sent = 0;
@@ -72,15 +89,16 @@ export async function runDeliveryTick(deps: DeliveryDeps): Promise<{ queued: num
   for (const d of await deps.store.due(now, 50)) {
     try {
       if (d.channel === "bell") {
+        if (!d.operator) { await deps.store.markSkipped(d.eventKey, d.channel, "no_account", now); continue; }
         await deps.bell(d.operator, d);
       } else if (d.channel === "email") {
         if (!deps.email) { await deps.store.markSkipped(d.eventKey, d.channel, "email_off", now); continue; }
-        const to = await deps.store.emailOf(d.operator);
+        const to = d.recipient ?? (d.operator ? await deps.store.emailOf(d.operator) : null);
         if (!to) { await deps.store.markSkipped(d.eventKey, d.channel, "no_email", now); continue; }
         await deps.email(to, d);
       } else {
         if (!deps.telegram) { await deps.store.markSkipped(d.eventKey, d.channel, "telegram_off", now); continue; }
-        const chat = await deps.store.telegramChatOf(d.operator);
+        const chat = d.operator ? await deps.store.telegramChatOf(d.operator) : null;
         if (!chat) { await deps.store.markSkipped(d.eventKey, d.channel, "not_linked", now); continue; }
         await deps.telegram(chat, d);
       }

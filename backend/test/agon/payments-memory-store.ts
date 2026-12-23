@@ -174,9 +174,10 @@ export class MemoryPaymentsStore implements PaymentsStore {
   }
   async upsertJobPayment(p: JobPayment) {
     const prev = this.payments.get(p.idempotencyKey);
+    const settledAt = prev?.settledAt ?? (p.status === "settled" ? new Date() : null);
     this.payments.set(p.idempotencyKey, prev
-      ? { ...prev, status: p.status, txHash: p.txHash ?? prev.txHash, detail: p.detail ?? prev.detail, authNonce: prev.authNonce ?? p.authNonce, authValidBefore: prev.authValidBefore ?? p.authValidBefore, updatedAt: new Date() }
-      : { ...p });
+      ? { ...prev, status: p.status, txHash: p.txHash ?? prev.txHash, detail: p.detail ?? prev.detail, authNonce: prev.authNonce ?? p.authNonce, authValidBefore: prev.authValidBefore ?? p.authValidBefore, updatedAt: new Date(), settledAt }
+      : { ...p, settledAt });
   }
   async listPendingPayments(kind: JobPayment["kind"], updatedBefore: Date, network?: string) {
     return [...this.payments.values()].filter((p) => p.kind === kind && p.status === "pending" && p.updatedAt < updatedBefore && (!network || p.network === network));

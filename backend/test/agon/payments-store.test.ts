@@ -128,6 +128,7 @@ test("jobs form a tree with payments, and stuck jobs are listed", async () => {
     status: "pending", txHash: null, detail: null, authNonce: `0x${"e5".repeat(32)}`, authValidBefore: new Date(now.getTime() + 300_000), createdAt: now, updatedAt: now,
   };
   await store.upsertJobPayment(pay);
+  assert.equal((await store.listJobPayments(root.jobId))[0]!.settledAt, null, "a pending payment has no time");
   await store.upsertJobPayment({ ...pay, status: "settled", txHash: `0x${"f6".repeat(32)}`, authNonce: null });
   const tree = await store.listJobTree(root.jobId);
   assert.equal(tree.length, 2);
@@ -136,6 +137,10 @@ test("jobs form a tree with payments, and stuck jobs are listed", async () => {
   assert.equal(payments.length, 1);
   assert.equal(payments[0]!.status, "settled");
   assert.equal(payments[0]!.authNonce, `0x${"e5".repeat(32)}`, "a later update never erases the recorded nonce");
+  const paidAt = payments[0]!.settledAt;
+  assert.ok(paidAt instanceof Date, "the time it settled is kept");
+  await store.upsertJobPayment({ ...pay, status: "settled", detail: "looked at again" });
+  assert.deepEqual((await store.listJobPayments(root.jobId))[0]!.settledAt, paidAt, "a later update never moves the payment time");
   const stuck = await store.listStuckJobs("paying", new Date(Date.now() + 60_000));
   assert.ok(stuck.some((j) => j.jobId === root.jobId));
 });

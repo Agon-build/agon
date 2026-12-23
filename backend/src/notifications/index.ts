@@ -22,9 +22,10 @@ export type NotificationKind =
   | "arena_review_escalation"
   | "agon_service_lifecycle"
   | "agon_resolution_watch"
-  | "agon_delivery";
+  | "agon_delivery"
+  | "agon_support";
 
-const AGON_BOT_KINDS: ReadonlySet<NotificationKind> = new Set(["agon_delivery", "agon_resolution_watch"]);
+const AGON_BOT_KINDS: ReadonlySet<NotificationKind> = new Set(["agon_delivery", "agon_resolution_watch", "agon_support"]);
 
 export interface NotifyInput {
   kind: NotificationKind;
@@ -70,6 +71,7 @@ export async function notify(operator: string, input: NotifyInput): Promise<void
     console.warn(`[notify] insert failed: ${err instanceof Error ? err.message : err}`);
   }
   // Finished jobs and watch alerts reach Telegram through the AGON bot (agon/deliveries), not this ArcRun bot.
+  // Support replies go to the bell and email only.
   if (!AGON_BOT_KINDS.has(input.kind)) void relayTelegram(addr, input);
 }
 

@@ -95,6 +95,8 @@ export type JobPayment = {
   authValidBefore: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** When Agon first recorded this payment as settled. The store sets it; callers never do. */
+  settledAt?: Date | null;
 };
 
 /// One paid hire of an outside service, as the delivery record counts it.

@@ -76,3 +76,10 @@ test("the receipt says where each seller comes from: the Lead, an Agon listing o
   assert.equal(receiptTree(listed.jobId, [listed], [])!.source, "agon");
   assert.equal(receiptSource(LEAD_PROVIDER_REF), "lead", "kept in step with the Lead's provider reference");
 });
+
+test("each settled payment on the receipt says when it was paid, and an unsettled one does not", () => {
+  const { root, pay } = setup();
+  const at = new Date("2026-10-27T12:00:07Z");
+  const view = receiptTree(root.rootId, [root], [pay({ kind: "hire", settledAt: at }), pay({ kind: "fee", status: "pending" }), pay({ kind: "data", status: "failed", settledAt: at })])!;
+  assert.deepEqual(view.payments.map((p) => p.paidAt), [at.toISOString(), null, null]);
+});
