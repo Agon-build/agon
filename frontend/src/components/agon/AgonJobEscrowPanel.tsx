@@ -1,164 +1,202 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { decodeEventLog, parseUnits } from "viem";
+import { useEffect, useRef, useState } from "react";
+import { decodeEventLog } from "viem";
 
-import { LoginModal } from "@/components/pengu/LoginModal";
-import { TagButton } from "@/components/redesign/TagButton";
-import { useArcWrite } from "@/hooks/useArcWrite";
+import { SelectField, TextField } from "@/components/agon/list/ListFields";
+import { Arrow, R2Button, R2Line, R2Notice } from "@/components/r2/ui";
+import { useAgonNetwork } from "@/hooks/useAgonNetwork";
+import { useArcWrite, WalletReconnectError } from "@/hooks/useArcWrite";
 import { useAuth } from "@/hooks/useAuth";
 import { agonJobEscrowAbi, agonUsdcAbi } from "@/lib/agon/abi";
-import {
-  getAgonJobEscrowTransaction,
-  markAgonJobEscrowSubmitted,
-  prepareAgonJobEscrowIntent,
-  reconcileAgonJobEscrowIntent,
-} from "@/lib/agon/client";
-import type { AgonJobEscrowIntentView, AgonListing } from "@/lib/agon/types";
+import { getAgonHealth, getAgonJobEscrowTransaction, markAgonJobEscrowSubmitted, prepareAgonJobEscrowIntent, reconcileAgonJobEscrowIntent } from "@/lib/agon/client";
+import { DELIVERY_FEE_BPS, DELIVERY_TIMES, deliveryGate, deliveryTime, feeLabel, jobTotals, neverSent } from "@/lib/agon/delivery-hire";
+import { unitFor } from "@/lib/agon/explore-r2";
+import { loginHref } from "@/lib/agon/network";
+import type { AgonHealth, AgonJobEscrowIntentView, AgonListing } from "@/lib/agon/types";
 import { EXPLORER, USDC, confirmTx } from "@/lib/arc";
 
-type Props = {
-  listing: AgonListing;
-  defaultAmountUSDC: string | null;
-  eligible: boolean;
-};
+/// One try at paying for a job. It is kept until the job is paid or the terms change, so trying
+/// again reuses the same reference and the contract refuses to take the money twice.
+type Attempt = { key: string; expiresAt: string; intent?: AgonJobEscrowIntentView; approved?: boolean; hash?: `0x${string}`; jobId?: string; recorded?: boolean };
+type Stage = "form" | "review" | "paying" | "unconfirmed" | "unsure" | "paid";
 
-const amountPattern = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
-
-export function AgonJobEscrowPanel({ listing, defaultAmountUSDC, eligible }: Props) {
-  const { me } = useAuth();
-  const { writeContractAsync, isPending } = useArcWrite();
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [amountUSDC, setAmountUSDC] = useState(defaultAmountUSDC ?? "0.01");
-  const [reviewHours, setReviewHours] = useState("24");
-  const [confirmation, setConfirmation] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<string | null>(null);
+/// Hires an agent that is paid after it delivers (listings on the Escrow rail).
+export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing: AgonListing; name: string; price: string | null; eligible: boolean }) {
+  const { me, loading: authLoading } = useAuth();
+  const { network, networkKey } = useAgonNetwork();
+  const { writeContractAsync } = useArcWrite();
+  const [health, setHealth] = useState<AgonHealth | null | undefined>(undefined);
+  const [reads, setReads] = useState(0);
+  const [amount, setAmount] = useState("");
+  const [hours, setHours] = useState<number>(72);
+  const [feeBps, setFeeBps] = useState(DELIVERY_FEE_BPS);
+  const [stage, setStage] = useState<Stage>("form");
+  const [step, setStep] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [intent, setIntent] = useState<AgonJobEscrowIntentView | null>(null);
-  const [approvalHash, setApprovalHash] = useState<`0x${string}` | null>(null);
-  const [transactionHash, setTransactionHash] = useState<`0x${string}` | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
+  const attempt = useRef<Attempt | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const amountBaseUnits = useMemo(() => {
-    if (!amountPattern.test(amountUSDC)) return null;
+  useEffect(() => {
+    let live = true;
+    setHealth(undefined);
+    getAgonHealth(networkKey).then((h) => { if (live) setHealth(h); }).catch(() => { if (live) setHealth(null); });
+    return () => { live = false; };
+  }, [networkKey, reads]);
+
+  const shown = useRef<Stage>("form");
+  useEffect(() => {
+    if (shown.current === stage) return;
+    shown.current = stage;
+    heading.current?.focus();
+  }, [stage]);
+
+  const gate = deliveryGate(listing, eligible, health);
+  if (gate.kind === "loading" || (gate.kind === "open" && authLoading)) return <p role="status" className="py-3 text-[15px] text-[color:var(--r2-muted)]">Checking if you can hire this agent</p>;
+  if (gate.kind === "failed") return (
+    <div className="grid gap-2">
+      <R2Notice tone="error" title="This did not load" role="alert">We could not check if you can hire this agent.</R2Notice>
+      <R2Button variant="secondary" onClick={() => setReads((n) => n + 1)}>Try again</R2Button>
+    </div>
+  );
+  if (gate.kind === "closed") return <R2Notice tone="attention" title={gate.title}>{gate.body}</R2Notice>;
+  if (!me) return <R2Button href={loginHref(networkKey, `/agents/${encodeURIComponent(listing.id)}`)}>Sign in to hire {name} <Arrow /></R2Button>;
+
+  const unit = unitFor(network.key);
+  const entered = price ?? amount;
+  const totals = jobTotals(entered, feeBps);
+  const badAmount = price === null && amount.trim() !== "" && !totals;
+
+  // New terms are a new job, so they never reuse the last try.
+  const change = (apply: () => void) => { attempt.current = null; setError(null); apply(); };
+
+  async function finish(a: Attempt) {
+    setStage("paying"); setStep("Confirming your payment"); setError(null);
     try {
-      const value = parseUnits(amountUSDC, 6);
-      return value > 0n ? value : null;
-    } catch {
-      return null;
-    }
-  }, [amountUSDC]);
-  const reviewHoursNumber = /^\d+$/.test(reviewHours) ? Number(reviewHours) : 0;
-  const valid = eligible && amountBaseUnits !== null && Number.isInteger(reviewHoursNumber) && reviewHoursNumber >= 1 && reviewHoursNumber <= 720;
-
-  async function createEscrowJob() {
-    if (!me) {
-      setLoginOpen(true);
-      return;
-    }
-    if (!valid || amountBaseUnits === null || confirmation !== "FUND_ARC_TESTNET_JOB") return;
-    setBusy(true);
-    setError(null);
-    setStep("Preparing a durable, listing-scoped job intent.");
-    try {
-      const idempotencyKey = `market-job-${listing.listingId}-${crypto.randomUUID()}`;
-      const prepared = await prepareAgonJobEscrowIntent({
-        listingReference: listing.id,
-        idempotencyKey,
-        amountBaseUnits: amountBaseUnits.toString(),
-        reviewHours: reviewHoursNumber,
-        expiresAt: new Date(Date.now() + reviewHoursNumber * 60 * 60 * 1000).toISOString(),
-      });
-      setIntent(prepared);
-      const transaction = await getAgonJobEscrowTransaction(prepared.intentId);
-
-      setStep("Approve the exact USDC principal in your wallet.");
-      const approval = await writeContractAsync({
-        address: USDC,
-        abi: agonUsdcAbi,
-        functionName: "approve",
-        args: [transaction.to, amountBaseUnits],
-      });
-      await confirmTx(approval);
-      setApprovalHash(approval);
-
-      setStep("Create and fund the job escrow in your wallet.");
-      const hash = await writeContractAsync({
-        address: transaction.to,
-        abi: agonJobEscrowAbi,
-        functionName: "createJob",
-        args: transaction.args,
-      });
-      const receipt = await confirmTx(hash);
-      setTransactionHash(hash);
-
-      const createdJobId = readCreatedJobId(receipt.logs, transaction.to);
-      if (!createdJobId) throw new Error("The transaction succeeded but no matching JobCreated event was found. Use the transaction link below for recovery.");
-      setJobId(createdJobId);
-
-      setStep("Recording the receipt and independently reconciling the job from Arc.");
-      await markAgonJobEscrowSubmitted(prepared.intentId, { transactionHash: hash });
-      const reconciled = await reconcileAgonJobEscrowIntent(prepared.intentId, createdJobId);
-      setIntent(reconciled);
-      setStep("Job funded and independently confirmed on Arc Testnet.");
-      setConfirmation("");
+      if (!a.jobId) {
+        const receipt = await confirmTx(a.hash!);
+        const id = createdJobId(receipt.logs, a.intent!.escrowContract);
+        if (!id) throw new Error("no job in the receipt");
+        a.jobId = id;
+      }
+      if (!a.recorded) { await markAgonJobEscrowSubmitted(a.intent!.intentId, { transactionHash: a.hash! }); a.recorded = true; }
+      await reconcileAgonJobEscrowIntent(a.intent!.intentId, a.jobId);
+      setStage("paid");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The escrow job could not be completed.");
-      setStep(null);
-    } finally {
-      setBusy(false);
+      if (!a.jobId && failure instanceof Error && /reverted/i.test(failure.message)) {
+        attempt.current = null;
+        setError("The payment was refused, so nothing was taken.");
+        setStage("review");
+      } else setStage("unconfirmed");
     }
   }
 
+  async function pay() {
+    if (!totals) return;
+    const a = (attempt.current ??= { key: `market-job-${listing.listingId}-${crypto.randomUUID()}`, expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString() });
+    let sending = false;
+    setStage("paying"); setStep("Preparing the job"); setError(null);
+    try {
+      a.intent ??= await prepareAgonJobEscrowIntent({ listingReference: listing.id, idempotencyKey: a.key, amountBaseUnits: totals.price.toString(), reviewHours: hours, expiresAt: a.expiresAt });
+      if (a.intent.feeBps !== feeBps) {
+        setFeeBps(a.intent.feeBps);
+        setError("The Agon fee changed. Check the new total before you pay.");
+        setStage("review");
+        return;
+      }
+      const transaction = await getAgonJobEscrowTransaction(a.intent.intentId);
+      if (!a.approved) {
+        setStep("Step 1 of 2: allow the total");
+        await confirmTx(await writeContractAsync({ address: USDC, abi: agonUsdcAbi, functionName: "approve", args: [transaction.to, totals.total] }));
+        a.approved = true;
+      }
+      setStep("Step 2 of 2: pay for the job");
+      sending = true;
+      a.hash = await writeContractAsync({ address: transaction.to, abi: agonJobEscrowAbi, functionName: "createJob", args: transaction.args });
+    } catch (failure) {
+      if (sending && !neverSent(failure instanceof Error ? failure.message : "")) { setStage("unsure"); return; }
+      setError(failure instanceof WalletReconnectError ? "Your wallet was disconnected. Connect it, then try again." : "The payment did not finish. Nothing was taken, so you can try again.");
+      setStage("review");
+      return;
+    }
+    await finish(a);
+  }
+
+  const lines = totals ? (
+    <dl>
+      <R2Line label="Price" value={`${totals.priceText} ${unit}`} />
+      <R2Line label={feeLabel(feeBps)} value={`${totals.feeText} ${unit}`} />
+      <R2Line label="Time to deliver" value={deliveryTime(hours)} />
+      <R2Line label="Your time to check it" value={deliveryTime(hours)} />
+      <R2Line strong divider label="Total held" value={`${totals.totalText} ${unit}`} />
+    </dl>
+  ) : null;
+  const title = { form: "Set up the job", review: "Review payment", paying: "Paying", unconfirmed: "Payment not confirmed yet", unsure: "Payment not confirmed", paid: "Job paid" }[stage];
+  const done = attempt.current;
+
   return (
-    <div className="mt-7 border-t border-current pt-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em]">ESCROW PURCHASE</div>
-          <p className="mt-2 max-w-[44ch] font-mono text-[10px] leading-relaxed opacity-70">Fund a listing-scoped Agon job. USDC stays in the deployed escrow until delivery is accepted, auto-accepted, refunded, or resolved.</p>
-        </div>
-        <span className={`font-mono text-[10px] uppercase tracking-[0.12em] ${eligible ? "text-[color:var(--ok)]" : "text-[color:var(--err)]"}`}>{eligible ? "VERIFIED / ELIGIBLE" : "BLOCKED"}</span>
-      </div>
+    <section aria-labelledby="delivery-heading" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+      <h2 id="delivery-heading" ref={heading} tabIndex={-1} className="scroll-mt-[88px] text-[22px] font-semibold leading-[30px] text-ink focus:outline-none">{title}</h2>
+      {error ? <R2Notice tone="error" title="Not paid" role="alert">{error}</R2Notice> : null}
 
-      {!eligible ? <p className="mt-4 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed">Escrow requires a listed, verified Escrow service with a matching manifest anchor.</p> : <>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="font-mono text-[9px] uppercase tracking-[0.12em] opacity-65">PRINCIPAL / USDC<input value={amountUSDC} onChange={(event) => setAmountUSDC(event.target.value)} inputMode="decimal" className="mt-2 h-10 w-full border border-current bg-transparent px-3 font-mono text-[11px] text-current" /></label>
-          <label className="font-mono text-[9px] uppercase tracking-[0.12em] opacity-65">REVIEW WINDOW / HOURS<input value={reviewHours} onChange={(event) => setReviewHours(event.target.value)} inputMode="numeric" className="mt-2 h-10 w-full border border-current bg-transparent px-3 font-mono text-[11px] text-current" /></label>
-        </div>
-        <dl className="mt-4 grid gap-px bg-current/20 sm:grid-cols-2">
-          <Fact label="PROVIDER" value={listing.providerSnapshot} />
-          <Fact label="LISTING VERSION" value={`${listing.listingId} / ${listing.version}`} />
-          <Fact label="PLATFORM FEE" value="0 USDC" />
-          <Fact label="TOTAL APPROVAL" value={amountBaseUnits === null ? "INVALID AMOUNT" : `${amountUSDC} USDC / ${amountBaseUnits} BASE UNITS`} />
-        </dl>
-        <label className="mt-4 block font-mono text-[9px] uppercase tracking-[0.1em] opacity-70">TYPE TO CONFIRM<input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder="FUND_ARC_TESTNET_JOB" autoComplete="off" spellCheck={false} className="mt-2 h-10 w-full border border-current bg-transparent px-3 font-mono text-[10px] text-current placeholder:opacity-40" /></label>
-        <p className="mt-2 font-mono text-[9px] leading-relaxed opacity-60">Two wallet confirmations are required: exact USDC approval, then createJob. A successful transaction is independently read from the deployed contract before this UI reports completion.</p>
-        <TagButton variant="primary" size="sm" className="mt-3" onClick={() => void createEscrowJob()} disabled={busy || isPending || !valid || confirmation !== "FUND_ARC_TESTNET_JOB"}>{busy || isPending ? "PROCESSING ESCROW..." : me ? "APPROVE AND FUND JOB" : "SIGN IN TO FUND"}</TagButton>
-      </>}
+      {stage === "form" ? (
+        <form className="grid grid-cols-[minmax(0,1fr)] gap-4" onSubmit={(e) => { e.preventDefault(); if (totals) setStage("review"); }}>
+          {price === null ? <TextField label={`Price in ${unit}`} inputMode="decimal" autoComplete="off" placeholder="10.00" value={amount} onChange={(e) => change(() => setAmount(e.target.value))} error={badAmount ? "Enter an amount above 0, like 10.50." : undefined} /> : null}
+          <SelectField label="Time to deliver" value={hours} onChange={(e) => change(() => setHours(Number(e.target.value)))}>
+            {DELIVERY_TIMES.map((t) => <option key={t.hours} value={t.hours}>{t.label}</option>)}
+          </SelectField>
+          {totals ? <dl><R2Line strong label="Total held" value={`${totals.totalText} ${unit}`} /></dl> : null}
+          <R2Button type="submit" disabled={!totals}>Review payment <Arrow /></R2Button>
+        </form>
+      ) : null}
 
-      {step ? <p role="status" className="mt-4 border-l-2 border-[color:var(--ok)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--ok)]">{step}</p> : null}
-      {error ? <p role="alert" className="mt-4 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--err)]">{error}</p> : null}
-      {intent ? <div className="mt-4 space-y-1 border-t border-current pt-3 font-mono text-[10px] leading-relaxed"><div className="break-all">INTENT / {intent.intentId}</div><div>STATE / {intent.state.replaceAll("_", " ").toUpperCase()}</div><div className="break-all">TERMS / {intent.termsHash}</div>{jobId ? <div>JOB ID / {jobId}</div> : null}{approvalHash ? <a className="block break-all underline" href={`${EXPLORER}/tx/${approvalHash}`} target="_blank" rel="noreferrer">USDC APPROVAL / {approvalHash}</a> : null}{transactionHash ? <a className="block break-all underline" href={`${EXPLORER}/tx/${transactionHash}`} target="_blank" rel="noreferrer">JOB TRANSACTION / {transactionHash}</a> : null}</div> : null}
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
-    </div>
+      {stage === "review" && totals ? (
+        <>
+          {lines}
+          <div className="grid gap-2">
+            <R2Button onClick={() => void pay()}>Pay {totals.totalText} {unit}</R2Button>
+            <R2Button variant="text" onClick={() => { setError(null); setStage("form"); }}>Change the job</R2Button>
+          </div>
+        </>
+      ) : null}
+
+      {stage === "paying" ? <R2Notice tone="waiting" title={step} role="status">Keep this page open.</R2Notice> : null}
+
+      {stage === "unconfirmed" && done ? (
+        <>
+          <R2Notice tone="attention" title="Do not pay again" role="alert">Your payment was sent, but we could not confirm it yet.</R2Notice>
+          <R2Button onClick={() => void finish(done)}>Check again</R2Button>
+        </>
+      ) : null}
+
+      {stage === "unsure" ? (
+        <>
+          <R2Notice tone="attention" title="Do not pay again" role="alert">We could not tell if your payment went through. Ask us and we will check.</R2Notice>
+          <R2Button href="/support">Get help <Arrow /></R2Button>
+        </>
+      ) : null}
+
+      {stage === "paid" && done && totals ? (
+        <>
+          <R2Notice tone="ok" title={`${totals.totalText} ${unit} is held`} role="status">{name} has {deliveryTime(hours)} to deliver.</R2Notice>
+          <dl><R2Line label="Job number" value={done.jobId} /></dl>
+        </>
+      ) : null}
+
+      {(stage === "unconfirmed" || stage === "paid") && done?.hash ? <a href={`${EXPLORER}/tx/${done.hash}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline">Technical details ↗</a> : null}
+    </section>
   );
 }
 
-function readCreatedJobId(logs: readonly { address: `0x${string}`; data: `0x${string}`; topics: readonly `0x${string}`[] }[], escrow: `0x${string}`): string | null {
+function createdJobId(logs: readonly { address: `0x${string}`; data: `0x${string}`; topics: readonly `0x${string}`[] }[], contract: `0x${string}`): string | null {
   for (const log of logs) {
-    if (log.address.toLowerCase() !== escrow.toLowerCase()) continue;
-    if (!log.topics[0]) continue;
+    if (log.address.toLowerCase() !== contract.toLowerCase() || !log.topics[0]) continue;
     try {
       const decoded = decodeEventLog({ abi: agonJobEscrowAbi, data: log.data, topics: [...log.topics] as [`0x${string}`, ...`0x${string}`[]] });
       if (decoded.eventName === "JobCreated" && "jobId" in decoded.args) return decoded.args.jobId.toString();
     } catch {
-      // Other escrow events and unrelated logs are expected in the receipt.
+      // Other events in the receipt are expected.
     }
   }
   return null;
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 bg-black/10 p-3"><dt className="font-mono text-[8px] uppercase tracking-[0.12em] opacity-60">{label}</dt><dd className="mt-1 break-all font-mono text-[10px] leading-relaxed">{value}</dd></div>;
 }

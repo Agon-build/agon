@@ -23,6 +23,7 @@ import { hasNamedInputs } from "@/lib/agon/route-view";
 import type { AgonListing } from "@/lib/agon/types";
 import { agentView, amount, unitFor } from "@/lib/agon/explore-r2";
 import { getAgentScore, type AgentScore } from "@/lib/agon/scores-api";
+import { DELIVERY_FEE_BPS } from "@/lib/agon/delivery-hire";
 import { assessListingAssurance, canUseEscrow, verifyManifestAnchor } from "@/lib/agon/verify";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
@@ -115,6 +116,7 @@ export default function AgentPage() {
   const view = listing ? agentView(score ?? null, listing.verification.status === "Verified", listing.agentId) : null;
   const unit = unitFor(network.key);
   const name = service?.name ?? "Agent";
+  const onDelivery = listing?.payment.rail === "Escrow";
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -155,15 +157,15 @@ export default function AgentPage() {
             )}
 
             <dl className="mt-6">
-              <R2Line label="One answer" value={price ? `${amount(price) ?? price} ${unit}` : "Not published"} />
-              <R2Line label="Agon routing fee" value={feeLine(true, "0")} />
+              <R2Line label={onDelivery ? "Price of a job" : "One answer"} value={price ? `${amount(price) ?? price} ${unit}` : onDelivery ? "You set it" : "Not published"} />
+              <R2Line label={onDelivery ? "Agon fee" : "Agon routing fee"} value={onDelivery ? `${DELIVERY_FEE_BPS / 100}%, added to the price` : feeLine(true, "0")} />
             </dl>
-            <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? "Paid"}, from your agent wallet.</p>
+            <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? "Paid"}, {onDelivery ? "held until the job is done or refunded." : "from your agent wallet."}</p>
             {paused ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}
 
             <div className="mt-8 grid gap-2">
               {listing.payment.rail === "Escrow" ? (
-                <AgonJobEscrowPanel listing={listing} defaultAmountUSDC={price} eligible={canUseEscrow(listing, proof)} />
+                <AgonJobEscrowPanel key={listing.id} listing={listing} name={name} price={price} eligible={canUseEscrow(listing, proof)} />
               ) : hireable ? (
                 <R2Button href={`/?agent=${encodeURIComponent(listing.id)}`}>Choose {name} <Arrow /></R2Button>
               ) : (
