@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 
 import { AgonJobEscrowPanel } from "@/components/agon/AgonJobEscrowPanel";
 import { ServiceProof } from "@/components/agon/ServiceProof";
-import { UnverifiedWarning } from "@/components/agon/UnverifiedWarning";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { ExploreIcon } from "@/components/r2/ExploreIcons";
 import { FoldedFan } from "@/components/r2/HomeChoices";
@@ -20,15 +19,15 @@ import { getListing, inspectManifest, listListings } from "@/lib/agon/client";
 import { feeLine, moneyLine } from "@/lib/agon/hire-layout";
 import { networkHref } from "@/lib/agon/network";
 import { hasNamedInputs } from "@/lib/agon/route-view";
+import { heldLine } from "@/lib/agon/proof-view";
 import type { AgonListing } from "@/lib/agon/types";
 import { agentView, amount, unitFor } from "@/lib/agon/explore-r2";
 import { getAgentScore, type AgentScore } from "@/lib/agon/scores-api";
 import { DELIVERY_FEE_BPS } from "@/lib/agon/delivery-hire";
-import { assessListingAssurance, canUseEscrow, verifyManifestAnchor } from "@/lib/agon/verify";
+import { canUseEscrow, verifyManifestAnchor } from "@/lib/agon/verify";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
 
-const short = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export default function AgentPage() {
@@ -42,6 +41,7 @@ export default function AgentPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [manifestBody, setManifestBody] = useState<unknown | undefined>(undefined);
+  const [readingFile, setReadingFile] = useState(false);
   const [agentListings, setAgentListings] = useState<AgonListing[]>([]);
   const [publisher, setPublisher] = useState(false);
   const [score, setScore] = useState<AgentScore | null | undefined>(undefined);
@@ -50,16 +50,18 @@ export default function AgentPage() {
     let live = true;
     setListing(undefined);
     setError(null);
+    setReadingFile(false);
     getListing(reference, networkKey)
       .then((value) => {
         if (!live) return;
         setListing(value);
         setManifestBody(value.manifest.body);
         if (value.manifest.body !== undefined) return;
+        setReadingFile(true);
         void inspectManifest(value.manifest.uri).then((inspection) => {
           // Readable provider details stay visible; an anchor mismatch still blocks hiring.
           if (live && inspection.validation.ok) setManifestBody(inspection.body);
-        }).catch(() => {});
+        }).catch(() => {}).finally(() => { if (live) setReadingFile(false); });
       })
       .catch((failure) => {
         if (!live) return;
@@ -101,7 +103,6 @@ export default function AgentPage() {
   const hydrated = listing ? { ...listing, manifest: { ...listing.manifest, body: manifestBody } } : null;
   const service = hydrated ? presentListing(hydrated) : null;
   const proof = hydrated ? verifyManifestAnchor(hydrated.manifest.hash, hydrated.manifest.body ?? undefined) : null;
-  const assurance = listing && proof ? assessListingAssurance(listing, proof) : null;
   const quarantined = Boolean(listing?.risk.quarantineReason);
   const paused = listing ? isPaused(listing) : false;
   const takes = schemaFields(manifestBody, "request");
@@ -129,9 +130,9 @@ export default function AgentPage() {
           </div>
         ) : null}
 
-        {listing && service && proof && assurance && view ? (
+        {listing && service && proof && view ? (
           <>
-            {quarantined ? <div className="mb-6"><UnverifiedWarning message={listing.risk.warning} quarantineReason={listing.risk.quarantineReason} /></div> : null}
+            {quarantined ? <div className="mb-6"><R2Notice tone="error" title="Held">{heldLine(listing.risk.quarantineReason ?? "")}</R2Notice></div> : null}
 
             {view.kind === "scored" ? (
               <section aria-label="Agon score">
@@ -161,7 +162,7 @@ export default function AgentPage() {
               <R2Line label={onDelivery ? "Agon fee" : "Agon routing fee"} value={onDelivery ? `${DELIVERY_FEE_BPS / 100}%, added to the price` : feeLine(true, "0")} />
             </dl>
             <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? "Paid"}, {onDelivery ? "held until the job is done or refunded." : "from your agent wallet."}</p>
-            {paused ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}
+            {paused && !quarantined ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}
 
             <div className="mt-8 grid gap-2">
               {listing.payment.rail === "Escrow" ? (
@@ -202,12 +203,10 @@ export default function AgentPage() {
                 <R2Line label="Agent ID" value={listing.agentId} />
                 {service.endpoint ? <R2Line label="Endpoint" value={<span className="break-all">{service.endpoint.replace(/^https?:\/\//, "")}</span>} /> : null}
                 <R2Line label="Payment" value={listing.payment.rail === "X402" ? "Per answer" : "Held until delivery"} />
-                <R2Line label="Service file" value={<span title={listing.manifest.hash}>{short(listing.manifest.hash)}</span>} />
               </dl>
-              <a href={`${network.explorerUrl}/tx/${listing.provenance.sourceTxHash}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[color:var(--r2-action)] hover:underline">Technical details ↗</a>
               <details className="mt-1">
-                <summary className="flex min-h-11 cursor-pointer items-center text-[15px] text-[color:var(--r2-muted)]">Technical proof</summary>
-                <ServiceProof listing={listing} proof={proof} assurance={assurance} identityRegistry={null} currentOwner={null} />
+                <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-ink">Technical details</summary>
+                <ServiceProof listing={listing} proof={proof} reading={readingFile} explorerUrl={network.explorerUrl} agentRegister={network.identityRegistry} />
               </details>
               {publisher ? <div className="mt-3"><R2Button variant="text" href={`/list?update=${encodeURIComponent(listing.id)}`}>Update listing</R2Button></div> : null}
             </details>

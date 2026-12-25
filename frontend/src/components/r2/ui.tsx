@@ -133,9 +133,9 @@ export function R2Inline({ children, onClick, disabled, href, danger = false, ty
 }
 
 /// Copies text and says so for a moment.
-export function R2Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+export function R2Copy({ text, label = "Copy", what }: { text: string; label?: string; what?: string }) {
   const [copied, setCopied] = useState(false);
-  return <R2Inline onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}><span aria-live="polite">{copied ? "Copied" : label}</span></R2Inline>;
+  return <R2Inline onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}><span aria-live="polite">{copied ? "Copied" : label}</span>{what ? <span className="sr-only"> {what}</span> : null}</R2Inline>;
 }
 
 export function R2Section({ title, action, children, id }: { title: string; action?: ReactNode; children: ReactNode; id?: string }) {
