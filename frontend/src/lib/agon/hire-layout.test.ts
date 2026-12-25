@@ -17,9 +17,9 @@ test("an unknown network is never guessed as test money", () => {
 });
 
 test("a direct hire shows no routing fee", () => {
-  assert.equal(feeLine(true, "0.015"), "None, you picked it");
-  assert.equal(feeLine(false, "0.015"), "0.015 (5%)");
-  assert.equal(feeLine(false, "0"), "None");
+  assert.equal(feeLine(true, "0.015", (v) => `$${v}`), "None, you picked it");
+  assert.equal(feeLine(false, "0.015", (v) => `$${v}`), "$0.015 (5%)");
+  assert.equal(feeLine(false, "0", (v) => `$${v}`), "None");
 });
 
 test("the rail has four steps", () => assert.deepEqual([...HIRE_STEPS_RAIL], ["Ask", "Choose", "Pay", "Answer"]));

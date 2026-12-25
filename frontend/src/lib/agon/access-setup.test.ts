@@ -3,6 +3,8 @@ import test from "node:test";
 
 import { ACCESS_LEVELS, BUDGET_CATEGORY_OPTIONS, EXPIRY_DAYS, budgetLine, budgetRequest, listingStatusLabel, setupSnippets, tokenSnippets, type BudgetCategory } from "./access-setup.ts";
 
+const show = (usd: string) => `$${usd}`;
+
 test("five access levels, the spending budget last, and three expiry choices", () => {
   assert.deepEqual(ACCESS_LEVELS.map((l) => [l.level, l.label]), [["read", "Read"], ["listing", "Listing"], ["hiring", "Hiring"], ["full", "Full access"], ["budget", "Spending budget"]]);
   assert.match(ACCESS_LEVELS[3]!.detail, /per-hire limit/);
@@ -17,20 +19,20 @@ test("a budget form is checked before it is sent, and every category ticked mean
   assert.deepEqual(budgetRequest({ perHire: "0.50", daily: "5", categories: all, allowOutside: false }), { ok: true, budget: { perHire: "0.50", daily: "5", categories: null, allowOutside: false } });
   assert.deepEqual(budgetRequest({ perHire: " 1 ", daily: "10", categories: ["prediction"], allowOutside: true }), { ok: true, budget: { perHire: "1", daily: "10", categories: ["prediction"], allowOutside: true } });
   const refused = (form: Parameters<typeof budgetRequest>[0]) => { const out = budgetRequest(form); return out.ok ? "sent" : out.message; };
-  assert.match(refused({ perHire: "lots", daily: "5", categories: all, allowOutside: false }), /limits as amounts/);
-  assert.match(refused({ perHire: "0", daily: "5", categories: all, allowOutside: false }), /limits as amounts/);
+  assert.match(refused({ perHire: "lots", daily: "5", categories: all, allowOutside: false }), /limits in US dollars/);
+  assert.match(refused({ perHire: "0", daily: "5", categories: all, allowOutside: false }), /limits in US dollars/);
   assert.match(refused({ perHire: "2", daily: "1", categories: all, allowOutside: false }), /cannot be lower/);
-  assert.match(refused({ perHire: "6", daily: "10", categories: all, allowOutside: false }), /at most 5 a hire and 50 a day/);
+  assert.match(refused({ perHire: "6", daily: "10", categories: all, allowOutside: false }), /at most \$5 a hire and \$50 a day/);
   assert.match(refused({ perHire: "1", daily: "51", categories: all, allowOutside: false }), /at most/);
   assert.match(refused({ perHire: "1", daily: "5", categories: [], allowOutside: false }), /at least one category/);
 });
 
 test("a budget token's row says what it may spend and what it has spent today", () => {
   const budget = { perHire: "0.50", daily: "5.00", categories: null, allowOutside: false };
-  assert.equal(budgetLine({ budget, spentToday: "0.30" }), "0.50 a hire, 0.30 of 5.00 today");
-  assert.equal(budgetLine({ budget: { ...budget, allowOutside: true }, spentToday: null }), "0.50 a hire, 5.00 a day, outside services allowed");
-  assert.equal(budgetLine({ budget: null }), null);
-  assert.equal(budgetLine({}), null);
+  assert.equal(budgetLine({ budget, spentToday: "0.30" }, show), "$0.50 a hire, $0.30 of $5.00 today");
+  assert.equal(budgetLine({ budget: { ...budget, allowOutside: true }, spentToday: null }, show), "$0.50 a hire, $5.00 a day, outside services allowed");
+  assert.equal(budgetLine({ budget: null }, show), null);
+  assert.equal(budgetLine({}, show), null);
 });
 
 test("setup snippets are one line per client and hold no token", () => {

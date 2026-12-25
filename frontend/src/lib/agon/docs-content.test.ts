@@ -100,7 +100,7 @@ test("the guide says what is true about price, fee, limits and both kinds of mon
   assert.match(paid, /5%/);
   assert.match(paid, /only when the answer arrives/);
   assert.match(paid, /own page has no fee/);
-  assert.match(paid, /0\.50 on one job and 2\.00 in a day/);
+  assert.match(paid, /\$0\.50 on one job and \$2\.00 in a day/);
   assert.deepEqual(docs.MONEY_KINDS.map((m) => m.title), ["Test money", "Real money"]);
   assert.match(docs.MONEY_KINDS[1]!.body, /cannot refund/);
   assert.match(HIRE_STEPS.map((s) => s.body).join(" "), /does not rank them/);

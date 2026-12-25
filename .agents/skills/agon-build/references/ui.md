@@ -76,6 +76,15 @@ protocol detail to Docs. Explicitly distinguish test and real funds and show
 the exact asset and destination wherever needed to approve a transfer.
 Invalidate stale quotes on changes to the request, provider or account context.
 
+Show money through `useMoney()` (`frontend/src/hooks/useMoney.ts`), never by
+formatting a figure in a component. It gives one figure in the reader's
+currency and falls back to dollars when no fresh rate exists. Keep "test money"
+or "real money" beside the figure. A large amount uses `R2Figure`, which never
+breaks a number across lines. A screen where money moves also states the
+exact dollar amount and the rate. Fields a person types into are in US dollars,
+with the converted value under them. Name USDC and the network only where a
+crypto wallet is used.
+
 Separate per-call purchases, paid samples and held orders. Show the actual
 review deadline, automatic outcome and recourse. Recover uncertain outcomes
 by reading the original job. A missing history source is not an empty history.

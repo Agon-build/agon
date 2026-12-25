@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { FoldedFan } from "@/components/r2/HomeChoices";
-import { Arrow, R2Button, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
+import { Arrow, R2Button, R2Figure, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
 import { AddFunds } from "@/components/stage/AddFunds";
 import { useAuth } from "@/hooks/useAuth";
-import { amount } from "@/lib/agon/explore-r2";
 import { canAfford, topUpAmount } from "@/lib/agon/hire-panel";
 import { confirmRequest, createQuote, getOffer, type ModelOffer, type ModelRequestView } from "@/lib/agon/model-api";
 import { quoteExpired, refusalLine, stepFrom, textProblem, troubleLine, type Step } from "@/lib/agon/model-view";
 import { reviewEnter } from "@/lib/agon/motion";
+import { useMoney } from "@/hooks/useMoney";
 import { plainMoney } from "@/lib/agon/plain-money";
 import { acceptTerms, getTerms, getWallet, StageApiError, type WalletTerms } from "@/lib/agon/stage";
 import type { StageWallet } from "@/lib/agon/stage-types";
@@ -21,13 +21,13 @@ import { ReplyView } from "./ReplyView";
 const TAG = "Test money";
 const LENGTH: Record<number, string> = { 150: "Short", 300: "Medium", 600: "Long" };
 const codeOf = (e: unknown) => (e instanceof StageApiError ? e.code : "request_failed");
-const show = (v: string) => amount(v) ?? v;
 
 /// Ask a model once (R2 group 4). The step is in the address so the browser's Back works; the
 /// text and the price stay in this page's memory and are cleared when the account changes.
 export function ModelsClient() {
   const params = useSearchParams();
   const { me, loading } = useAuth();
+  const { show, lines, exact } = useMoney();
   const reduced = Boolean(useReducedMotion());
   const [offer, setOffer] = useState<ModelOffer | "loading" | "error" | "closed">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -222,19 +222,22 @@ export function ModelsClient() {
       case "terms": return <TermsStep onAgreed={() => void getPrice()} onBack={() => go("write", true)} busy={busy} />;
       case "review": {
         const q = quote!;
+        const split = lines([q.lines.input, q.lines.reply, q.lines.fee], q.maximum);
+        const charge = exact("You pay at most", q.maximum);
         return (
           <R2Page title={stale ? "Price expired" : "Review one reply"} subtitle={model} tag={TAG} back={{ onClick: () => go("write", true), label: "Back to your request" }}>
             <motion.div {...reviewEnter(reduced)}>
               <div className="rounded-[20px] bg-[color:var(--r2-evidence-surface)] p-5">
                 <p className="text-[15px] text-[color:var(--r2-evidence)]">The most it can cost</p>
-                <p className="mt-2 flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(q.maximum)}</span><span className="text-[15px] text-[color:var(--r2-evidence)]">test money</span></p>
+                <R2Figure value={split.total} unit="test money" size={40} className="mt-2" unitClass="text-[15px] text-[color:var(--r2-evidence)]" />
               </div>
               <dl className="mt-4">
-                <R2Line label="Your text" value={show(q.lines.input)} />
-                <R2Line label={`Reply, up to ${q.replyLimit} tokens`} value={show(q.lines.reply)} />
-                <R2Line label="Agon fee" value={show(q.lines.fee)} />
+                <R2Line label="Your text" value={split.parts[0]} />
+                <R2Line label={`Reply, up to ${q.replyLimit} tokens`} value={split.parts[1]} />
+                <R2Line label="Agon fee" value={split.parts[2]} />
                 {wallet?.balance ? <R2Line divider label="In your agent wallet" value={`${show(wallet.balance)} test money`} /> : null}
               </dl>
+              {charge ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{charge}</p> : null}
               <details>
                 <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-[12px] text-[15px] font-medium text-[color:var(--r2-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">Read your request</summary>
                 <p dir="auto" className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-[16px] bg-[color:var(--r2-soft)] p-4 text-[15px] leading-[22px] text-ink">{text}</p>
@@ -244,7 +247,7 @@ export function ModelsClient() {
               {notice ? <div className="mt-4"><R2Notice tone="attention" title="It didn't run" role="alert">{notice}</R2Notice></div> : null}
               <div className="mt-8 grid gap-2">
                 {stale ? <R2Button onClick={() => void getPrice()} busy={busy}>Get a new price <Arrow /></R2Button>
-                  : <R2Button onClick={() => void run()} busy={busy}>{busy ? "Starting" : <>Run once, up to {show(q.maximum)} <Arrow /></>}</R2Button>}
+                  : <R2Button onClick={() => void run()} busy={busy}>{busy ? "Starting" : <>Run once, up to {split.total} <Arrow /></>}</R2Button>}
                 <R2Button variant="text" onClick={() => go("write", true)} disabled={busy}>Change your request</R2Button>
               </div>
             </motion.div>

@@ -14,9 +14,9 @@ export function moneyLine(network: string): "Test money" | "Real money" | null {
 }
 
 /// The routing fee line. A hire the person picked from an agent's page carries none.
-export function feeLine(direct: boolean, fee: string): string {
+export function feeLine(direct: boolean, fee: string, show: (usd: string) => string): string {
   if (direct) return "None, you picked it";
-  return hasFee(fee) ? `${fee} (5%)` : "None";
+  return hasFee(fee) ? `${show(fee)} (5%)` : "None";
 }
 
 /// How much more the agent wallet needs for a price, exactly. Null when the price is covered

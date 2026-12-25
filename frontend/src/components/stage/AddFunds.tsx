@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AccountIcon } from "@/components/r2/AccountIcons";
 import { ExploreIcon } from "@/components/r2/ExploreIcons";
 import { Arrow, R2Button, R2Copy, R2Field, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
 import { sendErrorText, useUsdcSend } from "@/components/stage/useUsdcSend";
 import { depositMethods, parseAmount, type DepositMethod } from "@/lib/agon/add-funds";
 import { moneyName } from "@/lib/agon/plain-money";
@@ -66,10 +67,11 @@ function useDeposit({ wallet, onDone, suggested }: Props) {
 /// The card or bank steps, on test money. No card or bank details are asked for; the test money
 /// comes from the account's own starter money, so the balance really changes.
 function PracticeDeposit({ method, ...props }: Props & { method: DepositMethod }) {
+  const { show, about } = useMoney();
   const d = useDeposit(props);
   const [review, setReview] = useState(false);
   if (d.sent) return (
-    <div role="status"><R2Notice tone="ok" title="Deposit sent">{d.sent.amount} test money is on its way. Your balance updates in a few seconds.</R2Notice></div>
+    <div role="status"><R2Notice tone="ok" title="Deposit sent">{show(d.sent.amount)} test money is on its way. Your balance updates in a few seconds.</R2Notice></div>
   );
   const notice = (
     <R2Notice tone="attention" title="This is practice">
@@ -81,7 +83,7 @@ function PracticeDeposit({ method, ...props }: Props & { method: DepositMethod }
       {notice}
       <dl>
         <R2Line label="Pay with" value={`${method.title} (practice)`} />
-        <R2Line label="Amount" value={`${d.amount.trim()} test money`} />
+        <R2Line label="Amount" value={`${show(d.amount.trim())} test money`} />
         <R2Line label="Goes to" value="Your agent wallet" />
       </dl>
       {d.alert}
@@ -92,7 +94,7 @@ function PracticeDeposit({ method, ...props }: Props & { method: DepositMethod }
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (d.atomic) setReview(true); }}>
       {notice}
-      <R2Field label="Amount in test money" value={d.amount} onChange={(e) => d.setAmount(e.target.value)} inputMode="decimal" autoComplete="off" aria-invalid={!d.atomic} hint={d.atomic ? undefined : "Enter an amount up to 1,000."} />
+      <R2Field label="Amount in US dollars" value={d.amount} onChange={(e) => d.setAmount(e.target.value)} inputMode="decimal" autoComplete="off" aria-invalid={!d.atomic} hint={d.atomic ? about(d.amount) ?? undefined : "Enter an amount up to $1,000."} />
       <R2Button type="submit" disabled={!d.atomic}>Continue <Arrow /></R2Button>
     </form>
   );
@@ -101,6 +103,7 @@ function PracticeDeposit({ method, ...props }: Props & { method: DepositMethod }
 /// The crypto way. Currency and network are named here because money sent on another one can be lost.
 function CryptoDeposit(props: Props) {
   const { wallet } = props;
+  const { show, about } = useMoney();
   const d = useDeposit(props);
   const connected = d.path === "wallet";
   const unit = moneyName(wallet.testnet);
@@ -108,13 +111,13 @@ function CryptoDeposit(props: Props) {
     <>
       {connected ? (
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void d.submit(sendErrorText); }}>
-          <R2Field label={`Amount in ${unit}`} value={d.amount} onChange={(e) => d.setAmount(e.target.value)} inputMode="decimal" autoComplete="off" aria-invalid={!d.atomic} hint={`USDC from your connected wallet, on ${wallet.network}.`} />
-          <R2Button type="submit" disabled={!d.atomic} busy={d.busy}>{d.busy ? "Waiting for approval" : <>Add {d.atomic ? d.amount.trim() : ""} {unit} <Arrow /></>}</R2Button>
+          <R2Field label="Amount in US dollars" value={d.amount} onChange={(e) => d.setAmount(e.target.value)} inputMode="decimal" autoComplete="off" aria-invalid={!d.atomic} hint={[d.atomic ? about(d.amount) : null, `USDC from your connected wallet, on ${wallet.network}.`].filter(Boolean).join(". ")} />
+          <R2Button type="submit" disabled={!d.atomic} busy={d.busy}>{d.busy ? "Waiting for approval" : <>Add {d.atomic ? show(d.amount.trim()) : ""} {unit} <Arrow /></>}</R2Button>
         </form>
       ) : null}
       {d.sent ? (
         <p role="status" className="text-[15px] leading-[22px] text-ink">
-          Sent {d.sent.amount} {unit}.{" "}
+          Sent {show(d.sent.amount)} {unit}.{" "}
           {d.sent.tx ? <a href={`${wallet.explorer}/tx/${d.sent.tx}`} target="_blank" rel="noopener noreferrer" className={LINK}>Technical details</a> : null}
         </p>
       ) : null}

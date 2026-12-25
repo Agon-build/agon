@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { agonJobEscrowAbi, agonUsdcAbi } from "@/lib/agon/abi";
 import { getAgonHealth, getAgonJobEscrowTransaction, markAgonJobEscrowSubmitted, prepareAgonJobEscrowIntent, reconcileAgonJobEscrowIntent } from "@/lib/agon/client";
 import { DELIVERY_FEE_BPS, DELIVERY_TIMES, deliveryGate, deliveryTime, feeLabel, jobTotals, neverSent } from "@/lib/agon/delivery-hire";
+import { useMoney } from "@/hooks/useMoney";
 import { unitFor } from "@/lib/agon/explore-r2";
 import { loginHref } from "@/lib/agon/network";
 import type { AgonHealth, AgonJobEscrowIntentView, AgonListing } from "@/lib/agon/types";
@@ -35,6 +36,7 @@ export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing
   const [step, setStep] = useState("");
   const [error, setError] = useState<string | null>(null);
   const attempt = useRef<Attempt | null>(null);
+  const { lines: addUp, exact, about } = useMoney();
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -122,13 +124,15 @@ export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing
     await finish(a);
   }
 
+  const split = addUp([totals?.priceText, totals?.feeText], totals?.totalText);
+  const charge = exact("You pay exactly", totals?.totalText);
   const lines = totals ? (
     <dl>
-      <R2Line label="Price" value={`${totals.priceText} ${unit}`} />
-      <R2Line label={feeLabel(feeBps)} value={`${totals.feeText} ${unit}`} />
+      <R2Line label="Price" value={`${split.parts[0]} ${unit}`} />
+      <R2Line label={feeLabel(feeBps)} value={`${split.parts[1]} ${unit}`} />
       <R2Line label="Time to deliver" value={deliveryTime(hours)} />
       <R2Line label="Your time to check it" value={deliveryTime(hours)} />
-      <R2Line strong divider label="Total held" value={`${totals.totalText} ${unit}`} />
+      <R2Line strong divider label="Total held" value={`${split.total} ${unit}`} />
     </dl>
   ) : null;
   const title = { form: "Set up the job", review: "Review payment", paying: "Paying", unconfirmed: "Payment not confirmed yet", unsure: "Payment not confirmed", paid: "Job paid" }[stage];
@@ -141,11 +145,11 @@ export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing
 
       {stage === "form" ? (
         <form className="grid grid-cols-[minmax(0,1fr)] gap-4" onSubmit={(e) => { e.preventDefault(); if (totals) setStage("review"); }}>
-          {price === null ? <TextField label={`Price in ${unit}`} inputMode="decimal" autoComplete="off" placeholder="10.00" value={amount} onChange={(e) => change(() => setAmount(e.target.value))} error={badAmount ? "Enter an amount above 0, like 10.50." : undefined} /> : null}
+          {price === null ? <TextField label={`Price in US dollars, ${unit}`} hint={about(amount) ?? undefined} inputMode="decimal" autoComplete="off" placeholder="10.00" value={amount} onChange={(e) => change(() => setAmount(e.target.value))} error={badAmount ? "Enter an amount above 0, like 10.50." : undefined} /> : null}
           <SelectField label="Time to deliver" value={hours} onChange={(e) => change(() => setHours(Number(e.target.value)))}>
             {DELIVERY_TIMES.map((t) => <option key={t.hours} value={t.hours}>{t.label}</option>)}
           </SelectField>
-          {totals ? <dl><R2Line strong label="Total held" value={`${totals.totalText} ${unit}`} /></dl> : null}
+          {totals ? <dl><R2Line strong label="Total held" value={`${split.total} ${unit}`} /></dl> : null}
           <R2Button type="submit" disabled={!totals}>Review payment <Arrow /></R2Button>
         </form>
       ) : null}
@@ -153,8 +157,9 @@ export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing
       {stage === "review" && totals ? (
         <>
           {lines}
+          {charge ? <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{charge}</p> : null}
           <div className="grid gap-2">
-            <R2Button onClick={() => void pay()}>Pay {totals.totalText} {unit}</R2Button>
+            <R2Button onClick={() => void pay()}>Pay {split.total} {unit}</R2Button>
             <R2Button variant="text" onClick={() => { setError(null); setStage("form"); }}>Change the job</R2Button>
           </div>
         </>
@@ -178,7 +183,7 @@ export function AgonJobEscrowPanel({ listing, name, price, eligible }: { listing
 
       {stage === "paid" && done && totals ? (
         <>
-          <R2Notice tone="ok" title={`${totals.totalText} ${unit} is held`} role="status">{name} has {deliveryTime(hours)} to deliver.</R2Notice>
+          <R2Notice tone="ok" title={`${split.total} ${unit} is held`} role="status">{name} has {deliveryTime(hours)} to deliver.</R2Notice>
           <dl><R2Line label="Job number" value={done.jobId} /></dl>
         </>
       ) : null}

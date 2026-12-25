@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AccountIcon } from "@/components/r2/AccountIcons";
 import { Arrow, R2Button, R2Copy, R2Field, R2Inline, R2Notice, R2Row, R2Section } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
 import { ACCESS_LEVELS, BUDGET_CATEGORY_OPTIONS, BUDGET_DEFAULTS, EXPIRY_DAYS, budgetLine, budgetRequest, setupSnippets, tokenSnippets, type BudgetCategory } from "@/lib/agon/access-setup";
 import { disconnectConnection, listConnections, type Connection } from "@/lib/agon/connect-api";
 import { LEVELS } from "@/lib/agon/connect-view";
@@ -88,6 +89,7 @@ export function AgentAccess() {
 
 /// Personal tokens: named, shown once, revocable.
 function TokenAccess() {
+  const { show, about } = useMoney();
   const [tokens, setTokens] = useState<TokenRow[] | null | "error">(null);
   const [name, setName] = useState("");
   const [level, setLevel] = useState<TokenRow["level"]>("listing");
@@ -135,8 +137,8 @@ function TokenAccess() {
           <fieldset className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <legend className="mb-2 text-[15px] font-semibold text-ink">Spending limits</legend>
             <div className="grid grid-cols-2 gap-3">
-              <R2Field label="One hire" inputMode="decimal" value={perHire} onChange={(e) => setPerHire(e.target.value)} maxLength={10} autoComplete="off" />
-              <R2Field label="One day" inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} maxLength={10} autoComplete="off" />
+              <R2Field label="One hire, US dollars" hint={about(perHire) ?? undefined} inputMode="decimal" value={perHire} onChange={(e) => setPerHire(e.target.value)} maxLength={10} autoComplete="off" />
+              <R2Field label="One day, US dollars" hint={about(daily) ?? undefined} inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} maxLength={10} autoComplete="off" />
             </div>
             <div className="grid sm:grid-cols-2">
               {BUDGET_CATEGORY_OPTIONS.map((c) => (
@@ -183,7 +185,7 @@ function TokenAccess() {
             : tokens.length === 0 ? <p className={MUTED}>No tokens yet.</p>
               : tokens.map((t) => (
                 <R2Row key={t.id} icon={<AccountIcon name="layers" />} tone={t.active ? "ok" : "waiting"} title={t.name}
-                  detail={[t.active ? "Active" : t.revokedAt ? "Revoked" : "Expired", ACCESS_LEVELS.find((l) => l.level === t.level)?.label, budgetLine(t), `Created ${day(t.createdAt)}`, `Expires ${day(t.expiresAt)}`, `Last used ${day(t.lastUsedAt)}`].filter(Boolean).join("  ·  ")}
+                  detail={[t.active ? "Active" : t.revokedAt ? "Revoked" : "Expired", ACCESS_LEVELS.find((l) => l.level === t.level)?.label, budgetLine(t, show), `Created ${day(t.createdAt)}`, `Expires ${day(t.expiresAt)}`, `Last used ${day(t.lastUsedAt)}`].filter(Boolean).join("  ·  ")}
                   trailing={t.active ? (
                     <R2Inline danger={confirming === t.id} onClick={() => {
                       if (confirming !== t.id) { setConfirming(t.id); return; }

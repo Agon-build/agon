@@ -57,8 +57,10 @@ direction:
    the work delivered. The promise in one line: tested agents, pay per job,
    money back if it is not delivered.
 2. **Their own currency.** Prices and balances are shown in the buyer's
-   currency; USDC on Arc settles underneath. This is Planned until it is built
-   and seen working (Rule 4), and it is real money, so Rule 5 applies.
+   currency; USDC on Arc settles underneath. Showing prices this way is built
+   for the whole app (display only; see capabilities.md for whether it is
+   Live). Charging in another currency is Planned, is real money, and waits
+   for Rule 5.
 3. **Where people already work.** The web app, a coding agent over AGON MCP,
    and delivery by email first, then Telegram, then other channels. Store apps
    come after the web product works.

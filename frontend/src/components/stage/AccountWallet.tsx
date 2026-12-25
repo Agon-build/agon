@@ -3,18 +3,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AccountIcon } from "@/components/r2/AccountIcons";
-import { Arrow, R2Button, R2Copy, R2Field, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
+import { Arrow, R2Button, R2Copy, R2Field, R2Figure, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
 import { AddFunds } from "@/components/stage/AddFunds";
+import { useMoney } from "@/hooks/useMoney";
 import { outsideWalletCopy } from "@/lib/agon/account-layout";
 import type { AccountView } from "@/lib/agon/account-r2";
-import { amount as money, unitFor } from "@/lib/agon/explore-r2";
+import { amount as dollars, unitFor } from "@/lib/agon/explore-r2";
 import { freezeWallet, lowerLimits, requestUnfreeze, requestWithdraw, StageApiError } from "@/lib/agon/stage";
 import { walletRefusalText } from "@/lib/agon/stage-copy";
 import type { StageWallet } from "@/lib/agon/stage-types";
 
 const path = (url: string) => { try { const u = new URL(url); return `${u.pathname}${u.search}`; } catch { return url; } };
 const plain = (e: unknown) => (e instanceof StageApiError ? walletRefusalText(e.code) : "Something went wrong. Try again.");
-const n = (v: string) => money(v) ?? v;
 
 export type Mainnet = StageWallet | null | "loading" | "error";
 type Props = {
@@ -57,16 +57,16 @@ export function SignInWallet({ address }: { address: string }) {
 }
 
 function Balance({ wallet, mainnet, signInWallet }: Props) {
-  const held = money(wallet.balance);
+  const { show: n, exact } = useMoney();
+  const held = wallet.balance === null ? null : n(wallet.balance);
+  const holds = held === null ? null : exact("You hold exactly", wallet.balance);
   const outside = mainnet === "loading" ? "Loading" : mainnet === "error" ? "Could not be loaded" : !mainnet ? "Created when you first choose one" : mainnet.balance === null ? "Balance not available right now" : `${n(mainnet.balance)} real money`;
   return (
     <>
       {held !== null ? (
-        <p className="flex flex-wrap items-baseline gap-x-4">
-          <span className="r2-num min-w-0 break-all text-[54px] font-bold leading-[59px] tracking-[-0.045em] text-ink">{held}</span>
-          <span className="text-[17px] text-[color:var(--r2-muted)]">{unitFor(wallet.networkId)}</span>
-        </p>
+        <R2Figure value={held} unit={unitFor(wallet.networkId)} size={54} className="tracking-[-0.045em]" unitClass="text-[17px] tracking-normal text-[color:var(--r2-muted)]" />
       ) : <R2Notice tone="waiting" title="Balance not available right now">Check again in a minute. Your money is safe.</R2Notice>}
+      {holds ? <p className="mt-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{holds}</p> : null}
       {wallet.frozen ? <div className="mt-6"><R2Notice tone="attention" title="Spending is frozen">Open spending controls to resume.</R2Notice></div> : null}
       <dl className="mt-6 border-t border-[color:var(--r2-edge)] pt-4">
         <R2Line label="Daily limit" value={n(wallet.daily)} />
@@ -88,6 +88,7 @@ function Balance({ wallet, mainnet, signInWallet }: Props) {
 }
 
 function Limits({ wallet, onChanged }: Props) {
+  const { show: n, about } = useMoney();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [perHire, setPerHire] = useState("");
@@ -121,8 +122,8 @@ function Limits({ wallet, onChanged }: Props) {
       {open ? (
         <form className="mt-6 grid gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <div className="grid grid-cols-2 gap-3">
-            <R2Field label="Per hire" value={perHire} onChange={(e) => setPerHire(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={n(wallet.perHire)} />
-            <R2Field label="Per day" value={daily} onChange={(e) => setDaily(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={n(wallet.daily)} />
+            <R2Field label="Per hire, US dollars" value={perHire} onChange={(e) => setPerHire(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={dollars(wallet.perHire) ?? wallet.perHire} hint={about(perHire) ?? undefined} />
+            <R2Field label="Per day, US dollars" value={daily} onChange={(e) => setDaily(e.target.value)} inputMode="decimal" autoComplete="off" placeholder={dollars(wallet.daily) ?? wallet.daily} hint={about(daily) ?? undefined} />
           </div>
           <R2Button type="submit" busy={limits.busy} disabled={!perHire.trim() && !daily.trim()}>Save lower limits</R2Button>
           <R2Button variant="text" onClick={() => setOpen(false)}>Cancel</R2Button>
@@ -180,10 +181,11 @@ function Funds({ wallet, onChanged }: Props) {
 
 /// The real-money wallet that pays outside services. It can exist without a test wallet.
 export function OutsideWallet({ mainnet: loaded, onMainnetChanged }: { mainnet: Mainnet; onMainnetChanged: () => void }) {
+  const { show } = useMoney();
   if (loaded === "loading") return <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">Loading this wallet.</p>;
   if (loaded === "error") return <R2Notice tone="attention" title="This wallet could not be loaded" role="alert">Nothing has changed. Try again in a moment.</R2Notice>;
   const mainnet = loaded;
-  const outside = outsideWalletCopy(mainnet);
+  const outside = outsideWalletCopy(mainnet, show);
   return (
     <>
       <R2Notice tone="attention" title={mainnet ? "This is real money" : "No wallet for these yet"}>{outside.line}</R2Notice>
@@ -196,21 +198,22 @@ export function OutsideWallet({ mainnet: loaded, onMainnetChanged }: { mainnet: 
 }
 
 function Withdraw({ wallet }: Props) {
+  const { show: n, about } = useMoney();
   const router = useRouter();
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const change = useChange();
   const send = () => change.run(async () => {
     const out = await requestWithdraw(to.trim(), amount.trim());
-    if (!out.ok || !out.approvalUrl) return walletRefusalText(out.code, out.max);
+    if (!out.ok || !out.approvalUrl) return walletRefusalText(out.code, out.max && n(out.max));
     router.push(path(out.approvalUrl));
     return null;
   });
   return (
     <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       <R2Field label="Wallet address" value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
-      <R2Field label={`Amount in ${unitFor(wallet.networkId)}`} value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" autoComplete="off" placeholder="0.00"
-        hint={wallet.balance === null ? undefined : `Available ${n(wallet.balance)}`} />
+      <R2Field label="Amount in US dollars" value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" autoComplete="off" placeholder="0.00"
+        hint={[about(amount), wallet.balance === null ? null : `Available ${n(wallet.balance)} ${unitFor(wallet.networkId)}`].filter(Boolean).join("  ·  ") || undefined} />
       <R2Notice tone="attention" title="Check the address first">It must accept USDC on {wallet.network}. Money sent to the wrong place cannot be returned.</R2Notice>
       {change.alert}
       <div className="mt-5 grid gap-2">

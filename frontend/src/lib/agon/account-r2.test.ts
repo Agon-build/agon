@@ -3,6 +3,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import { ACCOUNT_SCREENS, accountView, balanceDetail, deliveryDetail, moneyTag } from "./account-r2.ts";
+import { DOLLARS, money } from "./currency.ts";
+
+const show = (usd: string) => money(usd, DOLLARS);
 import type { StageWallet } from "./stage-types.ts";
 
 const wallet: StageWallet = { networkId: "arc-testnet", network: "Arc Testnet", testnet: true, explorer: "https://x", address: "0x1", balance: "4.000000", balanceAtomic: "4000000", perHire: "0.50", daily: "5.00", spentToday: "1.21", leftToday: "3.79", frozen: false };
@@ -19,12 +22,12 @@ test("every Back on Account leads to a real screen", () => {
 });
 
 test("the balance line names the money, and a failed load is not an empty wallet", () => {
-  assert.equal(balanceDetail({ kind: "ready", wallet }), "4.00 test money");
-  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, networkId: "arc", testnet: false, balance: "0.1" } }), "0.10 real money");
-  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, frozen: true } }), "4.00 test money  ·  Spending frozen");
-  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, balance: null } }), "Balance not available right now");
-  assert.equal(balanceDetail({ kind: "error" }), "Could not be loaded");
-  assert.equal(balanceDetail({ kind: "none" }), "Created with your first hire");
+  assert.equal(balanceDetail({ kind: "ready", wallet }, show), "$4.00 test money");
+  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, networkId: "arc", testnet: false, balance: "0.1" } }, show), "$0.10 real money");
+  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, frozen: true } }, show), "$4.00 test money  ·  Spending frozen");
+  assert.equal(balanceDetail({ kind: "ready", wallet: { ...wallet, balance: null } }, show), "Balance not available right now");
+  assert.equal(balanceDetail({ kind: "error" }, show), "Could not be loaded");
+  assert.equal(balanceDetail({ kind: "none" }, show), "Created with your first hire");
 });
 
 test("delivery and money labels", () => {

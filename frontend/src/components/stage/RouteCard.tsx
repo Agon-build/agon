@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 
 import { Arrow, R2Button, R2Line, R2Notice } from "@/components/r2/ui";
-import { amount, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
+import { useMoney } from "@/hooks/useMoney";
+import { isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
 import { feeLine } from "@/lib/agon/hire-layout";
 import { pickReason } from "@/lib/agon/plain-money";
 import { hasFee, sourceLabel } from "@/lib/agon/route-view";
@@ -32,7 +33,8 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
   const submit = () => onQuote(field && answer.trim() ? { [field]: answer.trim() } : undefined);
   const outside = isOutside(pick);
   const unit = unitFor(pick.network);
-  const n = (v: string) => amount(v) ?? v;
+  const { show: n, lines } = useMoney();
+  const split = lines([pick.price, pick.fee], pick.total);
   return (
     <section aria-labelledby="route-heading" className="stage-print rounded-[20px] border border-[color:var(--r2-stroke)] p-5">
       <p className="text-[13px] text-[color:var(--r2-muted)]">{field ? "One more detail" : outside ? "Outside service" : heading}</p>
@@ -60,9 +62,9 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
 
       <dl className="mt-5">
         {/* With no fee the price is the total, so it shows once. */}
-        {hasFee(pick.fee) ? <R2Line label={outside ? pick.name : "Price"} value={`${n(pick.price)}`} /> : null}
-        <R2Line label="Agon fee" value={feeLine(direct, pick.fee)} />
-        <R2Line label="Total" value={`${n(pick.total)} ${unit}`} strong divider />
+        {hasFee(pick.fee) ? <R2Line label={outside ? pick.name : "Price"} value={split.parts[0]} /> : null}
+        <R2Line label="Agon fee" value={feeLine(direct, pick.fee, () => split.parts[1]!)} />
+        <R2Line label="Total" value={`${split.total} ${unit}`} strong divider />
       </dl>
 
       <div className="mt-6 grid gap-2">

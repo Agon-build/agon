@@ -34,7 +34,7 @@ export function hireAction(state: string): "Watch" | "Receipt" | "Retry" {
 
 /// Account, Wallet: the second wallet, holding real money, that pays services from outside Agon.
 /// Null means it does not exist yet; reading never creates one.
-export function outsideWalletCopy(wallet: { balance: string | null } | null): { title: string; line: string } {
-  const state = !wallet ? "It is created the first time you choose one on Hire." : wallet.balance === null ? "Its balance could not be read." : `It holds ${amount(wallet.balance) ?? wallet.balance}.`;
+export function outsideWalletCopy(wallet: { balance: string | null } | null, show: (usd: string) => string): { title: string; line: string } {
+  const state = !wallet ? "It is created the first time you choose one on Hire." : wallet.balance === null ? "Its balance could not be read." : `It holds ${show(wallet.balance)}.`;
   return { title: "Add funds for outside services", line: `Outside services are paid in real money, from a wallet of its own. ${state}` };
 }

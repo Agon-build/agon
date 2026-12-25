@@ -10,12 +10,15 @@ import { AppHeader } from "@/components/pengu/AppHeader";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { Pager } from "@/components/redesign/Pager";
 import { AccountIcon } from "@/components/r2/AccountIcons";
+import { CurrencyChoice } from "@/components/r2/CurrencyChoice";
 import { ThemeChoice } from "@/components/r2/ThemeChoice";
 import { Arrow, R2Button, R2Notice, R2Page, R2Row } from "@/components/r2/ui";
 import { AccountWallet, OutsideWallet, SignInWallet, type Mainnet } from "@/components/stage/AccountWallet";
 import { useNow } from "@/components/stage/useNow";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrency, useMoney } from "@/hooks/useMoney";
+import { currencyName } from "@/lib/agon/currency";
 import { hireAction } from "@/lib/agon/account-layout";
 import { ACCOUNT_SCREENS, accountView, balanceDetail, deliveryDetail, moneyTag, type AccountView, type WalletState } from "@/lib/agon/account-r2";
 import { AGON_PREVIEW_MODE } from "@/lib/agon/client";
@@ -87,7 +90,9 @@ export function AccountClient() {
   const back = { href: screen.back === "" ? home : screen.back.startsWith("/") ? screen.back : `#${screen.back}`, label: screen.backLabel };
   return (
     <Frame title={screen.title} subtitle={screen.subtitle} tag={tag} back={back}>
-      {!signedIn ? <SignIn loading={loading} />
+      {/* The currency is kept on the device, so it can be chosen before signing in. */}
+      {view === "currency" ? <CurrencyChoice headingId={TITLE_ID} />
+        : !signedIn ? <SignIn loading={loading} />
         : view === "appearance" ? <ThemeChoice headingId={TITLE_ID} />
           : view === "help" ? <Help />
             : view === "deliveries" ? <DeliverySettings />
@@ -113,15 +118,18 @@ function Frame({ children, ...page }: { title: string; subtitle?: ReactNode; tag
 function Menu({ wallet, deliveries }: { wallet: WalletState; deliveries: Deliveries | null }) {
   const { signOut } = useAuth();
   const { disconnect } = useDisconnect();
+  const { show } = useMoney();
+  const { rate } = useCurrency();
   return (
     <>
-      <R2Row href="#wallet" tone="ok" icon={<AccountIcon name="receipt" />} title="Balance and limits" detail={balanceDetail(wallet)} />
+      <R2Row href="#wallet" tone="ok" icon={<AccountIcon name="receipt" />} title="Balance and limits" detail={balanceDetail(wallet, show)} />
       <R2Row href="/work" tone="evidence" icon={<AccountIcon name="folder" />} title="My work" detail="Open answers and orders" />
       <R2Row href="#deliveries" icon={<AccountIcon name="book" />} title="Delivery preferences" detail={deliveryDetail(deliveries)} />
       <R2Row href="#listings" tone="action" icon={<AccountIcon name="plus" />} title="List your agent" detail="Manage your services" />
       <R2Row href="#access" icon={<AccountIcon name="layers" />} title="Connected apps" detail="Review permissions" />
       <R2Row href="#help" icon={<AccountIcon name="book" />} title="Help and docs" detail="Ask a question or check a payment" />
       <R2Row href="#appearance" icon={<AccountIcon name="grid" />} title="Appearance" detail="Dark, Light or System" />
+      <R2Row href="#currency" icon={<AccountIcon name="globe" />} title="Currency" detail={currencyName(rate.currency)} />
       <div className="mt-6"><R2Button variant="text" onClick={() => { void signOut().then(() => disconnect()); }}>Sign out</R2Button></div>
     </>
   );
@@ -184,6 +192,7 @@ function Listings() {
 /// Every hire, a page at a time. My work shows only the latest ones.
 function Hires() {
   const now = useNow(60_000);
+  const { show } = useMoney();
   const [hires, setHires] = useState<HistoryItem[] | null>(null);
   // A failed load is its own state: never shown as "No hires yet".
   const [failed, setFailed] = useState(false);
@@ -208,7 +217,7 @@ function Hires() {
             : historyRows(hires, now).map((r) => {
               const h = byJob.get(r.jobId)!;
               return <R2Row key={r.jobId} href={hireAction(h.state) === "Retry" ? "/" : r.href} tone={hireItem(h).tone} icon={<AccountIcon name="receipt" />} title={r.label}
-                detail={[h.agent, r.state, r.amount, r.when].filter(Boolean).join("  ·  ")} />;
+                detail={[h.agent, r.state, show(r.amount), r.when].filter(Boolean).join("  ·  ")} />;
             })}
       {hires !== null ? <Pager page={page} hasMore={hasMore} onPage={setPage} label="Hire pages" /> : null}
     </>

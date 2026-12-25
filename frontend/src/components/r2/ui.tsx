@@ -29,6 +29,19 @@ export function R2Page({ title, subtitle, back, tag, children, wide = false, tit
   );
 }
 
+/// The large amount on a page. It never breaks across lines, where "USh 20,102" would read as
+/// "20,10" and "2": a long one gets smaller until it fits the width it has.
+export function R2Figure({ value, unit, size = 48, className = "", unitClass = "text-[15px] text-ink" }: { value: string; unit: ReactNode; size?: number; className?: string; unitClass?: string }) {
+  return (
+    <div className={`w-full min-w-0 [container-type:inline-size] ${className}`}>
+      <p className="flex flex-wrap items-baseline gap-x-4">
+        <span className="r2-num whitespace-nowrap font-bold leading-[1.1] text-ink" style={{ fontSize: `min(${size}px, calc(100cqi / ${(Math.max(value.length, 1) * 0.66).toFixed(2)}))` }}>{value}</span>
+        <span className={unitClass}>{unit}</span>
+      </p>
+    </div>
+  );
+}
+
 function BackIcon() {
   return <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 12H6M11.5 6 5.5 12l6 6" /></svg>;
 }

@@ -6,7 +6,8 @@ import { ExploreIcon } from "@/components/r2/ExploreIcons";
 import { FoldedFan } from "@/components/r2/HomeChoices";
 import { Arrow, IconTile, R2Button, R2Notice } from "@/components/r2/ui";
 import { LimitSelect } from "@/components/stage/LimitSelect";
-import { amount, choiceDetail, compareView, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
+import { useMoney } from "@/hooks/useMoney";
+import { choiceDetail, compareView, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
 import { bestChoice } from "@/lib/agon/choice-view";
 import { overLimit } from "@/lib/agon/hire-panel";
 import { CHOICES_COPY } from "@/lib/agon/stage-copy";
@@ -79,16 +80,15 @@ export function ChoiceList({ category, categories, groups, sources, busy, limit,
   );
 }
 
-const price = (p: RoutePick) => `${amount(p.total) ?? p.total} ${unitFor(p.network)}`;
-
 function Lead({ pick, why, scoreLine, over, checked, busy, onPick }: { pick: RoutePick; why: string; scoreLine: string | null; over: boolean; checked: boolean; busy: boolean; onPick: () => void }) {
   const outside = isOutside(pick);
+  const { show } = useMoney();
   return (
     <div className={`rounded-[20px] p-5 ${checked ? "ring-2 ring-[color:var(--r2-evidence)]" : ""}`} style={{ background: "var(--r2-evidence-surface)" }}>
       <button type="button" role="radio" aria-checked={checked} disabled={busy} onClick={onPick} className="flex w-full items-start justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] disabled:opacity-60">
         <span className="min-w-0">
           <span className="block break-words text-[21px] font-bold leading-[28px] text-ink">{pick.name}</span>
-          <span className="r2-num mt-0.5 block text-[15px] text-ink">{price(pick)}{over ? "  ·  Over your limit" : ""}</span>
+          <span className="r2-num mt-0.5 block text-[15px] text-ink">{show(pick.total)} {unitFor(pick.network)}{over ? "  ·  Over your limit" : ""}</span>
           <span className="mt-3 block text-[17px] font-bold leading-[22px] text-ink">{why}</span>
           {scoreLine ? <span className="mt-0.5 block text-[15px] text-ink">{scoreLine}</span> : null}
         </span>
@@ -103,6 +103,7 @@ function Lead({ pick, why, scoreLine, over, checked, busy, onPick }: { pick: Rou
 
 function Group({ title, items, over, busy, current, onPick, down }: { title: string; items: RoutePick[]; over: (p: RoutePick) => boolean; busy: boolean; current: string | null; onPick: (ref: string) => void; down?: boolean }) {
   const [all, setAll] = useState(false);
+  const { show } = useMoney();
   if (items.length === 0 && !down) return null;
   const shown = all ? items : items.filter((p, i) => i < SHOWN || p.reference === current);
   return (
@@ -123,7 +124,7 @@ function Group({ title, items, over, busy, current, onPick, down }: { title: str
                   <span className="mt-0.5 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{choiceDetail(p)}{over(p) ? "  ·  Over your limit" : ""}</span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="r2-num block text-[15px] font-medium leading-[20px] text-ink">{amount(p.total) ?? p.total}</span>
+                  <span className="r2-num block text-[15px] font-medium leading-[20px] text-ink">{show(p.total)}</span>
                   <span className="block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{moneyLabel(p.network)}</span>
                 </span>
                 <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${checked ? "border-[color:var(--r2-action)]" : "border-[color:var(--r2-stroke)]"}`}>

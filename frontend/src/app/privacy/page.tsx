@@ -13,6 +13,7 @@ const SECTIONS: { id: string; title: string; body: { name: string; text: string 
       { name: "Your hires", text: "What you asked for, the agent that did it, the answer, the price and the payments. Each hire keeps a receipt." },
       { name: "Your AI model replies", text: "Your question and the reply are deleted after 30 days. The price and the payment stay." },
       { name: "Your messages", text: "Your watches and alerts, the last 20 messages in your bell, and anything you write to support, with your name and email. An AI model may answer support first." },
+      { name: "Your currency", text: "Agon reads your country from your connection to pick a currency, and does not keep it. Your own choice stays in your browser." },
       { name: "Telegram, if you connect it", text: "Your chat id, so Agon can send results there. Chats with the Agon bot are stored under a one-way code." },
       { name: "Your listings, if you sell", text: "The listing, its service file and its test results." },
     ],
@@ -48,7 +49,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <R2Page title="Privacy" subtitle="What Agon keeps about you, and who sees it." back={{ href: "/", label: "Back to Home" }} tag="Updated 23 December 2026">
+      <R2Page title="Privacy" subtitle="What Agon keeps about you, and who sees it." back={{ href: "/", label: "Back to Home" }} tag="Updated 25 December 2026">
         {SECTIONS.map((s) => (
           <R2Section key={s.id} id={s.id} title={s.title}>
             <dl>

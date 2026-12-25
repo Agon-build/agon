@@ -1,8 +1,11 @@
+"use client";
+import { useMoney } from "@/hooks/useMoney";
 import type { BargainStep } from "@/lib/agon/stage-types";
 import { haggleRows, haggleSummary } from "@/lib/agon/stage-view";
 
 /// The price talk between the lead agent and the forecaster, one move per row.
 export function HaggleTape({ steps, seller }: { steps: BargainStep[]; seller: string }) {
+  const { show } = useMoney();
   const rows = haggleRows(steps, seller);
   const summary = haggleSummary(steps);
   return (
@@ -21,7 +24,7 @@ export function HaggleTape({ steps, seller }: { steps: BargainStep[]; seller: st
             <span className={`min-w-0 break-words text-[15px] leading-[22px] ${row.side === "deal" ? "font-semibold text-ink" : row.side === "agon" ? "text-ink" : "text-[color:var(--r2-muted)]"}`}>{row.label}</span>
             {row.amount ? (
               <span className={`r2-num text-ink ${row.side === "deal" ? "text-[19px] font-bold" : "text-[15px] font-medium"}`}>
-                {row.amount}
+                {show(row.amount)}
               </span>
             ) : <span />}
           </li>

@@ -1,6 +1,7 @@
 import { FoldedFan } from "@/components/r2/HomeChoices";
-import { Arrow, R2Button, R2Line, R2Notice } from "@/components/r2/ui";
-import { amount, unitFor } from "@/lib/agon/explore-r2";
+import { Arrow, R2Button, R2Figure, R2Line, R2Notice } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
+import { unitFor } from "@/lib/agon/explore-r2";
 import { feeLine, moneyLine } from "@/lib/agon/hire-layout";
 import type { AskResponse } from "@/lib/agon/stage-types";
 import { hasFee, inputRows } from "@/lib/agon/route-view";
@@ -20,7 +21,10 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
   const routed = quote.input !== undefined;
   const total = quote.total ?? quote.amount;
   const unit = unitFor(quote.network);
-  const n = (v: string) => amount(v) ?? v;
+  const { show: n, lines, exact } = useMoney();
+  const split = lines([quote.amount, quote.fee ?? "0"], total);
+  const paid = split.total;
+  const charge = exact("You pay exactly", total);
   const money = moneyLine(quote.network) ?? (quote.testnet ? "Test money" : "Real money");
   const approval = quote.step !== "confirm_code";
   const until = clock(quote.expiresAt);
@@ -47,22 +51,20 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
       </p>
 
       <div className="mt-5 flex items-center justify-between gap-3 rounded-[20px] bg-[color:var(--r2-soft)] p-5">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-[15px] text-ink">Total for one answer</p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
-            <span className="r2-num text-[48px] font-bold leading-[52px] text-ink">{n(total)}</span>
-            <span className="text-[15px] text-ink">{unit}</span>
-          </p>
+          <R2Figure value={paid} unit={unit} className="mt-1" />
         </div>
         <FoldedFan className="h-[68px] w-[92px] shrink-0" />
       </div>
 
       <dl className="mt-4">
         {/* With no fee the price is the total above, so it shows once. */}
-        {hasFee(quote.fee) ? <R2Line label={quote.providerLabel} value={n(quote.amount)} /> : null}
-        {quote.fee !== undefined ? <R2Line label="Agon fee" value={direct && !hasFee(quote.fee) ? feeLine(true, quote.fee) : hasFee(quote.fee) ? n(quote.fee) : "None"} /> : null}
+        {hasFee(quote.fee) ? <R2Line label={quote.providerLabel} value={split.parts[0]} /> : null}
+        {quote.fee !== undefined ? <R2Line label="Agon fee" value={direct && !hasFee(quote.fee) ? feeLine(true, quote.fee, n) : hasFee(quote.fee) ? split.parts[1] : "None"} /> : null}
         {available !== null ? <R2Line label="Available" value={`${n(available)} ${unit}`} divider /> : null}
       </dl>
+      {charge ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{charge}</p> : null}
 
       {routed && !approval && inputRows(quote.input ?? {}).length > 0 ? (
         <details className="mt-3 rounded-[16px] bg-[color:var(--r2-soft)] px-4 py-3">
@@ -86,20 +88,20 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
       ) : null}
 
       <p className="mt-4 text-[15px] leading-[22px] text-ink">Paid from your agent wallet in {money.charAt(0).toLowerCase()}{money.slice(1)}. You&apos;ll find the answer and receipt in My work.</p>
-      {hasFee(quote.fee) ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Agon&apos;s fees go out together once they reach 0.10.</p> : null}
+      {hasFee(quote.fee) ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Agon&apos;s fees go out together once they reach {n("0.10")}.</p> : null}
       {routed && quote.source === "circle" ? <p className="mt-2 text-[15px] leading-[22px] text-ink">{OUTSIDE_PAYMENT_NOTE}</p> : null}
       {!quote.testnet ? <p className="mt-2 text-[15px] font-semibold text-ink">This is real money. Every payment shows on your receipt.</p> : null}
       {until ? <p className="mt-2 text-[13px] font-medium text-ink">Price valid until {until}</p> : null}
 
       {approval ? (
         <div className="mt-6 grid gap-2">
-          <R2Notice tone="attention" title={`${n(total)} ${unit} is over your per-hire limit`}>Approve this one payment in your browser. Your limit stays as it is.</R2Notice>
-          <div className="mt-4"><R2Button href={path(quote.approvalUrl)}>{`Approve ${n(total)} ${unit}`} <Arrow /></R2Button></div>
+          <R2Notice tone="attention" title={`${paid} ${unit} is over your per-hire limit`}>Approve this one payment in your browser. Your limit stays as it is.</R2Notice>
+          <div className="mt-4"><R2Button href={path(quote.approvalUrl)}>{`Approve ${paid} ${unit}`} <Arrow /></R2Button></div>
           <R2Button variant="text" onClick={onCancel}>{cancelLabel}</R2Button>
         </div>
       ) : (
         <div className="mt-6 grid gap-2 max-lg:sticky max-lg:bottom-[72px] max-lg:z-10 max-lg:-mx-4 sm:max-lg:-mx-6 max-lg:bg-[color:var(--r2-surface)] max-lg:px-4 sm:max-lg:px-6 max-lg:py-3">
-          <R2Button onClick={onPay} busy={paying}>{paying ? "Paying" : `Pay ${n(total)} ${unit}`} {paying ? null : <Arrow />}</R2Button>
+          <R2Button onClick={onPay} busy={paying}>{paying ? "Paying" : `Pay ${paid} ${unit}`} {paying ? null : <Arrow />}</R2Button>
           <R2Button variant="text" onClick={onCancel} disabled={paying}>{cancelLabel}</R2Button>
         </div>
       )}

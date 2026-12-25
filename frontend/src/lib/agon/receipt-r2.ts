@@ -35,14 +35,14 @@ export function receiptMoney(receipt: ReceiptNode | null): ReceiptMoney | null {
   };
 }
 
-/// "Paid 0.21 test USDC", or what happened instead when nothing was paid.
-export function receiptRowText(receipt: ReceiptNode | null, unit: string): string {
+/// "Paid $0.21 test money", or what happened instead when nothing was paid.
+export function receiptRowText(receipt: ReceiptNode | null, unit: string, show: (usd: string) => string): string {
   const money = receiptMoney(receipt);
   if (!money) return "Every payment for this job";
-  if (money.state === "Paid") return `Paid ${money.total} ${unit}`;
-  if (money.state === "Refunded") return `Refunded ${money.refund} ${unit}`;
-  if (money.state === "Refund pending") return `Refund of ${money.refund} ${unit} pending`;
-  if (money.state === "Confirming") return `Confirming ${money.total} ${unit}`;
+  if (money.state === "Paid") return `Paid ${show(money.total)} ${unit}`;
+  if (money.state === "Refunded") return `Refunded ${show(money.refund!)} ${unit}`;
+  if (money.state === "Refund pending") return `Refund of ${show(money.refund!)} ${unit} pending`;
+  if (money.state === "Confirming") return `Confirming ${show(money.total)} ${unit}`;
   return "Nothing was paid";
 }
 

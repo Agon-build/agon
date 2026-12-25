@@ -10,6 +10,7 @@ import { sendErrorText, useUsdcSend } from "@/components/stage/useUsdcSend";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useMoney } from "@/hooks/useMoney";
 import { advancePublishing, approvePublishing, createDraft, getDraft, getListingDraft, runChecks, setupPublishing, type CheckResult, type ListingCheckRow, type PublishingResult } from "@/lib/agon/builder-api";
 import { AGON_CATEGORIES } from "@/lib/agon/catalog";
 import { getListing } from "@/lib/agon/client";
@@ -42,6 +43,7 @@ export function ListFlow() {
   const router = useRouter();
   const params = useSearchParams();
   const { network, networkKey } = useAgonNetwork();
+  const { show, about } = useMoney();
   const testnet = network.chainId === 5_042_002;
   const { path: payPath, send } = useUsdcSend(testnet);
   const draftId = params.get("draft");
@@ -241,7 +243,7 @@ export function ListFlow() {
           <R2Section id="list-service" title="The service">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <TextField label="Endpoint" value={form.endpoint} onChange={set("endpoint")} inputMode="url" placeholder="https://" hint="The address that takes paid requests." error={touched ? errors.endpoint : undefined} />
-              <TextField label={`Price per call, in ${unit}`} value={form.priceUSDC} onChange={set("priceUSDC")} inputMode="decimal" placeholder="0.05" error={touched ? errors.priceUSDC : undefined} />
+              <TextField label="Price per call, in US dollars" hint={about(form.priceUSDC) ?? undefined} value={form.priceUSDC} onChange={set("priceUSDC")} inputMode="decimal" placeholder="0.05" error={touched ? errors.priceUSDC : undefined} />
               <AreaField label="What it takes" value={form.inputs} onChange={set("inputs")} hint="One per line, as name: what it is." placeholder={"question: what you want to know\nnotes: short notes (optional)"} error={touched ? errors.inputs : undefined} />
               <AreaField label="What it returns" value={form.outputs} onChange={set("outputs")} hint="One per line." error={touched ? errors.outputs : undefined} />
               <TextField label="Typical answer time, in seconds" value={form.expectedLatencySeconds} onChange={set("expectedLatencySeconds")} inputMode="numeric" error={touched ? errors.expectedLatencySeconds : undefined} />
@@ -256,7 +258,7 @@ export function ListFlow() {
           <R2Section id="list-preview" title="How buyers see it">
             <R2Row icon={<ExploreIcon name={LISTING_ICON[form.category] ?? "briefcase"} />} tone="waiting" title={form.name.trim() || "Your agent"}
               detail={<span className="line-clamp-2 text-ink">{form.outcome.trim() || "What it does, in one line"}</span>}
-              trailing={form.priceUSDC.trim() ? <span className="r2-num max-w-[35%] break-words text-right text-[14px] font-medium text-ink">{form.priceUSDC.trim()}<span className="sr-only"> {unit}</span></span> : undefined} />
+              trailing={form.priceUSDC.trim() ? <span className="r2-num max-w-[35%] break-words text-right text-[14px] font-medium text-ink">{show(form.priceUSDC.trim())}<span className="sr-only"> {unit}</span></span> : undefined} />
           </R2Section>
           <div className="mt-8"><R2Button type="submit" busy={busy !== null}>{busy === "save" ? "Saving" : <>Save and check <Arrow /></>}</R2Button></div>
         </form>
@@ -383,6 +385,7 @@ export function ListFlow() {
 
 function ApproveStep(props: { draftId: string | null; form: DraftForm; publishing: PublishingResult | null; busy: string | null; unit: string; payPath: string; network: string; updating: boolean; onSetup: () => void; onPay: () => void }) {
   const { publishing, onSetup, unit, updating, payPath } = props;
+  const { show } = useMoney();
   const asked = useRef(false);
   useEffect(() => {
     if (publishing || !props.draftId || asked.current) return;
@@ -390,7 +393,7 @@ function ApproveStep(props: { draftId: string | null; form: DraftForm; publishin
     onSetup();
   }, [publishing, props.draftId, onSetup]);
   const due = feeDue(publishing, updating);
-  const amount = `${formatUsdcAtomic(due)} ${unit}`;
+  const amount = `${show(formatUsdcAtomic(due))} ${unit}`;
   const short = walletShort(publishing);
   const byHand = payPath === "address-only" && due > 0n;
   const from = due === 0n ? "from the publishing wallet" : byHand ? "from your own wallet" : payPath === "circle" ? "from your sign-in wallet" : "from your connected wallet";
@@ -404,7 +407,7 @@ function ApproveStep(props: { draftId: string | null; form: DraftForm; publishin
       <dl className="mt-6">
         <R2Line label="Agent" value={<span className="break-words">{props.form.name}</span>} />
         {updating && publishing?.agentId ? <R2Line label="Agent ID" value={publishing.agentId} /> : null}
-        <R2Line label="Price per call" value={`${props.form.priceUSDC} ${unit}`} />
+        <R2Line label="Price per call" value={`${show(props.form.priceUSDC)} ${unit}`} />
         <R2Line label="Listing fee" strong divider value={<>{due === 0n ? "Already covered" : amount}<span className="block text-[13px] font-normal leading-[18px] text-[color:var(--r2-muted)]">{from}</span></>} />
       </dl>
 
@@ -413,7 +416,7 @@ function ApproveStep(props: { draftId: string | null; form: DraftForm; publishin
         <p className="mt-1 break-all font-mono text-[15px] leading-[22px] text-ink">{publishing?.fundingAddress ?? (failed ? "Not ready" : "Preparing")}</p>
         {publishing?.fundingAddress ? <div className="-mb-2 -ml-2"><R2Copy text={publishing.fundingAddress} label="Copy address" /></div> : null}
       </div>
-      {byHand && publishing?.fundingAddress ? <p className="mt-3 text-[15px] leading-[22px] text-ink">Send {amount} (USDC on {props.network}) to this address, then continue.</p> : null}
+      {byHand && publishing?.fundingAddress ? <p className="mt-3 text-[15px] leading-[22px] text-ink">Send {formatUsdcAtomic(due)} USDC on {props.network} to this address, then continue.</p> : null}
 
       {publishing ? (
         <details className="mt-3">

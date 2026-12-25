@@ -1,8 +1,11 @@
+"use client";
+import { useMoney } from "@/hooks/useMoney";
 import type { LedgerRow } from "@/lib/agon/stage-view";
 import { moneySegments } from "@/lib/agon/stage-view";
 import { KindMark } from "./StatusMark";
 
 export function LedgerTape({ rows, working }: { rows: LedgerRow[]; working: boolean }) {
+  const { show } = useMoney();
   return (
     <section aria-labelledby="ledger-heading" className="rounded-[20px] bg-[color:var(--r2-soft)] px-5 pb-3 pt-5">
       <div className="flex items-baseline justify-between gap-4">
@@ -17,7 +20,7 @@ export function LedgerTape({ rows, working }: { rows: LedgerRow[]; working: bool
             <li key={row.key} className="stage-print flex items-start gap-3 py-3">
               <KindMark kind={row.kind} />
               <p className="min-w-0 flex-1 break-words text-[15px] leading-[22px] text-ink">
-                {moneySegments(row.text).map((s, i) => (s.money ? <span key={i} className="r2-num whitespace-nowrap font-medium">{s.text}</span> : <span key={i}>{s.text}</span>))}
+                {moneySegments(row.text).map((s, i) => (s.money ? <span key={i} className="r2-num whitespace-nowrap font-medium">{show(s.text)}</span> : <span key={i}>{s.text}</span>))}
               </p>
               <span className="r2-num shrink-0 text-[13px] leading-[22px] text-[color:var(--r2-muted)]">{row.offset}</span>
             </li>

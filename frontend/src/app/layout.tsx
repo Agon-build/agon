@@ -9,6 +9,7 @@ import { ErrorReporter } from "@/components/ErrorReporter";
 import { ChainGuard } from "@/components/ChainGuard";
 import { WinWatcher } from "@/components/WinWatcher";
 import { ThemeScript } from "@/components/ThemeScript";
+import { RateCredit } from "@/components/r2/RateCredit";
 import { ThemeSync } from "@/components/r2/ThemeSync";
 import { BodyLines } from "@/components/redesign/BodyLines";
 import { SideRail } from "@/components/redesign/SideRail";
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>
           <ChainGuard />
           {children}
+          {IS_AGON_DEPLOYMENT ? <RateCredit /> : null}
           {IS_AGON_DEPLOYMENT ? null : <SideRail />}
           {IS_AGON_DEPLOYMENT ? null : <WinWatcher />}
           {IS_AGON_DEPLOYMENT ? null : <FeedbackPin />}

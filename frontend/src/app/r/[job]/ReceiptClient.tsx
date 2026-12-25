@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 
-import { Arrow, R2Button, R2Line, R2Notice, R2Page, R2Row, R2Section } from "@/components/r2/ui";
+import { Arrow, R2Button, R2Figure, R2Line, R2Notice, R2Page, R2Row, R2Section } from "@/components/r2/ui";
 import { PaymentList } from "@/components/stage/PaymentList";
 import { RatePanel } from "@/components/stage/RatePanel";
 import { RunView } from "@/components/stage/RunView";
 import { StageShell } from "@/components/stage/StageShell";
 import { useLiveJob } from "@/components/stage/useLiveJob";
+import { useMoney } from "@/hooks/useMoney";
 import { unitFor } from "@/lib/agon/explore-r2";
 import { starsFromLink } from "@/lib/agon/job-rating-view";
 import { receiptMoney, receiptWhen } from "@/lib/agon/receipt-r2";
@@ -21,6 +22,7 @@ export function ReceiptClient() {
   const linkStars = starsFromLink(useSearchParams()?.get("rate") ?? null);
   const { live, error } = useLiveJob(jobId, { active: false, intervalMs: 1500 });
   const [copied, setCopied] = useState(false);
+  const { show, lines, exact } = useMoney();
   const missing = error === "job_not_found" || error === "not_found";
 
   if (!live) {
@@ -44,28 +46,28 @@ export function ReceiptClient() {
   const money = receiptMoney(live.receipt);
   const answered = live.phase === "answered";
   const unpaid = money?.state === "Not paid";
+  const split = lines([money?.price, money?.fee ?? "0"], money?.total);
+  const charge = money && !unpaid ? exact(money.state === "Confirming" ? "You pay exactly" : "You paid exactly", money.total) : null;
 
   return (
     <StageShell network={live.network} preview={live.preview}>
       <R2Page title="Payment receipt" subtitle={receiptWhen(live)} back={{ href: `/?job=${encodeURIComponent(live.jobId)}`, label: "Back to the job" }} tag={unit === "real money" ? "Real money" : "Test money"}>
         {money ? (
-          <p className="flex flex-wrap items-baseline gap-x-5 border-b border-[color:var(--r2-edge)] pb-6">
-            <span className="r2-num text-[54px] font-bold leading-[59px] tracking-[-0.045em] text-ink">{unpaid ? "0.00" : money.total}</span>
-            <span className="text-[16px] font-medium text-[color:var(--r2-muted)]">{unit}</span>
-          </p>
+          <R2Figure value={unpaid ? show("0") : split.total} unit={unit} size={54} className="border-b border-[color:var(--r2-edge)] pb-6 tracking-[-0.045em]" unitClass="text-[16px] font-medium tracking-normal text-[color:var(--r2-muted)]" />
         ) : null}
         <dl className="mt-5">
           <R2Line label="Service" value={<span className="block max-w-[26ch] break-words">{live.question ?? "Agent job"}</span>} />
-          {money ? <R2Line label={live.receipt?.label ?? "Agent"} value={money.price} /> : null}
-          {money?.fee ? <R2Line label="Agon fee" value={money.fee} /> : null}
+          {money ? <R2Line label={live.receipt?.label ?? "Agent"} value={split.parts[0]} /> : null}
+          {money?.fee ? <R2Line label="Agon fee" value={split.parts[1]} /> : null}
           {money ? (
             <div className="flex items-baseline justify-between gap-4 pb-2.5 pt-5 text-[19px] font-bold leading-[26px] text-ink">
               <dt>{unpaid ? "Total paid" : "Total"}</dt>
-              <dd className="r2-num text-right">{unpaid ? "0.00" : money.total}</dd>
+              <dd className="r2-num text-right">{unpaid ? show("0") : split.total}</dd>
             </div>
           ) : null}
-          {money?.refund ? <R2Line label={money.state === "Refunded" ? "Refunded to you" : "Refund pending"} value={money.refund} /> : null}
+          {money?.refund ? <R2Line label={money.state === "Refunded" ? "Refunded to you" : "Refund pending"} value={show(money.refund)} /> : null}
         </dl>
+        {charge ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{charge}</p> : null}
         {money?.feeOwed ? <p className="mt-2 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">The Agon fee has not left your wallet yet.</p> : null}
 
         <div className="mt-6">

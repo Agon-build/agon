@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { AreaField } from "@/components/agon/list/ListFields";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { Arrow, R2Button, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
 import { feeLine } from "@/lib/agon/hire-layout";
 import { TASK_MAX, taskProblem, type HireStart } from "@/lib/agon/hire-start";
 
@@ -13,6 +14,7 @@ export function AgentStart({ agent, reference, signedIn, busy, draft, onSubmit, 
 }) {
   const [task, setTask] = useState(draft);
   const [tried, setTried] = useState(false);
+  const { show } = useMoney();
   const form = useRef<HTMLFormElement>(null);
   const problem = tried ? taskProblem(task) : null;
   const submit = () => {
@@ -45,8 +47,8 @@ export function AgentStart({ agent, reference, signedIn, busy, draft, onSubmit, 
       {ready ? (
         <>
           <dl>
-            <R2Line label="One answer" value={ready.price ? `${ready.price} ${ready.testnet ? "test money" : "real money"}` : "Shown before you pay"} />
-            <R2Line label="Agon routing fee" value={feeLine(true, "0")} />
+            <R2Line label="One answer" value={ready.price ? `${show(ready.price)} ${ready.testnet ? "test money" : "real money"}` : "Shown before you pay"} />
+            <R2Line label="Agon routing fee" value={feeLine(true, "0", show)} />
           </dl>
           {ready.blocked ? (
             <div className="mt-6 grid gap-6">

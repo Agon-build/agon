@@ -3,15 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LoginButton } from "@/components/pengu/LoginButton";
-import { Arrow, Chevron, R2Button, R2Copy, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
-import { amount } from "@/lib/agon/explore-r2";
+import { Arrow, Chevron, R2Button, R2Copy, R2Figure, R2Line, R2Notice, R2Page } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
 import { getRequest, type ModelRequestView } from "@/lib/agon/model-api";
 import { pollDelay, screenFor } from "@/lib/agon/model-view";
 import { StageApiError } from "@/lib/agon/stage";
 
 import { ReplyText } from "./ReplyText";
 
-const show = (v: string) => amount(v) ?? v;
 const TAG = "Test money";
 const BACK = { href: "/work", label: "Back to My work" };
 
@@ -25,6 +24,7 @@ export function ReplyView({ id, seed, signedIn, checking, onNew, onReview }: {
   const [ended, setEnded] = useState(false);
   const [offline, setOffline] = useState(false);
   const [receipt, setReceipt] = useState(false);
+  const { show, lines, exact } = useMoney();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,18 +85,21 @@ export function ReplyView({ id, seed, signedIn, checking, onNew, onReview }: {
   const subtitle = <>{r.name}{r.provider ? <> · {r.provider}</> : null}</>;
   if (receipt && r.receipt) {
     const x = r.receipt;
+    const split = lines([x.input, x.reply, x.fee, -Number(x.coveredByAgon)], x.charged);
+    const charge = exact("You paid exactly", x.charged);
     return (
       <div ref={box}>
         <R2Page title="Receipt" subtitle={subtitle} tag={TAG} back={{ onClick: () => setReceipt(false), label: "Back to your reply" }}>
-          <p className="flex flex-wrap items-baseline gap-x-3"><span className="r2-num text-[40px] font-bold leading-none text-ink">{show(x.charged)}</span><span className="text-[15px] text-[color:var(--r2-ok)]">test money charged</span></p>
+          <R2Figure value={split.total} unit="test money charged" size={40} unitClass="text-[15px] text-[color:var(--r2-ok)]" />
           <dl className="mt-6">
-            <R2Line label={`Your text, ${x.inputTokens} tokens`} value={show(x.input)} />
-            <R2Line label={`Reply, ${x.outputTokens} tokens`} value={show(x.reply)} />
-            <R2Line label="Agon fee" value={show(x.fee)} />
-            {Number(x.coveredByAgon) > 0 ? <R2Line label="Covered by Agon" value={`-${show(x.coveredByAgon)}`} /> : null}
+            <R2Line label={`Your text, ${x.inputTokens} tokens`} value={split.parts[0]} />
+            <R2Line label={`Reply, ${x.outputTokens} tokens`} value={split.parts[1]} />
+            <R2Line label="Agon fee" value={split.parts[2]} />
+            {Number(x.coveredByAgon) > 0 ? <R2Line label="Covered by Agon" value={split.parts[3]} /> : null}
             <R2Line divider label="The most it could cost" value={show(r.maximum)} />
             <R2Line label="Never charged" value={show(x.unused)} />
           </dl>
+          {charge ? <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{charge}</p> : null}
           <div className="mt-8 grid gap-2">
             <R2Button onClick={() => setReceipt(false)}>Back to your reply</R2Button>
             <R2Button variant="text" href="/support">Payment help</R2Button>

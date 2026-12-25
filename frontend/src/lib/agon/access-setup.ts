@@ -26,19 +26,19 @@ const amount = (text: string): number | null => (/^\d{1,3}(\.\d{1,6})?$/.test(te
 export function budgetRequest(form: BudgetForm): { ok: true; budget: BudgetRequest } | { ok: false; message: string } {
   const perHire = amount(form.perHire);
   const daily = amount(form.daily);
-  if (perHire === null || daily === null || perHire <= 0) return { ok: false, message: "Enter both limits as amounts, for example 0.50 and 5." };
+  if (perHire === null || daily === null || perHire <= 0) return { ok: false, message: "Enter both limits in US dollars, for example 0.50 and 5." };
   if (daily < perHire) return { ok: false, message: "The daily limit cannot be lower than the limit for one hire." };
-  if (perHire > BUDGET_MAX.perHire || daily > BUDGET_MAX.daily) return { ok: false, message: `A token can spend at most ${BUDGET_MAX.perHire} a hire and ${BUDGET_MAX.daily} a day.` };
+  if (perHire > BUDGET_MAX.perHire || daily > BUDGET_MAX.daily) return { ok: false, message: `A token can spend at most $${BUDGET_MAX.perHire} a hire and $${BUDGET_MAX.daily} a day.` };
   if (form.categories.length === 0) return { ok: false, message: "Choose at least one category." };
   const all = form.categories.length === BUDGET_CATEGORY_OPTIONS.length;
   return { ok: true, budget: { perHire: form.perHire.trim(), daily: form.daily.trim(), categories: all ? null : [...form.categories], allowOutside: form.allowOutside } };
 }
 
 /// One line for the token table: what a budget token may spend and what it has spent today.
-export function budgetLine(t: { budget?: { perHire: string; daily: string; categories: string[] | null; allowOutside: boolean } | null; spentToday?: string | null }): string | null {
+export function budgetLine(t: { budget?: { perHire: string; daily: string; categories: string[] | null; allowOutside: boolean } | null; spentToday?: string | null }, show: (usd: string) => string): string | null {
   if (!t.budget) return null;
   const spent = t.spentToday ?? null;
-  return `${t.budget.perHire} a hire, ${spent === null ? "" : `${spent} of `}${t.budget.daily} ${spent === null ? "a day" : "today"}${t.budget.allowOutside ? ", outside services allowed" : ""}`;
+  return `${show(t.budget.perHire)} a hire, ${spent === null ? "" : `${show(spent)} of `}${show(t.budget.daily)} ${spent === null ? "a day" : "today"}${t.budget.allowOutside ? ", outside services allowed" : ""}`;
 }
 
 /// One line per client: the client opens the Agon Connect page on first use.

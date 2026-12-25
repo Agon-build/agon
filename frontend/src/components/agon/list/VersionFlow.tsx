@@ -9,6 +9,7 @@ import { Arrow, R2Button, R2Line, R2Notice, R2Page, R2Row, R2Section } from "@/c
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useArcWrite } from "@/hooks/useArcWrite";
 import { useAuth } from "@/hooks/useAuth";
+import { useMoney } from "@/hooks/useMoney";
 import { AGON_SERVICE_REGISTRY, agonServiceRegistryAbi } from "@/lib/agon/abi";
 import { presentListing } from "@/lib/agon/catalog";
 import { AgonApiError, confirmAgonOperation, getListing, inspectManifest, publishListingVersion } from "@/lib/agon/client";
@@ -34,6 +35,7 @@ export function VersionFlow() {
   const params = useSearchParams();
   const { me } = useAuth();
   const { network, networkKey } = useAgonNetwork();
+  const { show } = useMoney();
   const { writeContractAsync, signerAddress } = useArcWrite();
   const connected = networkKey === "arc-testnet";
 
@@ -206,7 +208,7 @@ export function VersionFlow() {
           <R2Row icon={<ExploreIcon name={LISTING_ICON[checked.listing.category] ?? "briefcase"} />} tone="evidence" title={checked.name} detail={<span className="line-clamp-3">{checked.description}</span>} />
           <dl className="mt-4">
             <R2Line label="Version" value={`${checked.listing.version} to ${nextVersion(checked.listing)}`} />
-            <R2Line label="Price per call" value={checked.price ? `${checked.price} ${connected ? "test money" : "real money"}` : "Not given"} />
+            <R2Line label="Price per call" value={checked.price ? `${show(checked.price)} ${connected ? "test money" : "real money"}` : "Not given"} />
             <R2Line label="Payment" value={checked.rail === "X402" ? "Paid per call" : "Held in escrow"} />
             <R2Line label="Listing fee" value="Paid from your wallet" />
           </dl>

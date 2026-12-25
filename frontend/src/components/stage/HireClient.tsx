@@ -26,12 +26,13 @@ import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useNow } from "@/components/stage/useNow";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { useAuth } from "@/hooks/useAuth";
+import { useMoney } from "@/hooks/useMoney";
 import { confirmHire, getCategories, getExamples, getHistory, getStageConfig, getWallet, quoteRoute, routeDirect, routeRequest, StageApiError } from "@/lib/agon/stage";
 import { AgonApiError, getListing, inspectManifest } from "@/lib/agon/client";
 import { hireStart, type HireStart } from "@/lib/agon/hire-start";
 import { canAfford, DEFAULT_MAX, overLimit } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
-import { amount, clarifyFor, moneyOfChoices, unitFor } from "@/lib/agon/explore-r2";
+import { clarifyFor, moneyOfChoices, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { receiptRowText } from "@/lib/agon/receipt-r2";
@@ -60,6 +61,7 @@ export function HireClient() {
   const params = useSearchParams();
   const { me, refresh } = useAuth();
   const now = useNow();
+  const { show } = useMoney();
   const resumeJob = params?.get("job") ?? null;
   // An agent the person chose on its page: their task goes to it, with no routing fee.
   const agentRef = params?.get("agent") ?? null;
@@ -390,7 +392,7 @@ export function HireClient() {
                         return (
                           <li key={h.jobId}>
                             <R2Row href={item.href} icon={<ExploreIcon name="sparkle" />} tone={item.tone} title={hireLabel(h)} detail={[item.status, dayOf(h.createdAt)].filter(Boolean).join(" · ")}
-                              trailing={<span className="flex items-center gap-2"><span className="r2-num whitespace-nowrap text-[15px] font-medium text-ink">{amount(h.price) ?? h.price}</span><Chevron /></span>} />
+                              trailing={<span className="flex items-center gap-2"><span className="r2-num whitespace-nowrap text-[15px] font-medium text-ink">{show(h.price)}</span><Chevron /></span>} />
                           </li>
                         );
                       })}
@@ -432,7 +434,7 @@ export function HireClient() {
                   // R2 key "notpaid" (frame 41:5989): what stopped, in one sentence, then the way on.
                   <div className="stage-print">
                     <R2Notice tone="attention" role="alert" title={refusalTitle(mode.code)}>
-                      {askRefusalText(mode.code, mode.amount)}
+                      {askRefusalText(mode.code, mode.amount && show(mode.amount))}
                       {mode.note ? <span className="mt-2 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{mode.note}</span> : null}
                     </R2Notice>
                     {mode.code === "unauthorized" && !me ? <div className="mt-4"><LoginButton /></div> : null}
@@ -491,7 +493,7 @@ export function HireClient() {
             {live && live.phase === "answered" && !live.preview ? <RatePanel jobId={live.jobId} agent={live.receipt?.label ?? null} /> : null}
             {live ? (
               <div className="mx-auto mt-6 max-w-[640px]">
-                <R2Row href={`/r/${live.jobId}`} icon={<ReceiptIcon />} tone="ok" title="View receipt" detail={receiptRowText(live.receipt, unitFor(live.network))} />
+                <R2Row href={`/r/${live.jobId}`} icon={<ReceiptIcon />} tone="ok" title="View receipt" detail={receiptRowText(live.receipt, unitFor(live.network), show)} />
                 {live.phase === "answered" && !live.preview ? <R2Row href="#rate" icon={<PenIcon />} tone="action" title="Rate this answer" detail="Share how useful it was" /> : null}
                 {!isTerminal(live.phase) ? <p className="mt-4 text-[15px] leading-[22px] text-ink">You can leave this page. Open My work to check again.</p> : null}
                 <div className="mt-6 grid gap-2">

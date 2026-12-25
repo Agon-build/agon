@@ -1,4 +1,4 @@
-import { amount, unitFor } from "./explore-r2.ts";
+import { unitFor } from "./explore-r2.ts";
 import { resultsLine } from "./account-layout.ts";
 import { tabFromHash } from "./page-tabs.ts";
 import type { StageWallet } from "./stage-types.ts";
@@ -7,7 +7,7 @@ import type { StageWallet } from "./stage-types.ts";
 /// delivery 41:3693, listing 41:4410, access 41:3789, help 41:3837, appearance 41:1592).
 /// Account is a menu; each part is its own screen, named in the address (/account#wallet).
 
-export type AccountView = "home" | "wallet" | "limits" | "freeze" | "funds" | "outside" | "withdraw" | "deliveries" | "listings" | "access" | "help" | "appearance" | "hires";
+export type AccountView = "home" | "wallet" | "limits" | "freeze" | "funds" | "outside" | "withdraw" | "deliveries" | "listings" | "access" | "help" | "appearance" | "currency" | "hires";
 type Screen = { title: string; subtitle: string; back: string; backLabel: string };
 
 export const ACCOUNT_SCREENS: Record<Exclude<AccountView, "home">, Screen> = {
@@ -22,6 +22,7 @@ export const ACCOUNT_SCREENS: Record<Exclude<AccountView, "home">, Screen> = {
   access: { title: "Connected apps", subtitle: "See which tools can use your account.", back: "", backLabel: "Back to Account" },
   help: { title: "Help and support", subtitle: "Choose a topic to find the next step.", back: "", backLabel: "Back to Account" },
   appearance: { title: "Appearance", subtitle: "Saved on this device.", back: "", backLabel: "Back to Account" },
+  currency: { title: "Currency", subtitle: "Saved on this device.", back: "", backLabel: "Back to Account" },
   hires: { title: "All hires", subtitle: "Newest first, each with its receipt.", back: "/work", backLabel: "Back to My work" },
 };
 const IDS = Object.keys(ACCOUNT_SCREENS);
@@ -32,13 +33,12 @@ export const accountView = (hash: string): AccountView => tabFromHash(hash, IDS,
 export type WalletState = { kind: "loading" } | { kind: "none" } | { kind: "error" } | { kind: "ready"; wallet: StageWallet };
 
 /// The line under "Balance and limits" on the menu. A failed load never reads as an empty wallet.
-export function balanceDetail(state: WalletState): string {
+export function balanceDetail(state: WalletState, show: (usd: string) => string): string {
   if (state.kind === "loading") return "Loading";
   if (state.kind === "none") return "Created with your first hire";
   if (state.kind === "error") return "Could not be loaded";
   const { balance, networkId, frozen } = state.wallet;
-  const held = amount(balance);
-  const text = held === null ? "Balance not available right now" : `${held} ${unitFor(networkId)}`;
+  const text = balance === null ? "Balance not available right now" : `${show(balance)} ${unitFor(networkId)}`;
   return frozen ? `${text}  ·  Spending frozen` : text;
 }
 

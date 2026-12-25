@@ -21,12 +21,13 @@ import { networkHref } from "@/lib/agon/network";
 import { hasNamedInputs } from "@/lib/agon/route-view";
 import { fileBlock, heldLine } from "@/lib/agon/proof-view";
 import type { AgonListing } from "@/lib/agon/types";
-import { agentView, amount, unitFor } from "@/lib/agon/explore-r2";
+import { agentView, unitFor } from "@/lib/agon/explore-r2";
 import { getAgentScore, type AgentScore } from "@/lib/agon/scores-api";
 import { DELIVERY_FEE_BPS } from "@/lib/agon/delivery-hire";
 import { canUseEscrow, verifyManifestAnchor } from "@/lib/agon/verify";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
+import { useMoney } from "@/hooks/useMoney";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
@@ -36,6 +37,7 @@ export default function AgentPage() {
     try { return decodeURIComponent(params.id); } catch { return params.id; }
   }, [params.id]);
   const { network, networkKey } = useAgonNetwork();
+  const { show } = useMoney();
   const { me } = useAuth();
   const [listing, setListing] = useState<AgonListing | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -160,8 +162,8 @@ export default function AgentPage() {
             )}
 
             <dl className="mt-6">
-              <R2Line label={onDelivery ? "Price of a job" : "One answer"} value={price ? `${amount(price) ?? price} ${unit}` : onDelivery ? "You set it" : "Not published"} />
-              <R2Line label={onDelivery ? "Agon fee" : "Agon routing fee"} value={onDelivery ? `${DELIVERY_FEE_BPS / 100}%, added to the price` : feeLine(true, "0")} />
+              <R2Line label={onDelivery ? "Price of a job" : "One answer"} value={price ? `${show(price)} ${unit}` : onDelivery ? "You set it" : "Not published"} />
+              <R2Line label={onDelivery ? "Agon fee" : "Agon routing fee"} value={onDelivery ? `${DELIVERY_FEE_BPS / 100}%, added to the price` : feeLine(true, "0", show)} />
             </dl>
             <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">{moneyLine(network.key) ?? "Paid"}, {onDelivery ? "held until the job is done or refunded." : "from your agent wallet."}</p>
             {paused && !quarantined ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}

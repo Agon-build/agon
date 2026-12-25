@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { AccountIcon } from "@/components/r2/AccountIcons";
 import { R2Notice, R2Row, type Tone } from "@/components/r2/ui";
+import { useMoney } from "@/hooks/useMoney";
 import { listingStatusLabel } from "@/lib/agon/access-setup";
 import { isPaused } from "@/lib/agon/agents-layout";
 import { listDrafts, type DraftSummary } from "@/lib/agon/builder-api";
@@ -29,6 +30,7 @@ function lastCheck(l: AgonListing): string {
 /// Account, My listings (frames listing 41:4410, list 41:3741): every draft and published
 /// listing, with its status, price, score and last check. A row opens its next step.
 export function MyListings() {
+  const { show } = useMoney();
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [listings, setListings] = useState<Map<string, AgonListing>>(new Map());
@@ -69,7 +71,7 @@ export function MyListings() {
         const action = !ref ? { label: "Continue", href: `/list?draft=${encodeURIComponent(d.draftId)}` }
           : l && isPaused(l) ? { label: "See why", href: `/agents/${encodeURIComponent(ref)}` }
             : { label: "Update", href: `/list?update=${encodeURIComponent(ref)}` };
-        const facts = [st.label, l ? `Version ${l.version}` : null, `${d.priceUSDC} per call`, l && score !== undefined ? (score === null ? "No score yet" : `Score ${score.toFixed(1)}`) : null, l ? lastCheck(l) : null];
+        const facts = [st.label, l ? `Version ${l.version}` : null, `${show(d.priceUSDC)} per call`, l && score !== undefined ? (score === null ? "No score yet" : `Score ${score.toFixed(1)}`) : null, l ? lastCheck(l) : null];
         return <R2Row key={d.draftId} href={action.href} tone={st.tone} icon={<AccountIcon name="grid" />} title={d.name} detail={facts.filter(Boolean).join("  ·  ")}
           trailing={<span className="shrink-0 text-[13px] font-medium text-[color:var(--r2-action)]">{action.label}</span>} />;
       })}

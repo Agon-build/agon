@@ -1,7 +1,8 @@
 "use client";
 import { AddFunds } from "@/components/stage/AddFunds";
 import { R2Button, R2Notice } from "@/components/r2/ui";
-import { amount, unitFor } from "@/lib/agon/explore-r2";
+import { useMoney } from "@/hooks/useMoney";
+import { unitFor } from "@/lib/agon/explore-r2";
 import { shortfall } from "@/lib/agon/hire-layout";
 import { topUpAmount } from "@/lib/agon/hire-panel";
 import type { StageWallet } from "@/lib/agon/stage-types";
@@ -11,7 +12,7 @@ import type { StageWallet } from "@/lib/agon/stage-types";
 export function TopUpPanel({ wallet, price, onFunded, onCancel }: { wallet: StageWallet | null; price: string; onFunded: () => void; onCancel: () => void }) {
   const short = shortfall(price, wallet?.balance ?? null);
   const unit = unitFor(wallet?.networkId);
-  const n = (v: string) => amount(v) ?? v;
+  const { show: n } = useMoney();
   return (
     <section aria-labelledby="topup-heading" className="stage-print">
       <h2 id="topup-heading" className="text-[24px] font-bold leading-[30px] text-ink">Balance too low</h2>
