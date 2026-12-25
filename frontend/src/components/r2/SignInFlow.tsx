@@ -121,7 +121,6 @@ export function SignInFlow({ titleId, leave, focusOnOpen = false }: {
   });
 
   const wrongChain = isConnected && chainId !== targetChain;
-  const chainName = agon ? network.name : arcTestnet.name;
   const problem = error ? <p role="alert" className="mt-3 text-[15px] leading-[22px] text-[color:var(--r2-error)]">{error}</p> : null;
   const page = (props: { title: string; subtitle?: ReactNode; back?: { href?: string; onClick?: () => void; label: string } }, children: ReactNode) => (
     <div ref={root}><R2Page titleId={titleId} {...props}>{children}</R2Page></div>
@@ -163,12 +162,12 @@ export function SignInFlow({ titleId, leave, focusOnOpen = false }: {
   if (view === "options") return page({ title: emailOn ? "More ways to sign in" : `Sign in to ${PRODUCT_NAME}`, back: emailOn ? { onClick: () => show("email"), label: "Back to email" } : leave }, (
     <>
       <R2Notice tone="waiting" title={isConnected && address ? `Wallet ${short(address)}` : "Use a wallet"}>
-        {wrongChain ? `Switch your wallet to ${chainName} to sign in.` : "Approve the sign-in request in your wallet. Signing in does not pay for a task."}
+        {wrongChain ? "Your wallet is on another network. Switch it to sign in." : "Approve the sign-in request in your wallet. Signing in does not pay for a task."}
       </R2Notice>
       {problem}
       <div className="mt-6 grid gap-2">
         {!isConnected ? <R2Button onClick={openConnectModal} disabled={!openConnectModal}>Connect a wallet <Arrow /></R2Button>
-          : wrongChain ? <R2Button onClick={() => switchChain({ chainId: targetChain })}>Switch to {chainName}</R2Button>
+          : wrongChain ? <R2Button onClick={() => switchChain({ chainId: targetChain })}>Switch network</R2Button>
             : <R2Button busy={busy === "wallet"} onClick={() => void signWallet()}>{busy === "wallet" ? "Check your wallet" : <>Sign in with wallet <Arrow /></>}</R2Button>}
         {emailOn ? <R2Button variant="text" onClick={() => show("email")}>Return to email</R2Button> : null}
         {isConnected ? <R2Button variant="text" onClick={() => disconnect()}>Disconnect wallet</R2Button> : null}

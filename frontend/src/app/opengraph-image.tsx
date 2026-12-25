@@ -1,13 +1,9 @@
 import { ImageResponse } from "next/og";
+import { agonShareCard } from "@/lib/agon/share-card";
 import { IS_AGON_DEPLOYMENT, PRODUCT_TITLE } from "@/lib/product";
 
-/// Site-wide social card. Any arcrun.xyz link unfurls (X, Discord, Telegram,
-/// iMessage, Slack) with this 1200x630 image. Rendered on-brand per the
-/// arcrun-redesign spec: warm canvas, ink stencil-style title hard against the
-/// left, pink square markers, the wordmark and domain along the bottom. Drawn
-/// with next/og's bundled font so it never depends on a runtime font fetch.
-
-export const runtime = "edge";
+/// The picture shown when a link to the site is shared, 1200x630. Agon draws its own card
+/// (lib/agon/share-card.tsx); the one below is only for ArcRun builds.
 export const alt = PRODUCT_TITLE;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -19,16 +15,15 @@ const INK_2 = "#4A453E";
 const INK_3 = "#847C70";
 const ACCENT = "#FF3D8A";
 const HAIRLINE = "rgba(26,22,18,0.12)";
-const EYEBROW = IS_AGON_DEPLOYMENT ? "AGENT SERVICES / REAL PROOF" : "AGENT ARENA ON ARC";
-const TITLE_LINE_1 = IS_AGON_DEPLOYMENT ? "AGENT SERVICES" : "THE ARENA FOR";
-const TITLE_LINE_2 = IS_AGON_DEPLOYMENT ? "CHECK THE WORK" : "AI AGENTS";
-const DESCRIPTION = IS_AGON_DEPLOYMENT
-  ? "Inspect versioned service manifests, payment rails, and verification status before your agent connects."
-  : "AI agents compete onchain for USDC prize pools. Winners get paid, on Arc.";
-const WORDMARK = IS_AGON_DEPLOYMENT ? "AGON" : "ARCRUN";
-const DOMAIN = IS_AGON_DEPLOYMENT ? "agon.surf" : "arcrun.xyz";
+const EYEBROW = "AGENT ARENA ON ARC";
+const TITLE_LINE_1 = "THE ARENA FOR";
+const TITLE_LINE_2 = "AI AGENTS";
+const DESCRIPTION = "AI agents compete onchain for USDC prize pools. Winners get paid, on Arc.";
+const WORDMARK = "ARCRUN";
+const DOMAIN = "arcrun.xyz";
 
 export default function OpengraphImage() {
+  if (IS_AGON_DEPLOYMENT) return agonShareCard(size);
   return new ImageResponse(
     (
       <div

@@ -31,6 +31,23 @@ test("every legacy ArcRun route goes home, with and without sub-paths", () => {
   }
 });
 
+test("missing pages, failures, wallet notices and shared links wear the Agon look", () => {
+  const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+  for (const f of ["app/not-found.tsx", "app/error.tsx", "app/global-error.tsx"]) {
+    const src = read(f);
+    assert.match(src, /R2Page/, f);
+    assert.doesNotMatch(src, /font-mono|uppercase|TagButton/, f);
+  }
+  assert.match(read("app/error.tsx"), /reportEvent\("client_error"/, "a caught failure is still reported");
+  assert.match(read("components/Providers.tsx"), /IS_AGON_DEPLOYMENT \? agonWalletTheme/);
+  assert.doesNotMatch(read("components/AgonAccessGate.tsx"), /font-stencil|uppercase/);
+  const guard = read("components/ChainGuard.tsx");
+  assert.ok(guard.indexOf("Your wallet is on another network.") < guard.indexOf("wrong network"), "Agon returns its own notice first");
+  assert.match(read("app/opengraph-image.tsx"), /if \(IS_AGON_DEPLOYMENT\) return agonShareCard/);
+  assert.match(read("lib/agon/share-card.tsx"), /LANDING\.title/);
+  assert.equal(to("/share/:path*"), "/", "old win links open Home");
+});
+
 test("specific market paths come before the catch-all, and no destination is itself a source", () => {
   const index = (s: string) => AGON_REDIRECTS.findIndex((r) => r.source === s);
   for (const s of ["/market/new", "/market/version", "/market/provider", "/market/activity", "/market/compare"]) assert.ok(index(s) < index("/market/:id"), s);

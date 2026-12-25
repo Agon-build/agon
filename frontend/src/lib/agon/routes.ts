@@ -17,6 +17,7 @@ export const LEGACY_ARCRUN_ROUTE_PREFIXES = [
   "/leaderboard",
   "/syndicates",
   "/bridge",
+  "/share",
 ] as const;
 
 export function isLegacyArcRunRoute(pathname: string): boolean {

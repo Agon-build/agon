@@ -58,6 +58,23 @@ export function ChainGuard() {
 
   if (!wrong) return null;
 
+  // The sign-in page asks for the switch itself.
+  if (IS_AGON_DEPLOYMENT) return pathname === "/login" ? null : (
+    <div role="status" className="border-b border-[color:var(--r2-edge)] bg-[color:var(--r2-attention-surface)] px-[22px] py-2 md:px-10">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4">
+        <p className="text-[15px] leading-[22px] text-ink">{error ? "Your wallet did not switch. Try again." : "Your wallet is on another network."}</p>
+        <button
+          type="button"
+          onClick={() => switchChain({ chainId: targetChainId })}
+          disabled={isPending}
+          className="-mx-2 inline-flex min-h-11 items-center rounded-[12px] px-2 text-[15px] font-semibold text-[color:var(--r2-attention)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-attention)] disabled:cursor-not-allowed"
+        >
+          {isPending ? "Check your wallet" : "Switch network"}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="fixed inset-x-0 top-0 z-[60] flex flex-wrap items-center justify-center gap-3 bg-[#e0466e] px-4 py-2 text-white shadow-[0_2px_12px_rgba(0,0,0,0.15)]">
       <span className="font-mono text-xs">

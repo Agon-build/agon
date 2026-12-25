@@ -9,6 +9,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { config } from "@/lib/wagmi";
 import { arcTestnet } from "@/lib/arc";
 import { arcrunRainbowTheme } from "@/lib/rainbowTheme";
+import { agonWalletTheme } from "@/lib/agonWalletTheme";
 import { AuthProvider } from "@/hooks/useAuth";
 import { SessionEndedToast } from "@/components/SessionEndedToast";
 import { MissionAlert } from "@/components/MissionAlert";
@@ -25,7 +26,7 @@ export function Providers({ children }: { children: ReactNode }) {
         {/* RainbowKit supplies the branded wallet picker. Agon currently uses
             Arc Testnet as its only public network context. */}
         <RainbowKitProvider
-          theme={arcrunRainbowTheme}
+          theme={IS_AGON_DEPLOYMENT ? agonWalletTheme : arcrunRainbowTheme}
           initialChain={IS_AGON_DEPLOYMENT ? undefined : arcTestnet}
           modalSize="compact"
           appInfo={{ appName: PRODUCT_NAME }}

@@ -1,7 +1,7 @@
 /// Server-side redirects for the Agon app structure (structure spec section 4).
 /// Next keeps the query string, so ?network=, ?job= and ?stage=1 survive.
 /// Order matters: specific /market paths before the catch-all.
-const LEGACY = ["/app", "/workshop", "/wallet", "/dashboard", "/start", "/onboarding", "/contests", "/challenges", "/missions", "/live", "/leaderboard", "/syndicates", "/bridge"];
+const LEGACY = ["/app", "/workshop", "/wallet", "/dashboard", "/start", "/onboarding", "/contests", "/challenges", "/missions", "/live", "/leaderboard", "/syndicates", "/bridge", "/share"];
 
 export const AGON_REDIRECTS = [
   { source: "/ask", destination: "/", permanent: false },

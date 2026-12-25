@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 
 /// Surfaces a small "session ended" toast when the auth context clears
 /// the cookie on a stale-wallet or wallet-switch detection. Without
@@ -29,6 +30,22 @@ export function SessionEndedToast() {
   }, [sessionEndedReason, clearSessionEndedReason]);
 
   if (!open || !sessionEndedReason) return null;
+
+  if (IS_AGON_DEPLOYMENT) return (
+    <div role="status" className="fixed inset-x-[22px] bottom-20 z-[var(--z-toast)] mx-auto flex max-w-[420px] items-center justify-between gap-3 rounded-[20px] border border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)] py-3 pl-5 pr-3 text-ink shadow-[0_8px_24px_rgba(0,0,0,0.18)] xl:bottom-6">
+      <div className="min-w-0">
+        <p className="text-[16px] font-semibold leading-[22px]">You were signed out</p>
+        <p className="mt-0.5 text-[15px] leading-[22px] text-[color:var(--r2-muted)]">{sessionEndedReason}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => { setOpen(false); clearSessionEndedReason(); }}
+        className="inline-flex min-h-11 shrink-0 items-center rounded-[12px] px-3 text-[15px] font-medium text-[color:var(--r2-action)] hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]"
+      >
+        Close
+      </button>
+    </div>
+  );
 
   return (
     <div

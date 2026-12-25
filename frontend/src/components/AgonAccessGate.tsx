@@ -3,7 +3,6 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-import { AgonMark } from "@/components/redesign/AgonMark";
 import { useOperatorAddress } from "@/hooks/useAuth";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
@@ -40,24 +39,12 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
     router.replace(signedOutDestination(pathname, search) === "welcome" ? networkHref("/welcome", networkKey) : loginHref(networkKey, `${pathname}${search}${hash}`));
   }, [isLegacyRoute, isSignedIn, networkKey, pathname, router, settling, shouldGate]);
 
-  if (IS_AGON_DEPLOYMENT && isLegacyRoute) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-        <div className="w-full max-w-[560px] border border-[color:var(--hairline-strong)] bg-canvas-2 p-8 text-center">
-          <AgonMark />
-          <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.16em] text-accent">AGON</p>
-          <h1 className="mt-3 font-stencil text-[42px] uppercase leading-none">OPENING AGON</h1>
-          <p className="mx-auto mt-5 max-w-[42ch] font-mono text-[12px] leading-relaxed text-ink-2">That page is not part of Agon. Taking you to Hire.</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (!shouldGate || isSignedIn) return <>{children}</>;
+  const leaving = IS_AGON_DEPLOYMENT && isLegacyRoute;
+  if (!leaving && (!shouldGate || isSignedIn)) return <>{children}</>;
 
   return (
     <main className="grid min-h-screen place-items-center bg-canvas px-[22px] text-ink">
-      <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{settling || pathname === "/" ? "Loading" : "Opening sign in"}</p>
+      <p role="status" className="text-[15px] text-[color:var(--r2-muted)]">{leaving || settling || pathname === "/" ? "Loading" : "Opening sign in"}</p>
     </main>
   );
 }
