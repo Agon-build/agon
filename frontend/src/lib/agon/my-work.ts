@@ -24,6 +24,7 @@ const HIRE_STATUS: Record<string, [string, WorkItem["tone"]]> = {
   paying: ["Paying", "waiting"],
   refunded: ["Money back", "ok"],
   failed: ["Did not finish", "error"],
+  quoted: ["Not paid", "waiting"],
 };
 
 const SHOP_STATUS: Record<ShopOrderView["state"], [string, WorkItem["tone"]]> = {
@@ -42,6 +43,12 @@ const SHOP_STATUS: Record<ShopOrderView["state"], [string, WorkItem["tone"]]> = 
   failed: ["Could not finish, money on its way back", "error"],
   disputed: ["Under review by Agon", "attention"],
 };
+
+/// How long a price can still be paid: the longest approval link the server gives.
+export const PRICE_LIVES_MS = 15 * 60_000;
+/// Hires without the prices nobody paid in time. Account keeps the full list.
+export const currentHires = (items: HistoryItem[], now: number): HistoryItem[] =>
+  items.filter((h) => h.state !== "quoted" || now - Date.parse(h.createdAt) < PRICE_LIVES_MS);
 
 export function hireItem(h: HistoryItem): WorkItem {
   const [status, tone] = HIRE_STATUS[h.state] ?? [h.state ? h.state[0]!.toUpperCase() + h.state.slice(1) : "Unknown", "waiting"];
@@ -82,13 +89,16 @@ export type WorkView = {
   failed: WorkPart[];
   /// True only when every source loaded and none had anything.
   empty: boolean;
+  /// Some prices ran out unpaid and are left out here.
+  unpaid: boolean;
 };
 
-export function workView(hires: WorkSource<HistoryItem>, orders: WorkSource<ShopOrderView>, replies: WorkSource<ModelRequestView>): WorkView {
+export function workView(hires: WorkSource<HistoryItem>, orders: WorkSource<ShopOrderView>, replies: WorkSource<ModelRequestView>, now: number = Date.now()): WorkView {
   const sources = [hires, orders, replies];
-  if (sources.some((s) => s.kind === "loading")) return { state: "loading", review: [], recent: [], failed: [], empty: false };
+  if (sources.some((s) => s.kind === "loading")) return { state: "loading", review: [], recent: [], failed: [], empty: false, unpaid: false };
+  const kept = hires.kind === "ready" ? currentHires(hires.items, now) : [];
   const items: WorkItem[] = [
-    ...(hires.kind === "ready" ? hires.items.map(hireItem) : []),
+    ...kept.map(hireItem),
     ...(orders.kind === "ready" ? orders.items.map((o) => shopItem(o)) : []),
     ...(replies.kind === "ready" ? replies.items.map(replyItem) : []),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -102,5 +112,6 @@ export function workView(hires: WorkSource<HistoryItem>, orders: WorkSource<Shop
     recent: items.filter((i) => !i.needsReview),
     failed,
     empty: failed.length === 0 && items.length === 0,
+    unpaid: hires.kind === "ready" && kept.length < hires.items.length,
   };
 }

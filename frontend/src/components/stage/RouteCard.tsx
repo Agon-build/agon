@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 
 import { Arrow, R2Button, R2Line, R2Notice } from "@/components/r2/ui";
 import { amount, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
-import { feeLine, moneyLine } from "@/lib/agon/hire-layout";
-import { sourceLabel } from "@/lib/agon/route-view";
+import { feeLine } from "@/lib/agon/hire-layout";
+import { hasFee, sourceLabel } from "@/lib/agon/route-view";
 import type { RoutePick } from "@/lib/agon/stage-types";
 
 /// R2 keys "external" (41:3082) and "clarify" (41:5941): the hire about to be priced, with the
@@ -29,7 +29,6 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
   // A new question starts with an empty box.
   useEffect(() => { setAnswer(""); }, [field]);
   const submit = () => onQuote(field && answer.trim() ? { [field]: answer.trim() } : undefined);
-  const money = moneyLine(pick.network);
   const outside = isOutside(pick);
   const unit = unitFor(pick.network);
   const n = (v: string) => amount(v) ?? v;
@@ -59,11 +58,11 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
       ) : null}
 
       <dl className="mt-5">
-        <R2Line label={outside ? pick.name : "Price"} value={`${n(pick.price)}`} />
+        {/* With no fee the price is the total, so it shows once. */}
+        {hasFee(pick.fee) ? <R2Line label={outside ? pick.name : "Price"} value={`${n(pick.price)}`} /> : null}
         <R2Line label="Agon fee" value={feeLine(direct, pick.fee)} />
         <R2Line label="Total" value={`${n(pick.total)} ${unit}`} strong divider />
       </dl>
-      {money ? <p className="mt-1 text-[13px] text-[color:var(--r2-muted)]">From your agent wallet, in {money.charAt(0).toLowerCase()}{money.slice(1)}.</p> : null}
 
       <div className="mt-6 grid gap-2">
         <R2Button onClick={submit} disabled={busy || (Boolean(field) && !answer.trim())} busy={busy}>{busy ? "Checking the price" : field ? "Update request" : "Get the exact price"} {busy ? null : <Arrow />}</R2Button>

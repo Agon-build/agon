@@ -58,8 +58,9 @@ export function QuoteCard({ quote, nowMs, paying, direct = false, available = nu
       </div>
 
       <dl className="mt-4">
-        <R2Line label={quote.providerLabel} value={n(quote.amount)} />
-        {quote.fee !== undefined ? <R2Line label="Agon fee" value={direct && !hasFee(quote.fee) ? feeLine(true, quote.fee) : n(quote.fee)} /> : null}
+        {/* With no fee the price is the total above, so it shows once. */}
+        {hasFee(quote.fee) ? <R2Line label={quote.providerLabel} value={n(quote.amount)} /> : null}
+        {quote.fee !== undefined ? <R2Line label="Agon fee" value={direct && !hasFee(quote.fee) ? feeLine(true, quote.fee) : hasFee(quote.fee) ? n(quote.fee) : "None"} /> : null}
         {available !== null ? <R2Line label="Available" value={`${n(available)} ${unit}`} divider /> : null}
       </dl>
 

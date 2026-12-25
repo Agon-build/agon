@@ -10,6 +10,7 @@ import { presentListing } from "@/lib/agon/catalog";
 import { getListing } from "@/lib/agon/client";
 import { runRow, testsByAgent, type TestsRow } from "@/lib/agon/explore-r2";
 import { getCardScores, getTests, type TestRun } from "@/lib/agon/scores-api";
+import { withServiceFile } from "@/lib/agon/service-file";
 
 type Load = { kind: "loading" } | { kind: "error" } | { kind: "agents"; rows: TestsRow[] } | { kind: "runs"; runs: TestRun[] };
 
@@ -29,7 +30,7 @@ function Tests() {
           const runs = await getTests(agent, 50);
           if (live) setState({ kind: "runs", runs });
           const ref = runs[0]?.listingReference;
-          if (ref) getListing(ref).then((l) => { if (live) setNames((n) => ({ ...n, [agent]: presentListing(l).name })); }).catch(() => {});
+          if (ref) getListing(ref).then((l) => withServiceFile(l)).then((l) => { if (live) setNames((n) => ({ ...n, [agent]: presentListing(l).hasIndexedManifest ? presentListing(l).name : `Agent ${agent}` })); }).catch(() => {});
           return;
         }
         const runs = await getTests(undefined, 100);
@@ -39,7 +40,7 @@ function Tests() {
         if (!live) return;
         setState({ kind: "agents", rows });
         for (const r of rows.slice(0, 20)) {
-          getListing(r.listingReference).then((l) => { if (live) setNames((n) => ({ ...n, [r.agentId]: presentListing(l).name })); }).catch(() => {});
+          getListing(r.listingReference).then((l) => withServiceFile(l)).then((l) => { if (live) setNames((n) => ({ ...n, [r.agentId]: presentListing(l).hasIndexedManifest ? presentListing(l).name : `Agent ${r.agentId}` })); }).catch(() => {});
         }
       } catch {
         if (live) setState({ kind: "error" });

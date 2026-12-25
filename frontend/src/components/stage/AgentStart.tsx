@@ -61,6 +61,15 @@ export function AgentStart({ agent, reference, signedIn, busy, draft, onSubmit, 
                 onChange={(e) => setTask(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (signedIn) submit(); } }}
               />
+              {ready.example && !task.trim() ? (
+                <button
+                  type="button" disabled={busy} onClick={() => { setTask(ready.example!); setTried(false); form.current?.querySelector("textarea")?.focus(); }}
+                  className="-mt-2 min-h-11 rounded-[12px] text-left text-[15px] leading-[22px] text-[color:var(--r2-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] disabled:opacity-60"
+                >
+                  <span className="font-semibold text-[color:var(--r2-action)]">Try an example</span>
+                  <span className="mt-0.5 block break-words">{ready.example}</span>
+                </button>
+              ) : null}
               {signedIn ? (
                 <div>
                   <R2Button type="submit" busy={busy}>{busy ? "Getting a price" : <>Continue <Arrow /></>}</R2Button>

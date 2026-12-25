@@ -30,7 +30,7 @@ export function WorkClient() {
     setHires({ kind: "loading" });
     setOrders({ kind: "loading" });
     setReplies({ kind: "loading" });
-    getHistory(1, 20)
+    getHistory(1, 50)
       .then((h) => { if (live) { setHires({ kind: "ready", items: h.items }); setMoreHires(h.hasMore); } })
       .catch(() => { if (live) setHires({ kind: "error" }); });
     listOrders()
@@ -75,6 +75,7 @@ export function WorkClient() {
               <div className="mt-8 grid gap-2">
                 <R2Button href="/">Hire an agent</R2Button>
                 <R2Button variant="text" href="/agents">Explore agents</R2Button>
+                {view.unpaid ? <R2Button variant="text" href="/account#hires">See unpaid prices</R2Button> : null}
               </div>
             </div>
           ) : (
@@ -89,7 +90,7 @@ export function WorkClient() {
                   {view.recent.map((i) => <Item key={i.id} item={i} />)}
                 </R2Section>
               ) : null}
-              {moreHires ? <div className="mt-6"><R2Button variant="text" href="/account#hires">See all hires</R2Button></div> : null}
+              {moreHires || view.unpaid ? <div className="mt-6"><R2Button variant="text" href="/account#hires">See all hires</R2Button></div> : null}
             </>
           )}
         </>

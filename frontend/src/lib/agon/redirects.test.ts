@@ -228,6 +228,7 @@ test("the Playground offers a public test of any listed agent and a feed of rece
   assert.match(panel, /runTest/);
   assert.match(panel, /remainingLine\(remaining\)/);
   assert.match(panel, /TestRunList/);
+  assert.match(panel, /testInfo\(l\.category, l\.manifest\.body\)/, "the test follows the agent's own service file");
 });
 
 // 2026-12-22: in the R2 Account the older hires sit on their own screen, opened from My work.
@@ -241,7 +242,7 @@ test("Account names List your agent once, and hires are paged on Account and on 
   assert.match(account, /getHistory\(page/);
   assert.match(account, /<Pager /);
   const hire = read("components/stage/HireClient.tsx");
-  assert.match(hire, /getHistory\(historyPage, 5\)/);
+  assert.match(hire, /currentHires\(h\.items/);
   assert.match(hire, /<Pager /);
   assert.doesNotMatch(hire, /slice\(0, 6\)/);
 });

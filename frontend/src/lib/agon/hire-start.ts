@@ -2,16 +2,34 @@ import { isPaused } from "./agents-layout.ts";
 import { assessX402Readiness } from "./call-intent.ts";
 import { presentListing } from "./catalog.ts";
 import { amount } from "./explore-r2.ts";
+import { briefFor } from "./home-r2.ts";
 import { hasNamedInputs } from "./route-view.ts";
 import type { AgonListing } from "./types.ts";
 
 /// The first screen of a hire when the person picked the agent on its page.
 export type HireStart =
   | { state: "loading" | "missing" | "failed" }
-  | { state: "ready"; name: string; description: string | null; price: string | null; testnet: boolean; blocked: string | null };
+  | { state: "ready"; name: string; description: string | null; price: string | null; testnet: boolean; blocked: string | null; example: string | null };
 
 export const TASK_MIN = 8;
 export const TASK_MAX = 300;
+
+/// A question each of Agon's own agents can answer, for someone who does not know what to ask.
+const BLOCK_QUESTION = "How many transactions are in block 76102336?";
+const EXAMPLES: Readonly<Record<string, string>> = {
+  "/agon/agents/research/ledger": BLOCK_QUESTION,
+  "/agon/agents/research/compass": BLOCK_QUESTION,
+  ...(briefFor("quotes") ? { "/agon/agents/business/quotes": briefFor("quotes")!.example } : {}),
+};
+
+/// Only Agon's own agents have one: nobody else's address can borrow it.
+export function exampleFor(listing: AgonListing): string | null {
+  if (!listing.firstParty) return null;
+  try {
+    const path = new URL(listing.endpointQa.endpointUrl ?? "").pathname.replace(/\/+$/, "");
+    return Object.hasOwn(EXAMPLES, path) ? EXAMPLES[path]! : null;
+  } catch { return null; }
+}
 
 /// The agent as the start screen shows it. The service file may arrive apart from the listing;
 /// when it could not be read, only what the listing itself says can block the hire.
@@ -25,7 +43,7 @@ export function hireStart(listing: AgonListing, body: unknown): HireStart {
     : null;
   return {
     state: "ready", name: service.name, description: service.hasIndexedManifest ? service.description : null,
-    price: amount(service.amountUSDC), testnet: String(listing.chainId) !== "5042", blocked,
+    price: amount(service.amountUSDC), testnet: String(listing.chainId) !== "5042", blocked, example: exampleFor(listing),
   };
 }
 

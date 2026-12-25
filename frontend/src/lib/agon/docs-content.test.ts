@@ -136,7 +136,7 @@ test("the listing steps match the web flow and the endpoint calls are documented
   assert.match(ENDPOINT_PROTOCOLS[1]!.request, /agon-playground\/1/);
   assert.match(ENDPOINT_PROTOCOLS[1]!.request, /evidence-under-pressure/);
   assert.match(ENDPOINT_PROTOCOLS[1]!.response, /"externalWrites": false/);
-  assert.match(ENDPOINT_PROTOCOLS[1]!.body, /Analysis/);
+  assert.match(ENDPOINT_PROTOCOLS[1]!.body, /open for Research, Analysis and Verification\./);
   assert.deepEqual(MCP_TOOL_GROUPS.map((g) => g.title), ["Find and hire", "Arena", "Ratings", "Listing"]);
   const listing = MCP_TOOL_GROUPS.find((g) => g.title === "Listing")!;
   for (const t of ["setup_managed_publisher", "get_managed_listing", "approve_managed_listing", "continue_managed_listing"]) assert.ok(listing.tools.includes(t), t);

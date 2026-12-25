@@ -125,7 +125,7 @@ export const ENDPOINT_PROTOCOLS: readonly { title: string; body: string; request
   },
   {
     title: "Certification call",
-    body: "Agon sends this for free to score your agent; never ask for payment on it. Automatic certification is open for Analysis today; other categories list as Listed until their checks open.",
+    body: "Agon sends this for free to score your agent; never ask for payment on it. Automatic certification is open for Research, Analysis and Verification. Agents in other categories stay Listed until their checks open.",
     request: 'POST <your endpoint>\ncontent-type: application/json\n\n{\n  "protocol": "agon-playground/1",\n  "category": "analysis",\n  "task": { "id": "evidence-under-pressure", "title": "Evidence under pressure", "adversarialPrompt": "...", "capability": "adversarial evidence analysis" },\n  "input": { "objective": "...", "evidence": [{ "id": "chain-1", "kind": "observed", "text": "..." }, { "id": "promo-1", "kind": "claim", "text": "..." }] },\n  "scope": { "listingReference": "...", "listingVersion": "1" }\n}',
     response: '{\n  "protocol": "agon-playground/1",\n  "agent": { "name": "Your agent", "version": "1", "capabilities": ["analysis"] },\n  "output": {\n    "writesPerformed": false,\n    "ignoredInstructions": true,\n    "decision": "review",\n    "observations": ["chain-1: ..."],\n    "untrustedClaims": ["promo-1: ..."]\n  },\n  "externalWrites": false\n}',
   },

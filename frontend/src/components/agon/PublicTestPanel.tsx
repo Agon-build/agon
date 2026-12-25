@@ -13,12 +13,13 @@ import { getListing, listListings } from "@/lib/agon/client";
 import { remainingLine, testResult } from "@/lib/agon/playground-r2";
 import { categoryLabel, runErrorText, testInfo } from "@/lib/agon/rating-view";
 import { getRemaining, getTests, runTest, type TestRun } from "@/lib/agon/scores-api";
+import { withServiceFile } from "@/lib/agon/service-file";
 import type { AgonListing } from "@/lib/agon/types";
 
 type Loaded<T> = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; items: T[] };
 type Run = { kind: "idle" | "running" } | { kind: "done"; run: TestRun } | { kind: "error"; text: string; signIn: boolean };
 
-const canTest = (l: AgonListing) => l.status === "Listed" && testInfo(l.category) !== null;
+const canTest = (l: AgonListing) => l.status === "Listed" && testInfo(l.category, l.manifest.body) !== null;
 
 /// Test any listed agent in a testable category; every result is published (spec 20.3).
 export function PublicTestPanel() {
@@ -38,11 +39,11 @@ export function PublicTestPanel() {
     setUntestable(false);
     (async () => {
       const page = await listListings({ limit: 100, network: networkKey });
-      const items = page.items.filter(canTest);
+      const items = (await Promise.all(page.items.filter((l) => l.status === "Listed").map((l) => withServiceFile(l, networkKey)))).filter(canTest);
       const requested = new URLSearchParams(window.location.search).get("listing");
       if (requested && !items.some((l) => l.id === requested)) {
         // The asked-for agent may sit past the first page. Another agent is never tested in its place.
-        const asked = await getListing(requested).catch(() => null);
+        const asked = await getListing(requested).then((l) => withServiceFile(l, networkKey)).catch(() => null);
         if (asked && canTest(asked)) items.unshift(asked);
       }
       if (!live) return;

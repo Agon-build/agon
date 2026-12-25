@@ -35,7 +35,7 @@ import { amount, clarifyFor, moneyOfChoices, unitFor } from "@/lib/agon/explore-
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { receiptRowText } from "@/lib/agon/receipt-r2";
-import { hireItem } from "@/lib/agon/my-work";
+import { currentHires, hireItem } from "@/lib/agon/my-work";
 import { hireLabel, isTerminal } from "@/lib/agon/stage-view";
 
 type Quote = Extract<AskResponse, { ok: true }>;
@@ -51,6 +51,9 @@ type Mode =
   | { kind: "quote"; question: string; quote: Quote; back?: Routed }
   | { kind: "refused"; question: string; typed?: string | null; category?: HireCategoryId; code: string; amount?: string; network?: "arc-testnet" | "arc"; back?: Routed; note?: string | null }
   | { kind: "run"; jobId: string; question: string | null; paying: boolean; confirmError: string | null; mainnet: boolean };
+
+/// Recent hires shown at a time on Home.
+const RECENT = 5;
 
 export function HireClient() {
   const router = useRouter();
@@ -73,7 +76,6 @@ export function HireClient() {
   const [mainnetWallet, setMainnetWallet] = useState<StageWallet | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyPage, setHistoryPage] = useState(1);
-  const [historyMore, setHistoryMore] = useState(false);
   const [categories, setCategories] = useState<HireCategory[]>([]);
   useEffect(() => { getCategories().then(setCategories).catch(() => setCategories([])); }, []);
   // Home offers a shop service only while it takes orders.
@@ -113,8 +115,9 @@ export function HireClient() {
   const refreshWallet = useCallback(() => {
     if (!canAct) return;
     getWallet().then(setWallet).catch(() => setWallet(null));
-    getHistory(historyPage, 5).then((h) => { setHistory(h.items); setHistoryMore(h.hasMore); }).catch(() => { setHistory([]); setHistoryMore(false); });
-  }, [canAct, historyPage]);
+    // Read in one go, so prices nobody paid can be left out without leaving short pages.
+    getHistory(1, 50).then((h) => setHistory(currentHires(h.items, Date.now()))).catch(() => setHistory([]));
+  }, [canAct]);
 
   useEffect(() => {
     getStageConfig().then(setConfig).catch(() => setConfig(null));
@@ -315,6 +318,21 @@ export function HireClient() {
   const alone = examples !== null && tasks.length === 0 && !(canAct && history.length > 0);
   const hasPanel = mode.kind === "routed" || mode.kind === "quote" || (mode.kind === "refused" && (mode.code === "terms_required" || Boolean(shortOf)));
 
+  // Each step of a hire comes into view below the 64px header and takes focus, wherever the last one left the page.
+  const panel = useRef<HTMLDivElement>(null);
+  const step = mode.kind === "routed" ? `routed ${mode.pick.reference} ${mode.missing[0] ?? ""}`
+    : mode.kind === "quote" ? `quote ${mode.quote.jobId}`
+    : mode.kind === "refused" ? `refused ${mode.code}`
+    : mode.kind === "run" && mode.paying ? "run" : null;
+  useEffect(() => {
+    if (!step) return;
+    const card = panel.current;
+    if (!card) { window.scrollTo({ top: 0 }); return; }
+    const top = card.getBoundingClientRect().top;
+    if (top < 64 || top > window.innerHeight * 0.4) card.scrollIntoView({ block: "start" });
+    (card.querySelector<HTMLElement>("#route-answer") ?? card).focus({ preventScroll: true });
+  }, [step]);
+
   if (start && agentRef) {
     return (
       <StageShell network={config?.network ?? null} preview={config?.preview}>
@@ -367,7 +385,7 @@ export function HireClient() {
                 {canAct && history.length > 0 ? (
                   <R2Section id="history-heading" title="Recent work" action={<R2Inline href="/work">View all</R2Inline>}>
                     <ul>
-                      {history.map((h) => {
+                      {history.slice((historyPage - 1) * RECENT, historyPage * RECENT).map((h) => {
                         const item = hireItem(h);
                         return (
                           <li key={h.jobId}>
@@ -377,7 +395,7 @@ export function HireClient() {
                         );
                       })}
                     </ul>
-                    <Pager page={historyPage} hasMore={historyMore} onPage={setHistoryPage} label="Recent hire pages" />
+                    <Pager page={historyPage} hasMore={history.length > historyPage * RECENT} onPage={setHistoryPage} label="Recent hire pages" />
                   </R2Section>
                 ) : null}
               </div>
@@ -427,7 +445,7 @@ export function HireClient() {
                 ) : null}
               </div>
               {hasPanel ? (
-                <div className={listed ? "min-w-0 lg:sticky lg:top-6 lg:self-start" : "min-w-0 max-w-[640px]"}>
+                <div ref={panel} tabIndex={-1} className={listed ? "min-w-0 scroll-mt-[88px] focus:outline-none lg:sticky lg:top-[88px] lg:self-start" : "min-w-0 max-w-[640px] scroll-mt-[88px] focus:outline-none"}>
                   {mode.kind === "routed" ? (
                     <RouteCard
                       pick={mode.pick} alternatives={mode.alternatives} question={mode.prompt} missing={mode.missing} busy={mode.busy} note={mode.note}

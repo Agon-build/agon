@@ -138,7 +138,7 @@ function Conversation({ access, reference, back, onNew }: { access: SupportAcces
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [trouble, setTrouble] = useState<SupportTrouble | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [draft, setDraft] = useState(reference ? `Reference: ${reference}\n` : "");
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
@@ -157,12 +157,14 @@ function Conversation({ access, reference, back, onNew }: { access: SupportAcces
     return () => window.clearInterval(timer);
   }, [load, gone]);
 
+  // A reference the conversation already holds is never sent twice.
+  const unsent = reference && !messages.some((m) => m.body.includes(reference)) ? reference : null;
   async function send(e: FormEvent) {
     e.preventDefault();
     if (busy || !draft.trim()) return;
     setBusy(true); setSendError(null);
     try {
-      await sendSupportMessage(access.ticketId, access.accessToken, draft.trim());
+      await sendSupportMessage(access.ticketId, access.accessToken, withReference(draft, unsent));
       setDraft("");
       await load();
       end.current?.scrollIntoView({ block: "center" });
@@ -195,6 +197,7 @@ function Conversation({ access, reference, back, onNew }: { access: SupportAcces
       {!ticket ? null : status.open ? (
         <form onSubmit={(e) => void send(e)} className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4">
           <AreaField label="Your reply" name="reply" rows={3} maxLength={MESSAGE_LIMIT} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          {unsent ? <p className="break-all text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Reference {unsent} is sent with your message.</p> : null}
           {sendError ? <R2Notice tone="error" role="alert" title="Not sent">{sendError}</R2Notice> : null}
           <R2Button type="submit" busy={busy} disabled={!draft.trim()}>{busy ? "Sending" : "Send"}</R2Button>
           <p className="text-center text-[13px] leading-[18px] text-[color:var(--r2-muted)]">The team's replies also go to your email.</p>

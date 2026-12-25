@@ -14,6 +14,7 @@ import { categoryBySlug, presentListing } from "@/lib/agon/catalog";
 import { evaluatePlaygroundTask, getAgonArenaEvidenceTransaction, getPlaygroundCategories, listListings, markAgonArenaEvaluationSubmitted, markAgonArenaEvidenceSubmitted, prepareAgonArenaEvaluation, reconcileAgonArenaEvaluation, runPlaygroundTask } from "@/lib/agon/client";
 import { liveProviderMessage } from "@/lib/agon/playground-copy";
 import { errorLine, readInput, verifyStep } from "@/lib/agon/playground-r2";
+import { withServiceFile } from "@/lib/agon/service-file";
 import type { AgonArenaEvaluationView, AgonListing, AgonPlaygroundCategory, AgonPlaygroundRun } from "@/lib/agon/types";
 
 const DEFAULT_INPUT = JSON.stringify({ to: "0x0000000000000000000000000000000000001234", value: "0", data: "0xa9059cbb" + "00".repeat(64) }, null, 2);
@@ -70,6 +71,8 @@ export function SampleTest() {
         setInput(EVIDENCE_INPUT);
         setPicked([asked.listingId, ""]);
       }
+      // Names arrive with each service file; the form works before they do.
+      void Promise.all(page.items.map((l) => withServiceFile(l))).then((listings) => { if (live) setCatalog((cur) => (typeof cur === "string" ? cur : { ...cur, listings })); });
     }).catch(() => { if (live) setCatalog("failed"); });
     return () => { live = false; };
   }, [attempt]);

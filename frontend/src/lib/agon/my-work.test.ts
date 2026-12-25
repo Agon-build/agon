@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { failedTitle, hireItem, replyItem, shopItem, workView, type WorkSource } from "./my-work.ts";
+import { currentHires, failedTitle, hireItem, replyItem, shopItem, workView, type WorkSource } from "./my-work.ts";
 import type { ModelRequestView } from "./model-api.ts";
 import type { HistoryItem } from "./stage-types.ts";
 import type { ShopOrderView } from "./shop-job.ts";
@@ -73,4 +73,17 @@ test("replies that fail to load are named, and a server without them is not a fa
   assert.equal(failedTitle(["shop"]), "Your Shop orders could not be loaded");
   assert.equal(failedTitle(["hires", "replies"]), "Your hires and model replies could not be loaded");
   assert.equal(failedTitle(["hires", "shop", "replies"]), "Your work could not be loaded");
+});
+
+test("a price nobody paid leaves My work once it runs out, and the page can say so", () => {
+  const now = Date.parse("2026-12-01T10:00:00.000Z");
+  const price = (jobId: string, createdAt: string) => hire({ jobId, state: "quoted", createdAt });
+  const items = [price("new", "2026-12-01T09:50:00.000Z"), price("old", "2026-12-01T09:40:00.000Z"), price("odd", "nonsense"), hire({ jobId: "done" })];
+  assert.deepEqual(currentHires(items, now).map((h) => h.jobId), ["new", "done"]);
+  assert.equal(hireItem(items[0]!).status, "Not paid");
+  const v = workView({ kind: "ready", items }, none, none, now);
+  assert.deepEqual([v.recent.length, v.unpaid, v.empty], [2, true, false]);
+  const only = workView({ kind: "ready", items: [items[1]!] }, none, none, now);
+  assert.deepEqual([only.empty, only.unpaid], [true, true]);
+  assert.equal(workView({ kind: "ready", items: [hire()] }, none, none, now).unpaid, false);
 });

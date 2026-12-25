@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hireStart, TASK_MAX, taskProblem } from "./hire-start.ts";
+import { exampleFor, hireStart, TASK_MAX, taskProblem } from "./hire-start.ts";
 import { AGON_PREVIEW_LISTINGS } from "./preview.ts";
 import type { AgonListing } from "./types.ts";
 
@@ -11,7 +11,7 @@ const body = { service: { name: "Ledger", description: "Compares quotes." }, pri
 const ready = (l: AgonListing, b: unknown) => { const v = hireStart(l, b); assert.equal(v.state, "ready"); return v as Extract<typeof v, { state: "ready" }>; };
 
 test("the start screen shows the agent, its price and which money it takes", () => {
-  assert.deepEqual(ready(listing, body), { state: "ready", name: "Ledger", description: "Compares quotes.", price: "0.20", testnet: true, blocked: null });
+  assert.deepEqual(ready(listing, body), { state: "ready", name: "Ledger", description: "Compares quotes.", price: "0.20", testnet: true, blocked: null, example: null });
   assert.equal(ready({ ...listing, chainId: "5042" as AgonListing["chainId"] }, body).testnet, false);
 });
 
@@ -34,4 +34,16 @@ test("a task is checked before it is sent", () => {
   assert.equal(taskProblem("help"), "Add a little more detail.");
   assert.equal(taskProblem("Compare these two quotes"), null);
   assert.match(taskProblem("a".repeat(TASK_MAX + 1))!, /300/);
+});
+
+test("Agon's own research and quote agents come with a question to try, and nobody else's do", () => {
+  const at = (endpointUrl: string | null, firstParty = true) => exampleFor({ ...listing, firstParty, endpointQa: { ...listing.endpointQa, endpointUrl } } as AgonListing);
+  const ledger = at("https://api.agon.surf/agon/agents/research/ledger");
+  assert.equal(ledger, "How many transactions are in block 76102336?");
+  assert.equal(at("https://api.agon.surf/agon/agents/research/compass/"), ledger);
+  assert.match(at("https://api.agon.surf/agon/agents/business/quotes")!, /Which costs less\?$/);
+  for (const q of [ledger!, at("https://api.agon.surf/agon/agents/business/quotes")!]) assert.equal(taskProblem(q), null);
+  assert.equal(at("https://copy.example/agon/agents/research/ledger", false), null);
+  assert.equal(at("https://api.agon.surf/agon/agents/specialists/pitch"), null);
+  assert.equal(at(null), null);
 });

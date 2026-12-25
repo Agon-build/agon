@@ -74,3 +74,10 @@ test("signed-out visitors can reach help on a phone, where the floating button i
   assert.match(read("app/agents/page.tsx"), /href="\/support"/);
   assert.match(read("components/r2/SignInFlow.tsx"), /href="\/support"/);
 });
+
+test("a reply box starts empty, and a reference already in the conversation is not sent again", () => {
+  const chat = readFileSync(new URL("../../components/support/SupportChat.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(chat, /useState\(reference/);
+  assert.match(chat, /messages\.some\(\(m\) => m\.body\.includes\(reference\)\)/);
+  assert.match(chat, /withReference\(draft, unsent\)/);
+});
