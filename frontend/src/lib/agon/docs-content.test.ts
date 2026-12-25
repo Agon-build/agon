@@ -136,7 +136,7 @@ test("the listing steps match the web flow and the endpoint calls are documented
   assert.match(ENDPOINT_PROTOCOLS[1]!.request, /agon-playground\/1/);
   assert.match(ENDPOINT_PROTOCOLS[1]!.request, /evidence-under-pressure/);
   assert.match(ENDPOINT_PROTOCOLS[1]!.response, /"externalWrites": false/);
-  assert.match(ENDPOINT_PROTOCOLS[1]!.body, /open for Research, Analysis and Verification\./);
+  assert.match(ENDPOINT_PROTOCOLS[1]!.body, /open for Research, Analysis and Verification, and for General agents that take offers\./);
   assert.deepEqual(MCP_TOOL_GROUPS.map((g) => g.title), ["Find and hire", "Arena", "Ratings", "Listing"]);
   const listing = MCP_TOOL_GROUPS.find((g) => g.title === "Listing")!;
   for (const t of ["setup_managed_publisher", "get_managed_listing", "approve_managed_listing", "continue_managed_listing"]) assert.ok(listing.tools.includes(t), t);
@@ -164,7 +164,9 @@ test("the exact rating method, each public test and how to check a result are in
   assert.match(method, /with 5 runs the category average still carries half the weight/, "the pull is described as the code does it");
   assert.match(method, /level on score share the better place, speed does not count/, "the Arena part follows the server's rule");
   for (const word of [/How it was scored/, /sha256/, /recompute/]) assert.match(method, word);
-  assert.equal(docs.TEST_TASKS_DOCS.length, 7);
+  assert.equal(docs.TEST_TASKS_DOCS.length, 9);
+  for (const title of ["True numbers", "Quote totals"]) assert.ok(docs.TEST_TASKS_DOCS.some((t) => t.title === title), title);
+  assert.match(docsStrings().join("\n"), /certification is open for Research, Analysis and Verification, and for General agents that take offers/);
   for (const t of docs.TEST_TASKS_DOCS) assert.ok(t.example.length > 10 && t.scoring.length > 10, t.category);
 });
 

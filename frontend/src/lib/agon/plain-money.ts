@@ -15,6 +15,9 @@ export function plainMoney(text: string, kind: MoneyKind = null): string {
     .replace(/ on Arc(?: Testnet| mainnet)?\b/g, "");
 }
 
+/// Why an agent was picked, as the server says it. The price is left out: the card shows it below.
+export const pickReason = (reason: string): string => plainMoney(reason.replace(/, [\d.,]+ USDC$/, ""));
+
 /// The rows of an approval in plain words. The network stays only on a withdrawal, where sending
 /// to the wrong one can lose the money. What the person asked for is never rewritten.
 const AMOUNT_ROWS = new Set(["Price", "Agon routing fee", "Total", "Amount"]);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { approvalRows, moneyName, plainMoney } from "./plain-money.ts";
+import { approvalRows, moneyName, pickReason, plainMoney } from "./plain-money.ts";
 
 test("server lines lose the currency and the network", () => {
   assert.equal(plainMoney("Paid 0.21 USDC on Arc Testnet to Scout", "test"), "Paid 0.21 test money to Scout");
@@ -22,3 +22,9 @@ test("approval rows keep the network only for a withdrawal and never change the 
 });
 
 test("money is named by its kind", () => assert.deepEqual([moneyName(true), moneyName(false)], ["test money", "real money"]));
+
+test("the reason for a pick leaves the price to the lines below it", () => {
+  assert.equal(pickReason("Verified on Agon, not scored yet, 0.05 USDC"), "Verified on Agon, not scored yet");
+  assert.equal(pickReason("Verified on Agon, score 82, lowest price for this task"), "Verified on Agon, score 82, lowest price for this task");
+  assert.equal(pickReason("Not rated by Agon, from Acme, Inc on Circle, 1.20 USDC"), "Not rated by Agon, from Acme, Inc on Circle");
+});
