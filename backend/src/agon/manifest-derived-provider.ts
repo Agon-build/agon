@@ -125,12 +125,13 @@ function scope(provider: ListedPlaygroundProvider): string {
 
 /// Certifies an agent on the same code-scored test Agon's own checks give it. A Verification agent
 /// that declares `market` or `markets` gets market rules or settlement alerts, not manifest anchor,
-/// which it was never built to answer; a Research agent gets the live chain fact. The execution
+/// which it was never built to answer; a Research agent gets the live chain fact; a General agent
+/// that takes `offers` gets quote totals, and any other General agent has no test. The execution
 /// names the test that actually ran.
 async function runCodeTest(
   provider: ListedPlaygroundProvider,
   target: string,
-  which: { categoryId: "1"; category: "research"; family?: undefined } | { categoryId: "8"; category: "verification"; family: TestFamily },
+  which: { categoryId: "1"; category: "research"; family?: undefined } | { categoryId: "8"; category: "verification"; family: TestFamily } | { categoryId: "9"; category: "general"; family: TestFamily },
   ctx: { arcChainId: number; arcBlock: bigint },
   options: ManifestDerivedProviderOptions,
 ): Promise<PlaygroundProviderExecution> {
@@ -189,6 +190,11 @@ export function createManifestDerivedPlaygroundProviderRunner(
         const target = await safeEndpoint(declaredEndpoint(inspection.body, "challenge"), options);
         const family = input.task.id === "manifest-anchor" ? testFamilyFor({ categoryId: "8", manifestBody: inspection.body }) : undefined;
         if (family) return runCodeTest(input.provider, target, { categoryId: "8", category: "verification", family }, { arcChainId: 0, arcBlock: 0n }, options);
+        if (input.task.id === "quote-totals") {
+          const general = testFamilyFor({ categoryId: "9", manifestBody: inspection.body });
+          if (!general) throw new PlaygroundProviderError("no_test_for_service", "Agon has no test for what this service does.");
+          return runCodeTest(input.provider, target, { categoryId: "9", category: "general", family: general }, { arcChainId: 0, arcBlock: 0n }, options);
+        }
         // Research is scored against Arc as Agon reads it now, so it needs the chain reader.
         if (input.task.id === "arc-live-fact" && options.chain) {
           const ctx = { arcChainId: await options.chain.chainId(), arcBlock: await options.chain.blockNumber() };

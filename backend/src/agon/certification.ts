@@ -100,6 +100,9 @@ const CERTIFIABLE_TASKS: Readonly<Record<string, string>> = {
   research: "arc-live-fact",
   analysis: "evidence-under-pressure",
   verification: "manifest-anchor",
+  // General holds unrelated services: only one that takes `offers` is tested, and the worker
+  // stops the job of any other, so it stays Listed and is never failed for a test it was not built for.
+  general: "quote-totals",
 };
 
 function canonicalAddress(value: string, label: string): string {

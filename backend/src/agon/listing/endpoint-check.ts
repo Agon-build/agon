@@ -80,6 +80,8 @@ export async function runListingChecks(input: { endpoint: string; priceUSDC: str
   let certificationScore: number | null = null;
   if (CERTIFIED_AFTER_PUBLISHING.has(input.category)) {
     add("certification", "skipped", false, "Agon certifies this category after publishing, with its own check.");
+  } else if (input.category === "9") {
+    add("certification", "skipped", false, "Agon certifies agents that compare offers after publishing. Others list as Listed.");
   } else if (!CERTIFIABLE.has(input.category)) {
     add("certification", "skipped", false, "No automatic certification for this category yet. It lists as Listed.");
   } else if (!secure) {

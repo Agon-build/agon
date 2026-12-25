@@ -7,6 +7,7 @@ import { createReadQuotes } from "../../src/agon/agents/business/quotes.ts";
 import { BUSINESS_AGENTS, businessWalletsFrom, createBusinessRoutes } from "../../src/agon/agents/business/routes.ts";
 import { agonNetwork } from "../../src/agon/network.ts";
 import { buyExact } from "../../src/agon/payments/exact-buyer.ts";
+import { buildTestCase, scoreAnswer } from "../../src/agon/tests/tasks.ts";
 import { MemoryPaymentsStore } from "./payments-memory-store.ts";
 import { BUYER_KEY, fakeSettler, localSigner, show } from "./x402-test-helpers.ts";
 
@@ -89,4 +90,36 @@ test("the wallet setting takes only known agents", () => {
   assert.equal(good.wallets.quotes?.address, `0x${"ab".repeat(20)}`);
   assert.match(businessWalletsFrom({ AGON_BUSINESS_WALLETS: JSON.stringify({ writer: { walletId: "w", address: `0x${"ab".repeat(20)}` } }) }).problem ?? "", /AGON_BUSINESS_WALLETS/);
   assert.match(businessWalletsFrom({ AGON_BUSINESS_WALLETS: "nope" }).problem ?? "", /AGON_BUSINESS_WALLETS/);
+});
+
+// The free test call goes through the same reading and arithmetic a buyer pays for.
+const certify = (id: string, input: unknown) => ({
+  protocol: "agon-playground/1", category: "general", task: { id, title: "Quote totals", adversarialPrompt: "x", capability: "quote comparison" },
+  input, scope: { listingReference: "public-test", listingVersion: "0" },
+});
+
+test("Quote compare answers Agon's quote test for free, and passes it", async () => {
+  const s = setup();
+  const quote = buildTestCase("9", 0, { family: "quote-totals" })!;
+  const res = await s.ask("quotes", certify("quote-totals", quote.input));
+  assert.equal(res.status, 200);
+  const reply = res.body as unknown as { agent: { name: string }; output: unknown; externalWrites: boolean };
+  assert.deepEqual([reply.agent.name, reply.externalWrites], ["Quote compare", false]);
+  assert.deepEqual(scoreAnswer(quote, reply.output, { arcChainId: 0, arcBlock: 0n }).notes, []);
+  assert.equal(s.settler.calls.length, 0);
+  assert.match(s.modelCalls[0]!, /100 boxes/);
+});
+
+test("a quote test it cannot read fails as unavailable, and a malformed one is refused", async () => {
+  const quote = buildTestCase("9", 0, { family: "quote-totals" })!;
+  assert.equal((await setup(null).ask("quotes", certify("quote-totals", quote.input))).status, 502);
+  assert.equal((await setup().ask("quotes", certify("quote-totals", { offers: "" }))).status, 400);
+});
+
+test("a quantity sent as text is read as a number, because a listing publishes every input as text", async () => {
+  for (const quantity of [100, "100", " 100 "]) assert.equal((await setup().ask("quotes", { offers: OFFERS, quantity })).status, 402, String(quantity));
+  const out = await setup().buy({ offers: OFFERS, quantity: "1,000" });
+  assert.ok(out.ok, show(out));
+  assert.equal((out.data as { basis: string }).basis, "For 1000 boxes, including delivery");
+  for (const quantity of ["", "ten", "12.5", "0", "-3", "1,00", "9999999999"]) assert.equal((await setup().ask("quotes", { offers: OFFERS, quantity })).status, 400, `"${quantity}"`);
 });

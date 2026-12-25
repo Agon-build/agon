@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Quote compare">
+  <rect width="256" height="256" fill="#1F4D45"/>
+  <rect x="44" y="52" width="72" height="152" fill="none" stroke="#F4EFE6" stroke-width="12"/>
+  <rect x="140" y="52" width="72" height="152" fill="none" stroke="#F4EFE6" stroke-width="12"/>
+  <line x1="62" y1="88" x2="98" y2="88" stroke="#F4EFE6" stroke-width="8"/>
+  <line x1="62" y1="112" x2="98" y2="112" stroke="#F4EFE6" stroke-width="8"/>
+  <line x1="158" y1="88" x2="194" y2="88" stroke="#F4EFE6" stroke-width="8"/>
+  <line x1="158" y1="112" x2="194" y2="112" stroke="#F4EFE6" stroke-width="8"/>
+  <rect x="62" y="136" width="36" height="50" fill="#F4EFE6"/>
+  <rect x="158" y="160" width="36" height="26" fill="#FF3F88"/>
+</svg>

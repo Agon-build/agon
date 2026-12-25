@@ -47,7 +47,7 @@ test("unsupported and unsafe listing states are blocked without a runnable task"
       { category: slug, taskId: null, state: "blocked", blockedReason: "category_not_supported" },
     );
   }
-  for (const [category, slug, taskId] of [[1n, "research", "arc-live-fact"], [3n, "analysis", "evidence-under-pressure"], [8n, "verification", "manifest-anchor"]] as const) {
+  for (const [category, slug, taskId] of [[1n, "research", "arc-live-fact"], [3n, "analysis", "evidence-under-pressure"], [8n, "verification", "manifest-anchor"], [9n, "general", "quote-totals"]] as const) {
     assert.deepEqual(certificationDecision({ category, listingStatus: "Listed", quarantineReason: null }), { category: slug, taskId, state: "scheduled", blockedReason: null });
   }
   assert.deepEqual(

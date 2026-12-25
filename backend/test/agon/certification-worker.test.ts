@@ -516,3 +516,26 @@ test("a first approval never asks to lift a suspension", async () => {
   });
   assert.deepEqual(asked, [false]);
 });
+
+test("a General agent with no test of its own is left untested: nothing fails, nothing is suspended, no alert", async () => {
+  const repository = new FakeCertificationRepository(job({ category: "general", taskId: "quote-totals" }));
+  const alerts: unknown[] = [];
+  const run = () => runAgonCertificationOnce({
+    repository,
+    playgroundStore: new InMemoryPlaygroundRunStore(),
+    providerRunner: { ...runner(), run: async () => { throw new PlaygroundProviderError("no_test_for_service", "This service has no test."); } },
+    alert: async (input) => { alerts.push(input); },
+    now: () => NOW,
+  });
+  assert.equal(await run(), "completed");
+  assert.deepEqual(repository.retired, ["category_not_supported"]);
+  assert.deepEqual([repository.failed, repository.checks, alerts], [null, [], []]);
+  assert.equal(await run(), "idle", "it is not tried again");
+});
+
+test("a General agent that passes its test is approved like any other", async () => {
+  const repository = new FakeCertificationRepository(job({ category: "general", taskId: "quote-totals" }));
+  assert.equal(await runAgonCertificationOnce({ repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: runner(), now: () => NOW }), "completed");
+  assert.equal(repository.checks[0]?.passed, true);
+  assert.equal(repository.current?.verificationAction, "approve");
+});

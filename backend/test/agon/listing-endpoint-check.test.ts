@@ -75,7 +75,9 @@ test("certification is shown but never required, and only Analysis can be certif
     assert.equal(detail(after, "certification"), "Agon certifies this category after publishing, with its own check.");
   }
   // Categories with no automatic certification say so plainly, and no longer mention Analysis.
-  for (const category of ["5", "7", "9"]) {
+  const general = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", "9");
+  assert.equal(detail(general, "certification"), "Agon certifies agents that compare offers after publishing. Others list as Listed.");
+  for (const category of ["5", "7"]) {
     const none = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", category);
     assert.equal(status(none).certification, "skipped");
     assert.equal(detail(none, "certification"), "No automatic certification for this category yet. It lists as Listed.");

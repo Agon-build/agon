@@ -123,6 +123,7 @@ function assertCertificationJob(job: AgonCertificationJob): asserts job is AgonC
     execution: "transaction-safety",
     development: "selector-guard",
     verification: "manifest-anchor",
+    general: "quote-totals",
   };
   if (supported[job.category] !== job.taskId) {
     throw new PlaygroundProviderError("provider_task_unsupported", "This certification task is not available.");
@@ -343,6 +344,12 @@ export async function runAgonCertificationOnce(options: CertificationWorkerOptio
       return "completed";
     }
     const errorCode = error instanceof PlaygroundProviderError ? error.code : "certification_worker_error";
+    // Agon has no test for what this service does. That is not a failure of the agent, so its job
+    // stops here and it stays Listed; a new listing version gets a new job.
+    if (errorCode === "no_test_for_service" && options.repository.retireAgonCertification) {
+      await options.repository.retireAgonCertification(job.jobId, "category_not_supported");
+      return "completed";
+    }
     if (errorCode === "certification_worker_error") {
       console.warn(`[agon-certification] ${job.listingReference} v${job.listingVersion} failed: ${error instanceof Error ? error.message.slice(0, 300) : String(error)}`);
     }

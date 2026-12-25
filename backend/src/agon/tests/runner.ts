@@ -18,7 +18,7 @@ export type TestRunOutcome = {
 
 export type TestRunDeps = { fetch: typeof fetch; assertPublic(url: string): Promise<URL>; now?: () => number };
 
-const CATEGORY_SLUGS: Record<string, string> = { "1": "research", "3": "analysis", "5": "execution", "7": "development", "8": "verification" };
+const CATEGORY_SLUGS: Record<string, string> = { "1": "research", "3": "analysis", "5": "execution", "7": "development", "8": "verification", "9": "general" };
 
 /// Sends the category's public test to an agent's test endpoint and scores the answer by code.
 /// Anything other than a valid reply is a failed run scored 0. Null for categories without a test.

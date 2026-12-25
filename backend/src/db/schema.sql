@@ -1549,6 +1549,11 @@ create index if not exists agon_playground_runs_actor_idx
 create index if not exists agon_playground_runs_state_idx
   on agon_playground_runs(state, created_at desc);
 
+-- 2026-12-25: General agents that compare offers have a test of their own.
+alter table agon_playground_runs drop constraint if exists agon_playground_runs_category_check;
+alter table agon_playground_runs add constraint agon_playground_runs_category_check
+  check (category in ('development', 'research', 'analysis', 'verification', 'execution', 'general'));
+
 -- One hidden, idempotent certification job is scheduled for each immutable
 -- listed service version. A worker may call the allowlisted provider and save
 -- the resulting Playground evidence, but this table never authorizes Arena

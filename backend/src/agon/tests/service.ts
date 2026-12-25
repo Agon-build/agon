@@ -94,7 +94,9 @@ export function createTestService(deps: {
     const listing = await deps.getListing(listingReference);
     if (!listing) return { code: "not_found" };
     if (!listing.listed) return { code: "not_listed" };
-    if (!buildTestCase(listing.categoryId, 0)) return { code: "no_test_for_category" };
+    // Without its service file Agon cannot tell which test a General agent takes; the run then reports the file as unavailable.
+    const unread = listing.categoryId === "9" && !listing.manifestBody;
+    if (!unread && !buildTestCase(listing.categoryId, 0, { family: testFamilyFor(listing) })) return { code: "no_test_for_category" };
     return listing;
   }
 

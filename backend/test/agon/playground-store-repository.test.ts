@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 
 import { runPlaygroundTask } from "../../src/agon/playground.ts";
 import { PostgresPlaygroundRunStore } from "../../src/agon/playground-store.ts";
@@ -69,4 +70,21 @@ test("closes a stale running row before replaying it", async () => {
   assert.equal(retry.replayed, true);
   assert.equal(retry.run.state, "failed");
   assert.equal(retry.run.errorCode, "worker_timeout");
+});
+
+test("a database made before the General test accepts its runs after the schema is applied again", async () => {
+  const run = (key: string) => runPlaygroundTask({ category: "general", taskId: "quote-totals", input: {} }, {
+    actorAddress: `0x${"ee".repeat(20)}`, idempotencyKey: key, store,
+    execute: async () => ({ agent: { id: "a", name: "Quote compare", version: "1", capabilities: [] }, output: {}, passed: true, score: 100, chainId: null, blockNumber: null, providerHost: "agent.example" }),
+  });
+  await database.pool.query("alter table agon_playground_runs drop constraint agon_playground_runs_category_check");
+  await database.pool.query("alter table agon_playground_runs add constraint agon_playground_runs_category_check check (category in ('development', 'research', 'analysis', 'verification', 'execution'))");
+  await assert.rejects(run("general-before-1"), /agon_playground_runs_category_check/);
+  await database.pool.query(await readFile(new URL("../../src/db/schema.sql", import.meta.url), "utf8"));
+  assert.equal((await run("general-after-1")).score, 100);
+  await assert.rejects(database.pool.query("update agon_playground_runs set category = 'other'"), /agon_playground_runs_category_check/);
+});
+
+test("Agon's own agent does not pretend to run the quote test", async () => {
+  await assert.rejects(runPlaygroundTask({ category: "general", taskId: "quote-totals" }), (e: { code?: string }) => e.code === "task_not_found");
 });

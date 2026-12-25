@@ -132,3 +132,18 @@ test("a Verification agent that takes markets is tested on settlement alerts", a
   await service.runAgonCheck("5042002:0xreg:8");
   assert.equal(calls.at(-1)!.family, "settlement-alerts");
 });
+
+test("a General agent is tested only when it takes offers; any other is refused, and an unread service file blames no one", async () => {
+  const { service, calls, store } = setup();
+  const general = (n: string, manifestBody: unknown) => { listings[`5042002:0xreg:${n}`] = { agentId: n, categoryId: "9", listed: true, listingReference: `5042002:0xreg:${n}`, manifestBody }; };
+  const takes = (name: string) => ({ ...manifest, invocation: { requestSchema: { type: "object", properties: { [name]: { type: "string" } } } } });
+  general("90", takes("offers"));
+  general("91", takes("text"));
+  general("92", null);
+  assert.ok((await service.runAgonCheck("5042002:0xreg:90")).ok);
+  assert.deepEqual(calls.map((c) => c.family), ["quote-totals"]);
+  assert.deepEqual(await service.runPublic(RUNNER, "5042002:0xreg:91"), { ok: false, code: "no_test_for_category" });
+  assert.deepEqual(await service.runPublic(RUNNER, "5042002:0xreg:92"), { ok: false, code: "unavailable" });
+  assert.equal(calls.length, 1);
+  assert.equal(store.rows.length, 1);
+});

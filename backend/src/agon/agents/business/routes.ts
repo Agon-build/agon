@@ -28,7 +28,11 @@ export type BusinessSeller = { payTo: Address; settle: ExactSettler };
 const quotesBody = z.object({
   offers: z.string().trim().min(20).max(4000),
   currency: z.string().trim().regex(/^[A-Za-z]{3}$/).optional(),
-  quantity: z.number().int().positive().max(1_000_000_000).optional(),
+  // A listing publishes every input as text, so a buyer's "1,000" means the number.
+  quantity: z.preprocess(
+    (v) => (typeof v === "string" && /^(\d+|\d{1,3}(,\d{3})+)$/.test(v.trim()) ? Number(v.replace(/,/g, "")) : v),
+    z.number().int().positive().max(1_000_000_000).optional(),
+  ),
 }).strict();
 const HOW_TO_ASK = "Send {\"offers\": \"<two or more offers, as written>\", \"currency\": \"NGN\" (optional), \"quantity\": 100 (optional)}.";
 
@@ -98,6 +102,12 @@ export function createBusinessRoutes(deps: {
     return { ok: true, body: { agent: BUSINESS_AGENTS.quotes.name, ...compared.value, answeredAt: now().toISOString() } };
   };
 
+  // Agon's quote test runs the same reading and arithmetic a buyer pays for.
+  const quoteTotals = async (input: unknown) => {
+    const answer = await solve(input);
+    return answer.ok ? answer.body : null;
+  };
+
   const refusal = (code: string) => {
     if (code === "invalid_request") return { status: 400 as const, json: { error: code, message: HOW_TO_ASK } };
     if (code === "source_unavailable") return { status: 503 as const, json: { error: code, message: "The offers could not be read just now. Try again in a minute. Nothing was charged." } };
@@ -109,7 +119,7 @@ export function createBusinessRoutes(deps: {
     const found = sellerFor(c.req.param("key"));
     if (!found) return c.json({ error: "not_for_sale" }, 404);
     const raw = await c.req.raw.clone().json().catch(() => null);
-    const check = await answerListingCheck(c, raw, { agent: { name: BUSINESS_AGENTS[found.key].name, capabilities: ["business", "analysis"] }, model: BUSINESS_MODEL, callModel: deps.callModel, gate: gateFor(found.key) });
+    const check = await answerListingCheck(c, raw, { agent: { name: BUSINESS_AGENTS[found.key].name, capabilities: ["business", "analysis"] }, model: BUSINESS_MODEL, callModel: deps.callModel, gate: gateFor(found.key), quoteTotals });
     if (check === "preflight") return next();
     if (check) return check;
     if (!quotesBody.safeParse(raw).success) return c.json({ error: "invalid_request", message: HOW_TO_ASK }, 400);

@@ -290,3 +290,32 @@ test("without a chain reader the Research task stays unavailable, and no call is
   await assert.rejects(runner.run({ provider: researchProvider(), task: liveFactTask, taskInput: {} }), /not available for the selected task/);
   assert.deepEqual(seen, []);
 });
+
+const quoteTask = { id: "quote-totals", category: "general" as const, title: "Quote totals", adversarialPrompt: "x", capability: "quote comparison" };
+function generalManifest(input: string) {
+  return { ...manifest, service: { ...manifest.service, category: "general" }, invocation: { ...manifest.invocation, requestSchema: { type: "object", properties: { [input]: { type: "string", description: "What to send" } }, required: [input] } } };
+}
+const generalProvider = (input: string) => ({ ...baseProvider, manifestUri: manifestUrl, manifestHash: canonicalManifestHash(generalManifest(input)) });
+const fetchForGeneral = (input: string, output: Record<string, unknown>, seen: string[] = []) => async (url: RequestInfo | URL, init?: RequestInit) => {
+  const request = new Request(url, init);
+  if (request.method === "GET") return Response.json(generalManifest(input));
+  const body = await request.json() as { category: string; task: { id: string } };
+  seen.push(`${body.category}:${body.task.id}`);
+  return Response.json({ protocol: "agon-playground/1", agent: { name: "Quote compare", version: "1", capabilities: ["business"] }, output, externalWrites: false });
+};
+
+test("automatic certification tests a General agent that takes offers on quote totals", async () => {
+  const seen: string[] = [];
+  const runner = createManifestDerivedPlaygroundProviderRunner({ fetch: fetchForGeneral("offers", { offers: [], cheapest: [], difference: null }, seen), resolve: async () => ["93.184.216.34"] });
+  const result = await runner.run({ provider: generalProvider("offers"), task: quoteTask, taskInput: {} });
+  assert.deepEqual(seen, ["general:quote-totals"]);
+  assert.deepEqual([result.task?.id, result.task?.category, result.passed, result.chainId], ["quote-totals", "general", false, null]);
+  assert.ok((result.input as { offers: string }).offers.length > 0);
+});
+
+test("a General agent that takes anything else has no test, and is not called", async () => {
+  const seen: string[] = [];
+  const runner = createManifestDerivedPlaygroundProviderRunner({ fetch: fetchForGeneral("text", {}, seen), resolve: async () => ["93.184.216.34"] });
+  await assert.rejects(runner.run({ provider: generalProvider("text"), task: quoteTask, taskInput: {} }), (e: { code?: string }) => e.code === "no_test_for_service");
+  assert.deepEqual(seen, []);
+});

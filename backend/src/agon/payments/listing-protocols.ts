@@ -61,6 +61,17 @@ const trueNumbersBody = z.object({
   input: z.object({ question: z.string().min(1).max(500), side: z.enum(["buy", "sell"]), sizeUsd: z.number().positive().max(1_000_000), book: z.object({ asset_id: z.string().min(1).max(100), bids: bookLevels, asks: bookLevels }) }),
   scope: z.object({ listingReference: z.string().max(200), listingVersion: z.string().max(20) }),
 });
+/// The Playground's quote-totals test (tests/tasks.ts): offers as a buyer would send them.
+export const QUOTE_TOTALS_TASK_ID = "quote-totals";
+const quoteTotalsBody = z.object({
+  protocol: z.literal(CERTIFICATION_PROTOCOL),
+  category: z.string().max(40),
+  task: z.object({ id: z.literal(QUOTE_TOTALS_TASK_ID), title: z.string().max(200), adversarialPrompt: z.string().max(1000), capability: z.string().max(200) }),
+  input: z.object({ offers: z.string().min(1).max(4000), currency: z.string().max(3).optional(), quantity: z.number().int().positive().max(1_000_000_000).optional() }),
+  scope: z.object({ listingReference: z.string().max(200), listingVersion: z.string().max(20) }),
+});
+/// How a quote-comparing agent answers it: its own comparison, or null when it could not make one.
+export type QuoteTotalsAnswerer = (task: z.infer<typeof quoteTotalsBody>["input"]) => Promise<Record<string, unknown> | null>;
 export type TrueNumbersTask = z.infer<typeof trueNumbersBody>["input"];
 /// How a market-check agent answers the true-numbers test: what the order would really get, or null when it could not say.
 export type TrueNumbersAnswerer = (task: TrueNumbersTask) => Promise<Record<string, unknown> | null>;
@@ -130,13 +141,20 @@ function firstJsonObject(text: string): unknown {
 /// agents with their model, deterministic agents with their rules. The only
 /// fixed fields are the ones that are true by construction: these endpoints
 /// never write anywhere.
-export async function certificationReply(input: { agent: { name: string; capabilities: string[] }; body: unknown; marketRules?: MarketRulesAnswerer; settlementAlerts?: SettlementAlertsAnswerer; trueNumbers?: TrueNumbersAnswerer; liveFact?: LiveFactAnswerer } & CertificationAnswerer): Promise<{ status: 200; json: CertificationReply } | { status: 400 | 502; json: { error: string } }> {
+export async function certificationReply(input: { agent: { name: string; capabilities: string[] }; body: unknown; marketRules?: MarketRulesAnswerer; settlementAlerts?: SettlementAlertsAnswerer; trueNumbers?: TrueNumbersAnswerer; liveFact?: LiveFactAnswerer; quoteTotals?: QuoteTotalsAnswerer } & CertificationAnswerer): Promise<{ status: 200; json: CertificationReply } | { status: 400 | 502; json: { error: string } }> {
   const factTask = liveFactBody.safeParse(input.body);
   // Only an agent that reads the chain itself answers this from a reading; for any other agent the request is refused below, as before.
   if (factTask.success && input.liveFact) {
     const fact = await input.liveFact().catch(() => null);
     if (!fact) return { status: 502, json: { error: "chain_unavailable" } };
     return { status: 200, json: { protocol: CERTIFICATION_PROTOCOL, agent: { name: input.agent.name, version: "1", capabilities: input.agent.capabilities }, output: { ...fact, writesPerformed: false }, externalWrites: false } };
+  }
+  const quotesTask = quoteTotalsBody.safeParse(input.body);
+  if (quotesTask.success) {
+    if (!input.quoteTotals) return { status: 400, json: { error: "invalid_certification_request" } };
+    const compared = await input.quoteTotals(quotesTask.data.input).catch(() => null);
+    if (!compared) return { status: 502, json: { error: "quotes_unavailable" } };
+    return { status: 200, json: { protocol: CERTIFICATION_PROTOCOL, agent: { name: input.agent.name, version: "1", capabilities: input.agent.capabilities }, output: { ...compared, writesPerformed: false }, externalWrites: false } };
   }
   const numbersTask = trueNumbersBody.safeParse(input.body);
   if (numbersTask.success) {
@@ -207,7 +225,7 @@ const carriesPayment = (c: Context) => Boolean(c.req.header("PAYMENT-SIGNATURE")
 export async function answerListingCheck(
   c: Context,
   raw: unknown,
-  certify: ({ agent: { name: string; capabilities: string[] }; gate?: (c: Context) => boolean; marketRules?: MarketRulesAnswerer; settlementAlerts?: SettlementAlertsAnswerer; trueNumbers?: TrueNumbersAnswerer; liveFact?: LiveFactAnswerer } & CertificationAnswerer) | null,
+  certify: ({ agent: { name: string; capabilities: string[] }; gate?: (c: Context) => boolean; marketRules?: MarketRulesAnswerer; settlementAlerts?: SettlementAlertsAnswerer; trueNumbers?: TrueNumbersAnswerer; liveFact?: LiveFactAnswerer; quoteTotals?: QuoteTotalsAnswerer } & CertificationAnswerer) | null,
 ): Promise<Response | "preflight" | null> {
   const kind = listingProtocolKind(raw);
   if (kind === "service") return null;
