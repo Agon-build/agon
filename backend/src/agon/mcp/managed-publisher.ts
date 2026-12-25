@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { decodeEventLog, encodeFunctionData, parseAbi, type Transaction, type TransactionReceipt } from "viem";
 import type { ProviderDraftInput } from "./contract.ts";
+import { certifiedAfterPublishing } from "./listing-inputs.ts";
 import type { ProviderDraftStore } from "./provider-draft-store.ts";
 import type { createMcpAccessAdapter } from "./adapter.ts";
 import { publisherKey, type ManagedPublisherRecord, type ManagedPublisherState, type ManagedPublisherStore, type PinnedFee } from "./managed-publisher-store.ts";
@@ -160,6 +161,12 @@ export function createManagedPublisher(options: {
     };
   }
 
+  /// A published listing waits for Agon's checks only when Agon has a test for it.
+  async function published(record: ManagedPublisherRecord, txHash: Hash | null = null): Promise<ManagedPublisherResult> {
+    const source = await options.draftStore.get(record.actor, record.draftId);
+    return view(record, "published", source && certifiedAfterPublishing(source.draft) ? "wait_for_automatic_certification" : "none", txHash);
+  }
+
   async function submit(record: ManagedPublisherRecord, action: "register" | "publish", to: Address, data: Hash): Promise<ManagedPublisherRecord | ManagedPublisherResult> {
     const state = record.state;
     if (!state.walletAddress || !state.walletId) throw new Error("Publisher wallet is not ready");
@@ -249,7 +256,7 @@ export function createManagedPublisher(options: {
   async function advanceOnce(actor: string, draftId: string): Promise<ManagedPublisherResult> {
     let record = await getRecord(actor, draftId);
     const state = record.state;
-    if (state.reference) return view(record, "published", "wait_for_automatic_certification", state.publishTxHash);
+    if (state.reference) return published(record, state.publishTxHash);
     if (!state.walletAddress || !state.walletId) return view(record, "needs_attention", "setup_managed_publisher");
     if (!state.approvedAt) return view(record, "review_terms", "approve_managed_listing");
     const [identityCode, serviceCode, writerReady] = await Promise.all([
@@ -287,7 +294,7 @@ export function createManagedPublisher(options: {
       const found = await options.recoverPublished(record.state.walletAddress!, record.state.agentId!);
       if (found) {
         record = await save(record, { ...record.state, reference: found.reference, publishTxHash: found.txHash });
-        return view(record, "published", "wait_for_automatic_certification", found.txHash);
+        return published(record, found.txHash);
       }
     }
 
@@ -338,10 +345,10 @@ export function createManagedPublisher(options: {
   async function finishPublish(record: ManagedPublisherRecord, draftId: string, data: Hash): Promise<ManagedPublisherResult> {
     const confirmed = await confirmedTransaction(record, record.state.publishTxId!, options.serviceRegistry, data);
     if ("status" in confirmed) return confirmed;
-    const published = await options.access.confirmListing(record.state.walletAddress!, { draftId, operationId: record.state.operationId, txHash: confirmed.hash });
-    if (!published.ok || published.value.status !== "published" || !published.value.reference) throw new Error(published.ok ? "Publication receipt did not reconcile" : published.message);
-    record = await save(record, { ...record.state, publishTxHash: confirmed.hash, reference: published.value.reference });
-    return view(record, "published", "wait_for_automatic_certification", confirmed.hash);
+    const confirmation = await options.access.confirmListing(record.state.walletAddress!, { draftId, operationId: record.state.operationId, txHash: confirmed.hash });
+    if (!confirmation.ok || confirmation.value.status !== "published" || !confirmation.value.reference) throw new Error(confirmation.ok ? "Publication receipt did not reconcile" : confirmation.message);
+    record = await save(record, { ...record.state, publishTxHash: confirmed.hash, reference: confirmation.value.reference });
+    return published(record, confirmed.hash);
   }
 
   // One advance per draft at a time: overlapping runs once prepared two publications and lost one.
@@ -414,10 +421,10 @@ export function createManagedPublisher(options: {
     },
     async status(actor: string, draftId: string): Promise<ManagedPublisherResult> {
       const record = await getRecord(actor, draftId);
+      if (record.state.reference) return published(record);
       return view(record, phase(record),
-        record.state.reference ? "wait_for_automatic_certification"
-          : !record.state.walletAddress ? "setup_managed_publisher"
-            : !record.state.approvedAt ? "approve_managed_listing" : "continue_managed_listing");
+        !record.state.walletAddress ? "setup_managed_publisher"
+          : !record.state.approvedAt ? "approve_managed_listing" : "continue_managed_listing");
     },
     advance(actor: string, draftId: string): Promise<ManagedPublisherResult> {
       return serialized(`${actor.toLowerCase()}|${draftId}`, () => advanceOnce(actor, draftId));

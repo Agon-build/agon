@@ -60,14 +60,17 @@ test("each failure says what to fix", async () => {
   assert.match(detail(timeout, "asks_for_payment"), /15 seconds|redirect/);
 });
 
-test("certification is shown but never required, and only Analysis can be certified today", async () => {
+test("certification is shown but never required, and the draft check can run it only for Analysis", async () => {
   const failing = await run(deps({ certify: async () => ({ passed: false, score: 40 }) }));
   assert.equal(status(failing).certification, "failed");
   assert.equal(failing.requiredPassed, true);
   assert.equal(failing.certificationScore, 40);
+  // A listing in a certified category that keeps failing is paused, so the check must not call that fine.
+  assert.equal(detail(failing, "certification"), "Scored 40 of 100; 80 is needed. Fix it first: after publishing, three failed checks in a row pause the listing.");
   const thrown = await run(deps({ certify: async () => { throw new Error("down"); } }));
   assert.equal(status(thrown).certification, "failed");
   assert.equal(thrown.certificationScore, null);
+  assert.match(detail(thrown, "certification"), /three failed checks in a row pause the listing/);
   // Research and Verification are certified after publishing, on their own task; the draft check cannot run it.
   for (const category of ["1", "8"]) {
     const after = await run(deps({ certify: async () => { throw new Error("should not be called"); } }), "0.22", category);

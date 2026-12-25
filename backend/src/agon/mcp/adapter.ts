@@ -1,11 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { AgonListingView, ListingPage, SubmittedOperation, X402ApprovalRequest, X402CallIntentRequest, X402CallIntentView, X402SettlementReadinessView } from "../http/api-types.ts";
 import { authorizeHireInput, compileListingInput, confirmListingInput, confirmPauseInput, pauseListingInput, previewHireInput, providerDraftInput, providerMutationResult, publishListingInput, publishListingVersionInput, serviceReference, serviceSearchInput, serviceTerms, type ProviderDraftInput, type ServiceReference } from "./contract.ts";
+import { certifiedAfterPublishing } from "./listing-inputs.ts";
 import { compileProviderManifest } from "./provider-manifest.ts";
 import { createMemoryProviderDraftStore, type ProviderDraftStore, type ProviderPublicationEvidence } from "./provider-draft-store.ts";
 import { createMemoryMcpHireStore, reviewedTermsDigest, type McpHireStore } from "./hire-store.ts";
 import { HostedManifestError, type HostedManifestStore } from "../hosted-manifest-store.ts";
 import type { ListingChecker } from "../listing/checker.ts";
+
+/// What is left once a listing is published: Agon's own checks, or nothing where it has none for the agent.
+const afterPublishing = (draft: ProviderDraftInput) => certifiedAfterPublishing(draft) ? "wait_for_listing_checks" : "none";
 
 export type McpResult<T> = { ok: true; value: T } | { ok: false; code: string; message: string };
 
@@ -270,7 +274,7 @@ export function createMcpAccessAdapter(service: McpCatalogService, options: { pr
         if (stored.txHash.toLowerCase() !== parsed.data.txHash.toLowerCase()) {
           return { ok: false, code: "operation_mismatch", message: "The transaction hash does not match the confirmed publication." };
         }
-        return { ok: true, value: providerMutationResult.parse({ status: "published", nextAction: "wait_for_listing_checks", draftId: parsed.data.draftId, operationId: stored.operationId, reference: stored.reference, evidence: { txHash: stored.txHash, blockNumber: stored.blockNumber, logIndex: stored.logIndex } }) };
+        return { ok: true, value: providerMutationResult.parse({ status: "published", nextAction: afterPublishing(stored.draft), draftId: parsed.data.draftId, operationId: stored.operationId, reference: stored.reference, evidence: { txHash: stored.txHash, blockNumber: stored.blockNumber, logIndex: stored.logIndex } }) };
       }
       if (!service.confirmOperation) return { ok: false, code: "execution_not_ready", message: "Publication confirmation is not configured." };
       const result = await service.confirmOperation(actor, parsed.data.operationId, parsed.data.txHash as `0x${string}`);
@@ -282,14 +286,14 @@ export function createMcpAccessAdapter(service: McpCatalogService, options: { pr
         logIndex: result.value.proof.logIndex,
       };
       await providerDraftStore.markConfirmed(actor, parsed.data.draftId, result.value.resultReference ?? undefined, evidence);
-      return { ok: true, value: providerMutationResult.parse({ status: "published", nextAction: "wait_for_listing_checks", draftId: parsed.data.draftId, operationId: result.value.operationId, reference: result.value.resultReference ?? undefined, evidence }) };
+      return { ok: true, value: providerMutationResult.parse({ status: "published", nextAction: afterPublishing(stored.draft), draftId: parsed.data.draftId, operationId: result.value.operationId, reference: result.value.resultReference ?? undefined, evidence }) };
     },
 
     async getListingPublication(actor: string, draftId: string): Promise<McpResult<import("./contract.ts").ProviderMutationResult>> {
       const stored = await providerDraftStore.get(actor, draftId);
       if (!stored) return { ok: false, code: "draft_not_found", message: "The provider draft is not available for this account." };
       const nextAction = stored.state === "confirmed"
-        ? "wait_for_listing_checks"
+        ? afterPublishing(stored.draft)
         : stored.state === "prepared"
           ? "review_and_sign_publication"
           : stored.state === "compiled"

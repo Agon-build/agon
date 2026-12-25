@@ -135,6 +135,7 @@ historical production review above.
 | Capability | Status | Evidence |
 | --- | --- | --- |
 | List over MCP with the managed publisher | Live | 2026-10-17: Scout listed by a teammate from Codex, now Verified (listing 5) |
+| MCP says how listing works today: the live check first, both publishing paths, which categories become Verified | Built, not deployed | Built 2026-12-26. The server sends the steps when a client connects, and `start_listing` names the certified categories from `certification.ts`. Before, it said only Analysis could be certified, and the skill left out `check_listing`, without which approval is refused. A failed certification test in `check_listing` now says three failed checks in a row pause the listing. After deploy: connect a coding agent and read the server instructions and tool text |
 | List from the browser | Built | Not exercised 2026-10-18 |
 | MCP sign-in from Claude Code, Codex or Cursor | Live (2026-10-18 reconnect; check refresh) | Owner connected 2026-10-17; on 2026-10-18 the session asked to sign in again. Reuse detection ruled out 2026-10-18: the Claude Code connection was never revoked and refreshed 5 times. Cause unknown; next step is logging the refresh failure reason |
 | Built by Agon label | Live | 2026-10-18: `firstParty` true for listings 1 to 4. 2026-10-19: Drift (6) and Scout (5) read false, so they show as Independent agent until `AGON_FIRST_PARTY_AGENTS` lists them |

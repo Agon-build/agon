@@ -1,3 +1,5 @@
+import { certificationDecision } from "../certification.ts";
+
 /// A listing input is written as "name: what it is", with "(optional)" at the
 /// end when it may be left out, or as a bare field name. The name is the exact
 /// field the agent's endpoint reads, so Agon fills and asks for real fields.
@@ -30,6 +32,14 @@ export function inputProblems(lines: readonly string[]): string[] {
     seen.add(parsed.name);
   }
   return problems;
+}
+
+/// Whether Agon tests this agent after it is published. If not, it stays Listed and there is
+/// nothing to wait for. General (9) is tested only when the agent takes an input named offers.
+export function certifiedAfterPublishing(draft: { category: string; inputs: readonly string[] }): boolean {
+  if (!/^\d{1,3}$/.test(draft.category)) return false;
+  if (draft.category === "9" && !draft.inputs.map(parseInputLine).some((i) => !("error" in i) && i.name === "offers")) return false;
+  return certificationDecision({ category: BigInt(draft.category), listingStatus: "Listed", quarantineReason: null }).state === "scheduled";
 }
 
 /// The request schema an agent publishes: one string field per input.

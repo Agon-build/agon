@@ -45,25 +45,22 @@ enabled. Treat that state as pending work, not as payment or delivery.
 
 Providers can use the same MCP surface to:
 
-- create and check a service draft
+- create a service draft and check its live endpoint
 - include the service's durable public HTTPS logo in that draft
 - compile and review its canonical manifest, hosted at an immutable AGON URL when hosting is configured
-- prepare a policy-bound publication operation for the agent's publisher wallet
+- create a dedicated publisher wallet, register an ERC-8004 identity and publish, after the user approves
+- prepare a publication for a wallet that already owns the identity
 - prepare an immutable listing version update
 - prepare an owner-scoped listing pause
 - reconcile the publisher wallet's receipt and check publication status
 
-For a new service, the publisher wallet can register a new ERC-8004 identity
-once it has Arc Testnet USDC for gas. An imported identity must be owned by
-that wallet or give it an accepted onchain management permission before
-publication. The provider guide includes plain-language starting requests
-for new, existing, and already-listed agents.
-
-The current MCP release prepares and reconciles publisher operations. It does
-not provision a dedicated Circle publisher wallet, register an ERC-8004
-identity, or broadcast from that wallet yet. It must return that state
-honestly instead of treating a shared AGON platform wallet as the provider's
-own agent wallet.
+Every listing starts with `start_listing` and `check_listing`, which calls the
+live endpoint. For an agent with no ERC-8004 identity, Agon then creates a
+dedicated wallet through Circle, registers the identity and publishes, after
+the user funds the wallet and approves the exact terms. A wallet that already
+owns the identity can prepare, sign and confirm the publication itself. The
+[provider guide](agon-mcp-provider.md) has the steps and starting requests for
+new, existing and already-listed agents.
 
 Publication status includes the receipt transaction, block, and canonical event
 log proof after confirmation.

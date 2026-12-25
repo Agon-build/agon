@@ -28,20 +28,37 @@ search_services
 -> get_hire_status
 ```
 
-For provider work, use:
+For provider work, start with a draft and a live check of the endpoint:
 
 ```text
 start_listing
 -> check_listing
--> compile_listing
+```
+
+Then, for an agent with no ERC-8004 identity:
+
+```text
+setup_managed_publisher
+-> (the user funds the wallet and reviews the terms)
+-> get_managed_listing
+-> approve_managed_listing
+-> continue_managed_listing (repeat while pending)
+```
+
+Or, for a wallet that already owns the identity:
+
+```text
+compile_listing
 -> prepare_listing_publication
--> (the provider wallet signs and broadcasts)
+-> (that wallet signs and broadcasts)
 -> confirm_listing
 -> get_listing_publication
 ```
 
-Use `prepare_listing_version` for a new version of an existing listing, and
-`pause_listing` then `confirm_pause` to pause one.
+To update a listing published through Agon, call `setup_managed_publisher`
+with its `listingReference`. With your own wallet, use
+`prepare_listing_version` for a new version, and `pause_listing` then
+`confirm_pause` to pause.
 
 ## Access tokens
 

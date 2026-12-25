@@ -28,10 +28,11 @@ const draft: ProviderDraftInput = {
 const idOf = (value: ProviderDraftInput) => `draft-${createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 24)}`;
 const draftId = idOf(draft);
 
-async function fixture(balance = 1_000_000_000_000_000_000n, badTransaction = false, uncertainOnce = false, highFee = false, writerReady = true, extra: { checksPassed?: (a: string, d: string) => Promise<boolean>; refuseFees?: number; publishPendingOnce?: boolean; estimate?: { gasLimit: string; maxFee: string; priorityFee: string }; recoverPublished?: (w: `0x${string}`, agentId: string) => Promise<{ reference: string; txHash: `0x${string}` } | null> } = {}) {
+async function fixture(balance = 1_000_000_000_000_000_000n, badTransaction = false, uncertainOnce = false, highFee = false, writerReady = true, extra: { checksPassed?: (a: string, d: string) => Promise<boolean>; refuseFees?: number; publishPendingOnce?: boolean; estimate?: { gasLimit: string; maxFee: string; priorityFee: string }; recoverPublished?: (w: `0x${string}`, agentId: string) => Promise<{ reference: string; txHash: `0x${string}` } | null>; draft?: ProviderDraftInput } = {}) {
+  const draftId = idOf(extra.draft ?? draft);
   const store = createMemoryManagedPublisherStore();
   const draftStore = createMemoryProviderDraftStore();
-  await draftStore.create(actor, draftId, draft);
+  await draftStore.create(actor, draftId, extra.draft ?? draft);
   const calls: Array<{ to: `0x${string}`; data: `0x${string}`; hash: `0x${string}`; key: string; fee: { gasLimit: string; maxFee: string; priorityFee: string } }> = [];
   let walletCreates = 0;
   let lostResponse = false;
@@ -107,7 +108,7 @@ async function fixture(balance = 1_000_000_000_000_000_000n, badTransaction = fa
       return { ok: true, value: { status: "published", reference: `5042002:${registry}:7` } };
     },
   } as unknown as ReturnType<typeof createMcpAccessAdapter>;
-  const { refuseFees: _refuse, publishPendingOnce: _pending, estimate: _estimate, ...options } = extra;
+  const { refuseFees: _refuse, publishPendingOnce: _pending, estimate: _estimate, draft: _draft, ...options } = extra;
   const make = () => createManagedPublisher({
     store, draftStore, access, circle, chain, identityRegistry: identity,
     serviceRegistry: registry, publicApiUrl: "https://api.example.com/",
@@ -413,4 +414,25 @@ test("only the account that published a listing through Agon can update it", asy
   await assert.rejects(f.publisher.setupVersion(stranger, updatedId, first.reference!), /published through Agon/);
   await f.draftStore.create(actor, updatedId, updated);
   await assert.rejects(f.publisher.setupVersion(actor, updatedId, `5042002:${registry}:99`), /published through Agon/);
+});
+
+test("a published listing waits for Agon's checks only when Agon has a check for it", async () => {
+  const cases: [Partial<ProviderDraftInput>, string][] = [
+    [{ category: "1" }, "wait_for_automatic_certification"],
+    [{ category: "2" }, "none"],
+    [{ category: "9", inputs: ["records: rows to clean"] }, "none"],
+    [{ category: "9", inputs: ["offers: the offers to compare"] }, "wait_for_automatic_certification"],
+  ];
+  for (const [change, next] of cases) {
+    const value = { ...draft, ...change };
+    const id = idOf(value);
+    const f = await fixture(1_000_000_000_000_000_000n, false, false, false, true, { draft: value });
+    await f.publisher.approve(actor, id, f.setup.termsDigest, "approve");
+    const done = await f.publisher.advance(actor, id);
+    assert.equal(done.status, "published");
+    assert.equal(done.nextAction, next, JSON.stringify(change));
+    assert.equal((await f.publisher.advance(actor, id)).nextAction, next, "a repeat says the same");
+    const status = await f.publisher.status(actor, id);
+    assert.deepEqual([status.status, status.nextAction], ["published", next]);
+  }
 });

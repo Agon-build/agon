@@ -3,7 +3,7 @@ import { McpServer, createMcpHandler, fromJsonSchema, type AuthInfo } from "@mod
 import { createMcpAccessAdapter } from "./adapter.ts";
 import { FEE_LIMIT_PATTERN, type ManagedPublisher } from "./managed-publisher.ts";
 import { registerStageTools, type StageMcpDeps } from "./stage-tools.ts";
-import { LISTING_GUIDE, compileListingSchema, confirmListingSchema, confirmPauseSchema, draftOnlySchema, pauseSchema, publishSchema, startListingSchema } from "./listing-schemas.ts";
+import { LISTING_GUIDE, compileListingSchema, confirmListingSchema, confirmPauseSchema, draftOnlySchema, listingInstructions, pauseSchema, publishSchema, startListingSchema } from "./listing-schemas.ts";
 import { adapterResult, failure, requireActor, result } from "./tool-results.ts";
 import { REFUSALS } from "../tests/routes.ts";
 import type { RunResult } from "../tests/service.ts";
@@ -182,7 +182,7 @@ export const PUBLIC_MCP_TOOLS = ["search_services", "get_service", "get_agent_sc
  */
 export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: ManagedPublisher, stage?: StageMcpDeps, ratings?: RatingsMcpDeps) {
   return createMcpHandler((context) => {
-    const server = new McpServer({ name: "AGON", version: "1.0.0" });
+    const server = new McpServer({ name: "AGON", version: "1.0.0" }, { instructions: listingInstructions(Boolean(publisher)) });
 
     registerDiscoveryTools(server, access);
 
@@ -232,7 +232,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
 
     server.registerTool("check_listing", {
       title: "Check a service listing",
-      description: "Run provider draft checks and identify the next safe action before a publication request is prepared.",
+      description: "Check a draft before publishing. Agon calls the endpoint without paying: it must be public https, answer HTTP 402 within 15 seconds with x402 exact terms in USDC on Arc, and ask exactly the listed price. For Analysis it also runs the certification test and returns the score. Every required check must pass; a pass lets this account publish that endpoint at that price for 30 minutes. Up to 10 checks an hour. On a failure, tell the user what each check's detail says to fix, then check again.",
       inputSchema: draftOnlySchema,
     }, async (input) => {
       const authenticatedActor = requireActor(context.authInfo, "listing:prepare");
@@ -243,7 +243,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
 
     server.registerTool("compile_listing", {
       title: "Compile a checked listing",
-      description: "Create the immutable service record from a checked draft. This does not publish or sign anything.",
+      description: "For a user whose own wallet, the one signed in to Agon, holds the agent's ERC-8004 identity. Create the immutable service record from a draft that passed check_listing. This does not publish or sign anything.",
       inputSchema: compileListingSchema,
     }, async (input) => {
       const authenticatedActor = requireActor(context.authInfo, "listing:prepare");
@@ -285,7 +285,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
 
     server.registerTool("pause_listing", {
       title: "Prepare a listing pause",
-      description: "Prepare the provider wallet action to pause an existing service listing.",
+      description: "Prepare the wallet action to pause a listing whose ERC-8004 identity the user's own wallet holds. A listing published through a wallet Agon runs cannot be paused here; the user can ask Agon support.",
       inputSchema: pauseSchema,
     }, async (input) => {
       const authenticatedActor = requireActor(context.authInfo, "listing:write");
@@ -351,7 +351,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
       };
       server.registerTool("setup_managed_publisher", {
         title: "Get a publisher wallet to fund",
-        description: "Provision one Circle-custodied Arc Testnet wallet for an existing listing draft. This does not sign or publish. Fund its address with native USDC for gas. The result shows the fee limit and the worst-case fee of the next write (nextFee) so the user can choose a limit before approving. To update a listing this account already published through Agon, pass its listingReference: the draft becomes its next version, from the same wallet and agent, with no new identity.",
+        description: "For an agent with no ERC-8004 identity. Provision one Arc Testnet wallet, run by Agon through Circle, for a draft that passed check_listing. This does not sign or publish. The user funds its address with native test USDC for gas; 0.50 usually covers both writes. The result shows the fee limit and the worst-case fee of the next write (nextFee) so the user can choose a limit before approving. To update a listing this account already published through Agon, pass its listingReference: the draft becomes its next version, from the same wallet and agent, with no new identity.",
         inputSchema: fromJsonSchema<{ draftId: string; listingReference?: string }>({
           type: "object",
           properties: {
@@ -368,7 +368,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
       }, async ({ draftId }) => managed("get_managed_listing", draftId, "agon:read", (owner) => publisher.status(owner, draftId)));
       server.registerTool("approve_managed_listing", {
         title: "Approve managed identity and publication",
-        description: "After the user reviews the exact listing digest and AGON custody, approve this draft's identity registration and publication. Funding alone is not approval. Ask the user for a fee limit (maxFeeUSDC): any write whose worst-case fee is above it is held, not sent. Approve again to change it.",
+        description: "After the user reviews the exact listing digest and AGON custody, approve this draft's identity registration and publication. It needs a passing check_listing from the last 30 minutes. Funding alone is not approval. Ask the user for a fee limit (maxFeeUSDC): any write whose worst-case fee is above it is held, not sent. Approve again to change it.",
         inputSchema: fromJsonSchema<{ draftId: string; termsDigest: string; approval: "approve"; maxFeeUSDC?: string }>({
           type: "object",
           properties: {
@@ -385,7 +385,7 @@ export function createAgonNativeMcpHandler(access: AccessAdapter, publisher?: Ma
       }, async ({ draftId, termsDigest, approval, maxFeeUSDC }) => managed("approve_managed_listing", draftId, "listing:write", (owner) => publisher.approve(owner, draftId, termsDigest, approval, maxFeeUSDC)));
       server.registerTool("continue_managed_listing", {
         title: "Continue managed listing",
-        description: "After explicit approval, advance ERC-8004 registration, hosted identity file, publication, and receipt reconciliation. Retry this tool while pending; idempotency prevents duplicate writes.",
+        description: "After explicit approval, advance ERC-8004 registration, hosted identity file, publication, and receipt reconciliation. Retry this tool while pending; idempotency prevents duplicate writes. On fund_wallet or needs_attention, stop and tell the user what nextAction says. Once published, the agent is Listed; Agon's own checks run afterwards and are a separate status. A nextAction of none means Agon has no check for this agent and it stays Listed.",
         inputSchema: draftSchema,
       }, async ({ draftId }) => managed("continue_managed_listing", draftId, "listing:write", (owner) => publisher.advance(owner, draftId)));
     }

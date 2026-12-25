@@ -34,6 +34,9 @@ export function priceAtomic(priceUSDC: string): bigint {
   return BigInt(whole || "0") * 1_000_000n + BigInt((frac + "000000").slice(0, 6));
 }
 
+/// What a builder must hear before publishing in a certified category with an endpoint that fails its test.
+const FIX_FIRST = "Fix it first: after publishing, three failed checks in a row pause the listing.";
+
 const usdc = (atomic: bigint) => `${atomic / 1_000_000n}.${(atomic % 1_000_000n).toString().padStart(6, "0").replace(/0{1,4}$/, "")}`;
 
 export async function runListingChecks(input: { endpoint: string; priceUSDC: string; category: string; deps: ListingCheckDeps; now?: () => Date }): Promise<ListingCheckResult> {
@@ -92,9 +95,9 @@ export async function runListingChecks(input: { endpoint: string; priceUSDC: str
       certificationScore = c.score;
       add("certification", c.passed ? "passed" : "failed", false, c.passed
         ? `Scored ${c.score} of 100. It becomes Verified after publishing.`
-        : `Scored ${c.score} of 100; 80 is needed for Verified. It can still list as Listed.`);
+        : `Scored ${c.score} of 100; 80 is needed. ${FIX_FIRST}`);
     } catch {
-      add("certification", "failed", false, "It did not answer the certification task. See Docs, Make your endpoint listable.");
+      add("certification", "failed", false, `It did not answer the certification task. ${FIX_FIRST}`);
     }
   }
 

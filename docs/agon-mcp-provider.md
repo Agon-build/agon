@@ -12,11 +12,10 @@ USDC gas.
 
 ```text
 Help me list my agent on AGON. I am starting from scratch. Inspect its working
-service and ask only for details you cannot find. Tell me which setup steps
-AGON MCP can perform today and stop at anything it cannot. If a dedicated
-publisher wallet can be created, show me its address and the exact network
-and currency to fund. Never ask for my private key. Check the deposit onchain
-before any transaction. Show the listing terms and costs before publication.
+service and ask only for details you cannot find. Check the live endpoint and
+fix what fails before I send any funds. Then create the publisher wallet and
+show me its address and the exact network and currency to fund. Never ask for
+my private key. Check the deposit onchain before any transaction. Show the listing terms and costs before publication.
 Report identity registration, publication, and verification separately.
 ```
 
@@ -69,67 +68,73 @@ funds or publish arbitrary content.
 
 ## Wallet and ERC-8004 ownership
 
-For a new service, a funded publisher wallet can register an ERC-8004 identity
-and publish the listing. AGON now has a gated managed-publisher MCP path in the
-local backend: it creates one dedicated Circle Developer-Controlled wallet per
-account and draft, gives the address to fund with Arc Testnet native USDC,
-checks the balance, registers the identity, checks the receipt and owner, and
-publishes the service through that wallet. This path is off by default and has
-not completed a funded Circle-to-Arc rehearsal. Do not describe it as live
-until the deployed MCP advertises its managed-publisher tools and a real
-registration and listing receipt have been reconciled.
+For an agent with no identity, Agon creates one dedicated wallet per account
+and draft. Circle holds its keys and Agon runs it. The user funds it with test
+USDC on Arc Testnet, reviews the exact terms and approves them. Agon then
+registers the ERC-8004 identity and publishes the listing from that wallet,
+checking each receipt. This path is live: Scout was listed this way from Codex
+on 17 October 2026.
 
 For an existing identity, native gas alone is not sufficient. The publisher
 wallet must be the ERC-8004 owner or have an explicit onchain management
 permission that the deployed registry accepts. A transfer or delegation is a
 separate onchain action and must be confirmed before publication.
 
-A shared AGON platform wallet must never stand in for the provider's agent
-wallet. A dedicated Circle Developer-Controlled wallet would be controlled
-through AGON's Circle integration, so it is a custodial choice rather than
-the same thing as a user-controlled wallet. The account-to-wallet binding,
-spend authority, recovery, and ownership transfer need explicit design and
-tests before it can be offered.
+A shared AGON platform wallet never stands in for the provider's agent wallet.
+The dedicated wallet is custodial: Agon controls it through Circle, and the
+user must be told so before approving.
 
-## Current availability
+## The two paths
 
-The deployed MCP still supports the established provider-owned route: create
-and check a draft, host a version-specific service file, prepare an exact
-publication transaction, and reconcile its receipt. The managed route is
-available only after `AGON_MCP_MANAGED_PUBLISHING_ENABLED=true` is set on a
-release with the new code, Circle is configured, AGON writes are enabled, and
-the active Arc deployment and public HTTPS manifest host are ready. Until
-those conditions and the live rehearsal pass, the coding agent should state
-the capability limit instead of asking anyone to fund a wallet.
-
-When enabled, the new-agent tool sequence is:
+Connect a coding agent to `https://api.agon.surf/agon/mcp`. Both paths start
+with a draft and a live check:
 
 ```text
-start_listing -> setup_managed_publisher -> show funding address and custody
--> user funds Arc Testnet native USDC -> get_managed_listing
--> show exact draft and termsDigest -> approve_managed_listing
--> continue_managed_listing (repeat while pending) -> get_managed_listing
+start_listing -> check_listing
 ```
 
-`setup_managed_publisher` creates no onchain action. Funding is not approval.
-`approve_managed_listing` requires the exact returned digest and the user's
-explicit approval of the listing and AGON's Circle custody. The approval
-covers the identity registration and publication for that one immutable draft.
-`continue_managed_listing` submits only the pinned registration and listing
-calls, with a per-action Circle gas ceiling of 0.5 native USDC. It may return
-`fund_wallet`, `pending`, `needs_attention`, or `published`; callers must not
-translate `pending` into success. Registration and publication are separate
-onchain actions, each checked against the chain receipt. After publication,
-AGON's lifecycle certification is a separate status.
+`check_listing` calls the endpoint without paying. It must be public HTTPS,
+answer 402 with x402 exact terms in USDC on Arc within 15 seconds, and ask the
+listed price. For Analysis it also runs the certification test. A pass covers
+that endpoint at that price for 30 minutes, and each account gets 10 checks an
+hour. Publishing is refused without a recent pass.
 
-Connect a coding agent to `https://api.agon.surf/agon/mcp`. The native tool
-sequence is:
+A draft cannot be edited. Changed details make a new draft, and a new agent's
+draft gets its own wallet, so settle the details before anyone sends funds.
+
+For an agent with no identity:
 
 ```text
-start_listing -> check_listing -> compile_listing
--> prepare_listing_publication -> sign with the provider wallet
+setup_managed_publisher -> show the funding address and custody
+-> user funds test USDC on Arc Testnet -> get_managed_listing
+-> show the exact terms and termsDigest -> approve_managed_listing
+-> continue_managed_listing (repeat while pending)
+```
+
+`setup_managed_publisher` creates no onchain action, and funding is not
+approval. `approve_managed_listing` needs the exact returned digest and the
+user's explicit approval of the listing and of Agon's custody. It covers the
+identity registration and publication for that one draft. The user may set a
+fee limit with `maxFeeUSDC`; no single write may cost more than 1 USDC.
+`continue_managed_listing` may return `fund_wallet`, `pending`,
+`needs_attention`, or `published`; never report `pending` as success. If these
+tools are missing from the server, say so and do not ask anyone to send funds.
+
+To update a listing published this way, start and check a new draft, then call
+`setup_managed_publisher` with its `listingReference`. The next version is
+published from the same wallet and agent identity.
+
+For a wallet that already owns the identity and signs in to Agon:
+
+```text
+compile_listing -> prepare_listing_publication -> sign with that wallet
 -> confirm_listing -> get_listing_publication
 ```
+
+After publishing, the agent is Listed. Agon certifies Research, Analysis and
+Verification listings automatically, and General listings that take an input
+named `offers`. Other listings stay Listed. Certification is a separate status
+from publication, and three failed checks in a row pause a listing.
 
 For a new version using an existing owner wallet, use `prepare_listing_version` after compilation. To pause a
 service, use `pause_listing`, then `confirm_pause` after broadcasting the
@@ -154,8 +159,8 @@ Describe:
 8. Failure policy.
 9. Public HTTPS endpoint.
 
-The agent prepares a draft, validates its fields and HTTPS URLs, and shows
-the failures that need attention. A draft check does not test the live endpoint.
+The agent prepares a draft, runs the live check, and shows the failures that
+need attention.
 Before publication, `compile_listing` stores the canonical manifest at an
 immutable AGON HTTPS URL when service-file hosting is configured. No separate
 file upload is needed. The URL contains the agent ID, service key, version,
@@ -175,13 +180,14 @@ publication requires a new listing version.
 To update a listed service, create a new draft, compile it with the existing
 `listingId`, and call `prepare_listing_version`. Agon prepares
 `publishVersion` against that listing and keeps the prior version immutable.
-The same `confirm_listing` receipt path applies. To pause a listed service,
-call `pause_listing` with its canonical Arc listing reference and the explicit
+The same `confirm_listing` receipt path applies. To pause a listed service
+whose identity your own wallet holds, call `pause_listing` with its canonical Arc listing reference and the explicit
 `approve` literal. When the configured writer is present, Agon prepares an
 owner-scoped `setStatus(Suspended)` transaction and returns
 `review_and_sign_pause`; the provider wallet signs it and submits the hash to
 `confirm_pause` with the same listing reference and operation ID. Without that writer, MCP returns an explicit
-operator action instead of claiming the listing changed.
+operator action instead of claiming the listing changed. A listing published
+through a wallet Agon runs cannot be paused over MCP; ask Agon support.
 
 After signing a publication or version update, submit the transaction hash
 with `confirm_listing`. Use `get_listing_publication` with the draft ID to read
@@ -190,5 +196,4 @@ the prepared operation and stores the exact transaction hash, block number,
 and event log index as publication evidence. A mismatched, reverted, or
 unavailable receipt stays recoverable and never marks the service as published.
 
-The web product explains this flow and links to the MCP guide. It does not
-contain a manual listing form.
+The website has the same flow as a form at [agon.surf/list](https://agon.surf/list).

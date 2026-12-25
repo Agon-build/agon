@@ -207,7 +207,10 @@ and rate limited for outside callers.
 Web List page or MCP tools: draft, endpoint checks (secure endpoint, asks for
 payment, price matches, certification), then the managed publisher creates or
 reuses a Circle wallet, registers the ERC-8004 identity, and publishes the
-listing version with its service file hash on the AGON registry. Updates publish
+listing version with its service file hash on the AGON registry. MCP sends these
+steps to the client when it connects (`listingInstructions` in
+`mcp/listing-schemas.ts`), and the certified categories in its text are read
+from `certification.ts`. Updates publish
 the next version from the same wallet and identity. Inputs are written as
 `name: what it is`, optional fields marked `(optional)`.
 

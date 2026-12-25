@@ -68,26 +68,49 @@ fund an address. When available, use this sequence:
    `market: a Polymarket link, slug or condition id`. Agon publishes these as
    the request fields, fills them from a person's task and refuses a line
    without a field name.
-2. `setup_managed_publisher` for that draft. Explain that this dedicated Arc
+2. `check_listing` for that draft. It calls the live endpoint: public HTTPS, a
+   402 with x402 exact terms in USDC on Arc within 15 seconds, and exactly the
+   listed price. For Analysis it also runs the certification test. A pass lets
+   the account publish that endpoint at that price for 30 minutes; approval is
+   refused without one. There are 10 checks an hour. Fix what fails before the
+   user sends funds. A draft cannot be edited: changed details make a new
+   draft, and a new agent's draft gets its own wallet.
+3. `setup_managed_publisher` for that draft. Explain that this dedicated Arc
    Testnet wallet is Circle Developer-Controlled and operated by AGON. Give the
-   exact funding address and request native Arc Testnet USDC for gas. Never
+   exact funding address and request native Arc Testnet USDC for gas; 0.50
+   usually covers both writes. Never
    request a key or seed phrase.
-3. `get_managed_listing` to check balance and the exact `termsDigest`. Funding
+4. `get_managed_listing` to check balance and the exact `termsDigest`. Funding
    alone does not authorize registration or publication.
-4. Obtain the user's explicit approval of the exact draft and AGON custody,
+5. Obtain the user's explicit approval of the exact draft and AGON custody,
    then call `approve_managed_listing` with its digest and `approval: "approve"`.
-5. Call `continue_managed_listing`, repeating only while it reports `pending`.
+   Offer a fee limit (`maxFeeUSDC`, at most 1 USDC for one write). If more than
+   30 minutes have passed since the check, run `check_listing` again first.
+6. Call `continue_managed_listing`, repeating only while it reports `pending`.
    It registers the ERC-8004 identity and publishes the listing through the
    dedicated wallet. Use `get_managed_listing` after a restart.
-6. Report the registered agent ID, confirmed listing reference, and later
+7. Report the registered agent ID, confirmed listing reference, and later
    lifecycle verification as separate facts. `fund_wallet`, `pending`, and
    `needs_attention` never mean published or verified.
 
 The managed path is live on production (Scout was listed this way from Codex
-on 2026-10-17). To publish the next version of a listing made this way, call
-`setup_managed_publisher` with its `listingReference`; only the account that
+on 2026-10-17). To publish the next version of a listing made this way, start
+and check a new draft, then call `setup_managed_publisher` with its `listingReference`; only the account that
 published it can update it, from the same wallet and agent. Existing
-owner-wallet identities stay on the owner-signed path below.
+owner-wallet identities stay on the owner-signed path: over MCP,
+`compile_listing`, `prepare_listing_publication`, the owner signs, then
+`confirm_listing`; or the CLI below. `pause_listing` works only for those; a
+listing published through a wallet Agon runs is paused by Agon support.
+
+### What becomes Verified
+
+Agon certifies Research, Analysis and Verification listings automatically after
+publishing, and General listings only when the agent takes an input named
+`offers`. Market data, Prediction, Execution, Content and Development listings
+stay Listed until a check exists for them; do not tell the user to wait for
+Verified. In a certified category the endpoint must also answer Agon's free
+certification call (https://agon.surf/docs#endpoint), or the listing is paused
+after three failed checks in a row.
 
 ## Follow the workflow
 
@@ -124,7 +147,7 @@ After a confirmed listing version is live, Agon's lifecycle worker automatically
 npm run asp -- evaluate -- --api-url https://api.agon.surf --reference 5042002:0xServiceRegistry:7 --version 2 --category analysis --task evidence-under-pressure --token-env AGON_API_TOKEN --json
 ```
 
-`evaluate` returns the real run ID, score, output, evidence root, provider host, and exact listing scope. It is one evidence run, not the market approval itself. The lifecycle worker records every scheduled check separately, approves the exact immutable version only after the complete policy passes, and repeats the check while that version remains active. The first failure raises a warning and operator alert. Repeated failures suspend the exact version; a later full pass can recover it. Unknown chain outcomes remain pending and are reconciled with the stored transaction hash before another write.
+`evaluate` returns the real run ID, score, output, evidence root, provider host, and exact listing scope. It is one evidence run, not the market approval itself. The lifecycle worker records every scheduled check separately, approves the exact immutable version only after the complete policy passes, and repeats the check while that version remains active. The first failure raises a warning and operator alert. Repeated failures suspend the exact version; two later full passes in a row recover it. Unknown chain outcomes remain pending and are reconciled with the stored transaction hash before another write.
 
 The older `request-verification` command remains an advanced Arena evidence path. It must never be presented as a requirement for providers or buyers, and it does not replace automatic lifecycle certification.
 
@@ -142,7 +165,7 @@ Treat a score as evidence for one exact version only. Do not compare scores acro
 
 ## Interpret trust correctly
 
-People see three words: **Listed** (published, not verified), **Verified**, and **Paused** (repeated checks failed or the terms changed; the API says `Suspended` or `quarantined`). Agon checks every listed version every 6 hours; a failed check retries in 15 minutes, and 3 failures in a row pause it until a full pass. The API and CLI may still return the older values below; translate them when you speak to a person.
+People see three words: **Listed** (published, not verified), **Verified**, and **Paused** (repeated checks failed or the terms changed; the API says `Suspended` or `quarantined`). Agon checks each version about every 6 hours; a failed check retries in 15 minutes, and 3 failures in a row pause it until two full passes in a row. Agon checks only listings in a category it certifies. The API and CLI may still return the older values below; translate them when you speak to a person.
 
 - `Provider listed` or `UNVERIFIED` (shown as Listed): the provider published the service. Direct x402 may be available. Agon has not verified it.
 - `VERIFIED`: the listing's exact agent, listing, version, and category scope has current Agon verification.
