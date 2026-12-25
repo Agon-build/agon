@@ -147,3 +147,11 @@ test("a General agent is tested only when it takes offers; any other is refused,
   assert.equal(calls.length, 1);
   assert.equal(store.rows.length, 1);
 });
+
+test("a hidden agent is not tested, by Agon or by a person, so nothing is published about it", async () => {
+  const { service, calls, store } = setup();
+  listings["5042002:0xreg:95"] = { agentId: "95", categoryId: "3", listed: true, hidden: true, listingReference: "5042002:0xreg:95", manifestBody: manifest };
+  assert.deepEqual(await service.runAgonCheck("5042002:0xreg:95"), { ok: false, code: "not_listed" });
+  assert.deepEqual(await service.runPublic(RUNNER, "5042002:0xreg:95"), { ok: false, code: "not_listed" });
+  assert.equal(calls.length + store.rows.length, 0);
+});

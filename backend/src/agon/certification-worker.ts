@@ -30,6 +30,8 @@ export type CertificationWorkerRepository = {
   retryAgonCertificationVerification?: (jobId: string, at: Date) => Promise<void>;
   /** Stops a job for good: its listing version was replaced, so nothing about it can be written again. */
   retireAgonCertification?: (jobId: string, reason: string) => Promise<void>;
+  /** Puts off the next check of an agent Agon is not judging, and clears failures that never reached Arc. */
+  pauseAgonCertification?: (jobId: string, nextAttemptAt: Date, reason: string) => Promise<void>;
   completeAgonCertification(jobId: string, result: PlaygroundRun): Promise<void>;
   finalizeAgonCertificationLifecycle(jobId: string, check: AgonLifecycleCheckResult): Promise<AgonLifecycleTransition>;
   recordAgonCertificationVerificationAction(input: {
@@ -70,6 +72,8 @@ export type CertificationWorkerOptions = {
   /** Told each safety finding, enforced or not. */
   onSafetyFinding?: (input: { listingReference: string; listingVersion: string; reasons: readonly string[]; enforced: boolean }) => void;
   requireEndpointQa?: boolean;
+  /** True for a listing Agon hides: its address refuses new calls on purpose, so it is not checked. */
+  hidden?: (listingReference: string) => Promise<boolean>;
   alertOperator?: string;
   listingVerifier?: AgonListingVerifierAdapter;
   alert?: (input: {
@@ -89,13 +93,14 @@ type CertificationAlert = Parameters<NonNullable<CertificationWorkerOptions["ale
 const VERIFICATION_RETRY_MS = 5 * 60_000;
 
 /// One sentence for people: never the raw RPC error, which can carry a private URL or a request body.
-function plainVerificationFailure(error: unknown, sent: boolean): string {
+function plainVerificationFailure(error: unknown, sent: boolean, action: "approve" | "suspend"): string {
+  const what = action === "suspend" ? "the suspension" : "Verified";
   const message = error instanceof Error ? error.message : "";
   const network = /unreachable|RPC|fetch failed|timeout|ECONN|socket|upstream/i.test(message);
-  if (sent) return "marketplace_state_write_failed: The Verified record was sent to Arc but not yet confirmed. Agon keeps checking it.";
+  if (sent) return `marketplace_state_write_failed: The ${action === "suspend" ? "suspension" : "Verified record"} was sent to Arc but not yet confirmed. Agon keeps checking it.`;
   return network
-    ? "marketplace_state_write_failed: Agon could not reach the Arc network to record Verified. It retries in 5 minutes."
-    : "marketplace_state_write_failed: Agon could not record Verified on Arc. It retries in 5 minutes.";
+    ? `marketplace_state_write_failed: Agon could not reach the Arc network to record ${what}. It retries in 5 minutes.`
+    : `marketplace_state_write_failed: Agon could not record ${what} on Arc. It retries in 5 minutes.`;
 }
 
 async function sendCertificationAlert(options: CertificationWorkerOptions, input: CertificationAlert): Promise<void> {
@@ -145,11 +150,98 @@ async function backfillCertificationQueue(repository: CertificationWorkerReposit
   }
 }
 
+/// Writes the approval or suspension a check asked for to Arc, and records what happened. "retired"
+/// means the provider replaced this version, so its job has stopped.
+async function writeVerificationAction(options: CertificationWorkerOptions, job: AgonCertificationJob, transition: AgonLifecycleTransition, now: Date): Promise<"done" | "retired"> {
+  const persisted = await options.repository.getAgonCertification(job.jobId);
+  const action = persisted?.verificationAction;
+  // A queued suspension is sent only while the agent is failing. Once it passes again, only one
+  // that already has a transaction is followed, so its real result is known.
+  const stale = action === "suspend" && transition.status !== "suspended" && !persisted?.verificationTransactionHash;
+  const shouldWrite = action && !stale && persisted.verificationActionState !== "confirmed" && options.listingVerifier?.enabled;
+  try {
+    if (shouldWrite && action) {
+      const request = {
+        listingId: job.listingId,
+        agentId: job.agentId,
+        listingVersion: job.listingVersion,
+        manifestHash: job.manifestHash,
+        priorTransactionHash: persisted?.verificationTransactionHash ?? undefined,
+        // Only a suspension this cycle wrote itself may be lifted by its own approval.
+        liftOwnSuspension: Boolean(persisted?.suspendedByAgonAt),
+        onSubmitted: async (transactionHash: `0x${string}`) => options.repository.recordAgonCertificationVerificationAction({
+          jobId: job.jobId,
+          action,
+          state: "submitted",
+          transactionHash,
+        }),
+      };
+      const result = action === "approve"
+        ? await options.listingVerifier!.verify(request)
+        : await options.listingVerifier!.suspend(request);
+      await options.repository.recordAgonCertificationVerificationAction({
+        jobId: job.jobId,
+        action,
+        state: "confirmed",
+        transactionHash: result.transactionHash,
+      });
+    }
+  } catch (error) {
+    if (action) {
+      const transactionHash = error instanceof AgonListingVerificationError ? error.transactionHash : null;
+      await options.repository.recordAgonCertificationVerificationAction({
+        jobId: job.jobId,
+        action,
+        state: transactionHash || error instanceof AgonListingVerificationError && error.code === "unknown_outcome" ? "unknown" : "failed",
+        transactionHash,
+        error: error instanceof Error ? error.message : "marketplace state write failed",
+      });
+    }
+    // The provider published a newer version, which has its own job. This one can never be
+    // written again, so it stops here instead of re-running its checks every 5 minutes.
+    if (error instanceof AgonListingVerificationError && error.code === "superseded") {
+      await options.repository.retireAgonCertification?.(job.jobId, "version_superseded");
+      console.warn(`[agon-certification] ${job.listingReference} version ${job.listingVersion} was replaced; its job is retired`);
+      return "retired";
+    }
+    // Nothing reached the chain, so the write is safe to try again soon rather than at the next 6-hourly check.
+    const sent = error instanceof AgonListingVerificationError && Boolean(error.transactionHash);
+    if (!sent) await options.repository.retryAgonCertificationVerification?.(job.jobId, new Date(now.getTime() + VERIFICATION_RETRY_MS));
+    console.warn(`[agon-certification] verification write failed for ${job.listingReference}: ${error instanceof Error ? error.message.slice(0, 300) : "unknown"}`);
+    await sendCertificationAlert(options, {
+      operator: options.alertOperator ?? job.providerSnapshot,
+      listingReference: job.listingReference,
+      listingVersion: job.listingVersion,
+      status: transition.status === "suspended" ? "suspended" : "warning",
+      reasons: [plainVerificationFailure(error, sent, action ?? "approve")],
+      consecutiveFailures: transition.consecutiveFailures,
+    });
+  }
+  return "done";
+}
+
+/// The agent's own address failed: it refused, did not answer, or answered out of form. Any other
+/// error can be Agon's own fault, which is never written to Arc against an agent.
+const ADDRESS_FAILURES: ReadonlySet<string> = new Set(["provider_failed", "provider_unavailable", "provider_response_invalid", "provider_response_too_large"]);
+
 export async function runAgonCertificationOnce(options: CertificationWorkerOptions): Promise<CertificationWorkerResult> {
   const now = options.now?.() ?? new Date();
   if (!Number.isFinite(now.getTime())) throw new Error("certification worker time is invalid");
   const job = await options.repository.claimAgonCertification(now);
   if (!job) return "idle";
+  if (options.hidden && options.repository.pauseAgonCertification) {
+    let hidden: boolean;
+    try {
+      hidden = await options.hidden(job.listingReference);
+    } catch {
+      await options.repository.deferAgonCertification(job.jobId, new Date(now.getTime() + (options.providerRetryMs ?? 5 * 60_000)), "visibility_unknown");
+      return "deferred";
+    }
+    if (hidden) {
+      await options.repository.pauseAgonCertification(job.jobId, new Date(now.getTime() + (options.checkIntervalMs ?? 6 * 60 * 60_000)), "agent_hidden");
+      return "deferred";
+    }
+  }
   let lifecycleFinalized = false;
 
   try {
@@ -257,67 +349,7 @@ export async function runAgonCertificationOnce(options: CertificationWorkerOptio
       failureThreshold: safetyFailure ? 1 : options.failureThreshold ?? 3,
     });
     lifecycleFinalized = true;
-    const persisted = await options.repository.getAgonCertification(job.jobId);
-    const action = persisted?.verificationAction;
-    const shouldWrite = action && persisted.verificationActionState !== "confirmed" && options.listingVerifier?.enabled;
-    try {
-      if (shouldWrite && action) {
-        const request = {
-          listingId: job.listingId,
-          agentId: job.agentId,
-          listingVersion: job.listingVersion,
-          manifestHash: job.manifestHash,
-          priorTransactionHash: persisted?.verificationTransactionHash ?? undefined,
-          // Only a suspension this cycle wrote itself may be lifted by its own approval.
-          liftOwnSuspension: Boolean(persisted?.suspendedByAgonAt),
-          onSubmitted: async (transactionHash: `0x${string}`) => options.repository.recordAgonCertificationVerificationAction({
-            jobId: job.jobId,
-            action,
-            state: "submitted",
-            transactionHash,
-          }),
-        };
-        const result = action === "approve"
-          ? await options.listingVerifier!.verify(request)
-          : await options.listingVerifier!.suspend(request);
-        await options.repository.recordAgonCertificationVerificationAction({
-          jobId: job.jobId,
-          action,
-          state: "confirmed",
-          transactionHash: result.transactionHash,
-        });
-      }
-    } catch (error) {
-      if (action) {
-        const transactionHash = error instanceof AgonListingVerificationError ? error.transactionHash : null;
-        await options.repository.recordAgonCertificationVerificationAction({
-          jobId: job.jobId,
-          action,
-          state: transactionHash || error instanceof AgonListingVerificationError && error.code === "unknown_outcome" ? "unknown" : "failed",
-          transactionHash,
-          error: error instanceof Error ? error.message : "marketplace state write failed",
-        });
-      }
-      // The provider published a newer version, which has its own job. This one can never be
-      // written again, so it stops here instead of re-running its checks every 5 minutes.
-      if (error instanceof AgonListingVerificationError && error.code === "superseded") {
-        await options.repository.retireAgonCertification?.(job.jobId, "version_superseded");
-        console.warn(`[agon-certification] ${job.listingReference} version ${job.listingVersion} was replaced; its job is retired`);
-        return "completed";
-      }
-      // Nothing reached the chain, so the write is safe to try again soon rather than at the next 6-hourly check.
-      const sent = error instanceof AgonListingVerificationError && Boolean(error.transactionHash);
-      if (!sent) await options.repository.retryAgonCertificationVerification?.(job.jobId, new Date(now.getTime() + VERIFICATION_RETRY_MS));
-      console.warn(`[agon-certification] verification write failed for ${job.listingReference}: ${error instanceof Error ? error.message.slice(0, 300) : "unknown"}`);
-      await sendCertificationAlert(options, {
-        operator: options.alertOperator ?? job.providerSnapshot,
-        listingReference: job.listingReference,
-        listingVersion: job.listingVersion,
-        status: transition.status === "suspended" ? "suspended" : "warning",
-        reasons: [plainVerificationFailure(error, sent)],
-        consecutiveFailures: transition.consecutiveFailures,
-      });
-    }
+    if (await writeVerificationAction(options, job, transition, now) === "retired") return "completed";
     if (transition.actions.includes("alert")) {
       await sendCertificationAlert(options, {
         operator: options.alertOperator ?? job.providerSnapshot,
@@ -388,6 +420,7 @@ export async function runAgonCertificationOnce(options: CertificationWorkerOptio
         reasons: [errorCode],
         consecutiveFailures: transition.consecutiveFailures,
       });
+      if (transition.status === "suspended" && ADDRESS_FAILURES.has(errorCode)) await writeVerificationAction(options, job, transition, now);
     }
     return "failed";
   }

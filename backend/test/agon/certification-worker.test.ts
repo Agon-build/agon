@@ -46,6 +46,11 @@ class FakeCertificationRepository {
   checks: AgonLifecycleCheckResult[] = [];
   verificationRetries: Date[] = [];
   async retryAgonCertificationVerification(_jobId: string, at: Date): Promise<void> { this.verificationRetries.push(at); }
+  paused: { at: Date; reason: string }[] = [];
+  async pauseAgonCertification(_jobId: string, at: Date, reason: string): Promise<void> {
+    this.paused.push({ at, reason });
+    this.current = this.current ? { ...this.current, state: "scheduled" } : null;
+  }
   retired: string[] = [];
   async retireAgonCertification(_jobId: string, reason: string): Promise<void> {
     this.retired.push(reason);
@@ -538,4 +543,116 @@ test("a General agent that passes its test is approved like any other", async ()
   assert.equal(await runAgonCertificationOnce({ repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: runner(), now: () => NOW }), "completed");
   assert.equal(repository.checks[0]?.passed, true);
   assert.equal(repository.current?.verificationAction, "approve");
+});
+
+/// A runner whose agent cannot be tested, with the code the worker sees.
+const failingWith = (error: Error): PlaygroundProviderRunner => ({ ...runner(), run: async () => { throw error; } });
+const addressDown = () => failingWith(new PlaygroundProviderError("provider_failed", "The listed agent returned HTTP 404."));
+type Written = { action: "suspend" | "approve"; lift?: boolean; prior?: string };
+function chainWriter(written: Written[]) {
+  return {
+    enabled: true,
+    async verify(input: { liftOwnSuspension?: boolean }) { written.push({ action: "approve", lift: input.liftOwnSuspension === true }); return { status: "confirmed" as const, transactionHash: null }; },
+    async suspend(input: { priorTransactionHash?: string }) { written.push({ action: "suspend", ...(input.priorTransactionHash ? { prior: input.priorTransactionHash } : {}) }); return { status: "confirmed" as const, transactionHash: null }; },
+  };
+}
+const atThreshold = { maxAttempts: 1, lifecycleStatus: "warning", consecutiveFailures: 2, verificationAction: "approve", verificationActionState: "confirmed" } as const;
+const queuedSuspension = { lifecycleStatus: "suspended", consecutiveFailures: 204, verificationAction: "suspend", verificationActionState: "pending", verificationTransactionHash: null } as const;
+
+test("a hidden agent is not called or judged: its check is put off, with no alert and nothing written", async () => {
+  const repository = new FakeCertificationRepository(job(queuedSuspension));
+  const alerts: unknown[] = [];
+  const written: Written[] = [];
+  const asked: string[] = [];
+  let called = false;
+  const result = await runAgonCertificationOnce({
+    repository, playgroundStore: new InMemoryPlaygroundRunStore(),
+    providerRunner: { ...runner(), run: async () => { called = true; throw new Error("not expected"); } },
+    hidden: async (reference) => { asked.push(reference); return true; },
+    listingVerifier: chainWriter(written), alert: async (input) => { alerts.push(input); }, checkIntervalMs: 21_600_000, now: () => NOW,
+  });
+  assert.equal(result, "deferred");
+  assert.deepEqual(asked, ["5042002:0x2144c156b0a4581da2d046c2e41ac41c6c3938cb:2"]);
+  assert.deepEqual(repository.paused, [{ at: new Date(NOW.getTime() + 21_600_000), reason: "agent_hidden" }]);
+  assert.deepEqual([called, alerts, written, repository.checks, repository.failed], [false, [], [], [], null]);
+});
+
+test("when Agon cannot tell whether an agent is hidden, the check waits and nothing is counted against it", async () => {
+  const repository = new FakeCertificationRepository(job(atThreshold));
+  const result = await runAgonCertificationOnce({
+    repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: addressDown(),
+    hidden: async () => { throw new Error("database is away"); }, now: () => NOW,
+  });
+  assert.equal(result, "deferred");
+  assert.equal(repository.deferred, "visibility_unknown");
+  assert.deepEqual([repository.checks, repository.failed, repository.paused], [[], null, []]);
+});
+
+test("an agent whose address stops answering is suspended on Arc at the threshold, and not before", async () => {
+  for (const code of ["provider_failed", "provider_unavailable", "provider_response_invalid", "provider_response_too_large"]) {
+    const written: Written[] = [];
+    const repository = new FakeCertificationRepository(job(atThreshold));
+    const options = { repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: failingWith(new PlaygroundProviderError(code, "down")), hidden: async () => false, listingVerifier: chainWriter(written), now: () => NOW };
+    assert.equal(await runAgonCertificationOnce(options), "failed");
+    assert.deepEqual(written, [{ action: "suspend" }], code);
+    assert.deepEqual([repository.current?.verificationAction, repository.current?.verificationActionState], ["suspend", "confirmed"]);
+    assert.ok(repository.current?.suspendedByAgonAt, "so a later recovery may lift it");
+  }
+  const early: Written[] = [];
+  await runAgonCertificationOnce({ repository: new FakeCertificationRepository(job({ ...atThreshold, consecutiveFailures: 1 })), playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: addressDown(), listingVerifier: chainWriter(early), now: () => NOW });
+  assert.deepEqual(early, []);
+});
+
+test("a fault on Agon's side never suspends an agent on Arc", async () => {
+  const warn = console.warn;
+  console.warn = () => undefined;
+  try {
+    for (const error of [new Error("rpc is away"), new PlaygroundProviderError("provider_task_unsupported", "no chain reader")]) {
+      const written: Written[] = [];
+      const repository = new FakeCertificationRepository(job(atThreshold));
+      assert.equal(await runAgonCertificationOnce({ repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: failingWith(error), listingVerifier: chainWriter(written), now: () => NOW }), "failed");
+      assert.deepEqual(written, [], error.message);
+    }
+  } finally { console.warn = warn; }
+});
+
+test("a suspension that was queued but never sent is not sent by a check the agent passes", async () => {
+  const written: Written[] = [];
+  const repository = new FakeCertificationRepository(job(queuedSuspension));
+  const options = { repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: runner(), listingVerifier: chainWriter(written), now: () => NOW };
+  await runAgonCertificationOnce(options);
+  assert.equal(repository.current?.lifecycleStatus, "warning");
+  assert.deepEqual(written, []);
+  await runAgonCertificationOnce(options);
+  assert.equal(repository.current?.lifecycleStatus, "healthy");
+  assert.deepEqual(written, [{ action: "approve", lift: false }]);
+});
+
+test("a suspension already sent to Arc is followed to its result even when the agent passes", async () => {
+  const written: Written[] = [];
+  const hash = `0x${"ab".repeat(32)}` as const;
+  const repository = new FakeCertificationRepository(job({ ...queuedSuspension, verificationActionState: "unknown", verificationTransactionHash: hash }));
+  await runAgonCertificationOnce({ repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: runner(), listingVerifier: chainWriter(written), now: () => NOW });
+  assert.deepEqual(written, [{ action: "suspend", prior: hash }]);
+  assert.ok(repository.current?.suspendedByAgonAt);
+});
+
+test("a suspension Agon could not send is tried again in 5 minutes, and the alert names the suspension", async () => {
+  const warn = console.warn;
+  console.warn = () => undefined;
+  try {
+    const repository = new FakeCertificationRepository(job(atThreshold));
+    const alerts: { reasons: readonly string[] }[] = [];
+    const result = await runAgonCertificationOnce({
+      repository, playgroundStore: new InMemoryPlaygroundRunStore(), providerRunner: addressDown(),
+      listingVerifier: { ...chainWriter([]), async suspend() { throw new Error("fetch failed"); } },
+      alert: async (input) => { alerts.push(input); }, now: () => NOW,
+    });
+    assert.equal(result, "failed");
+    assert.equal(repository.current?.verificationActionState, "failed");
+    assert.deepEqual(repository.verificationRetries, [new Date(NOW.getTime() + 5 * 60_000)]);
+    const text = alerts.flatMap((a) => a.reasons).join(" ");
+    assert.match(text, /could not reach the Arc network to record the suspension/);
+    assert.doesNotMatch(text, /Verified/);
+  } finally { console.warn = warn; }
 });

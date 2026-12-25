@@ -8,7 +8,7 @@ export { testFamilyFor };
 export const DEFAULT_TEST_LIMITS: TestLimits = { perUserHour: 5, perAgentDay: 20 };
 
 /// What the test service needs to know about a listing.
-export type TestableListing = { agentId: string; categoryId: string; listed: boolean; listingReference: string; manifestBody: unknown | null };
+export type TestableListing = { agentId: string; categoryId: string; listed: boolean; listingReference: string; manifestBody: unknown | null; /** Agon hides it, so its address refuses calls on purpose. */ hidden?: boolean };
 
 /// A run as anyone may see it in lists: no input, no answer, runner shortened.
 export type PublicTestView = {
@@ -93,7 +93,7 @@ export function createTestService(deps: {
   async function prepare(listingReference: string): Promise<TestableListing | { code: RunRefusal }> {
     const listing = await deps.getListing(listingReference);
     if (!listing) return { code: "not_found" };
-    if (!listing.listed) return { code: "not_listed" };
+    if (!listing.listed || listing.hidden) return { code: "not_listed" };
     // Without its service file Agon cannot tell which test a General agent takes; the run then reports the file as unavailable.
     const unread = listing.categoryId === "9" && !listing.manifestBody;
     if (!unread && !buildTestCase(listing.categoryId, 0, { family: testFamilyFor(listing) })) return { code: "no_test_for_category" };
