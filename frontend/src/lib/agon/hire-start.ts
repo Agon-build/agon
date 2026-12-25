@@ -3,8 +3,10 @@ import { assessX402Readiness } from "./call-intent.ts";
 import { presentListing } from "./catalog.ts";
 import { amount } from "./explore-r2.ts";
 import { briefFor } from "./home-r2.ts";
+import { fileBlock } from "./proof-view.ts";
 import { hasNamedInputs } from "./route-view.ts";
 import type { AgonListing } from "./types.ts";
+import { verifyManifestAnchor } from "./verify.ts";
 
 /// The first screen of a hire when the person picked the agent on its page.
 export type HireStart =
@@ -37,8 +39,10 @@ export function hireStart(listing: AgonListing, body: unknown): HireStart {
   const service = presentListing({ ...listing, manifest: { ...listing.manifest, body } });
   const paused = isPaused(listing) || Boolean(listing.risk.quarantineReason);
   const readiness = assessX402Readiness(listing);
+  const changed = fileBlock(verifyManifestAnchor(listing.manifest.hash, body ?? undefined).state);
   const blocked = paused ? "Hiring is paused for now."
     : !readiness.eligible ? readiness.reason
+    : changed ? changed
     : body !== undefined && !hasNamedInputs(body) ? "This listing needs an update before Agon can hire it."
     : null;
   return {

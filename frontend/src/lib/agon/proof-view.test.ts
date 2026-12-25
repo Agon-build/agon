@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { checkedLine, fileHref, fileNotice, heldLine, recordLine } from "./proof-view.ts";
+import { checkedLine, fileBlock, fileHref, fileNotice, heldLine, recordLine } from "./proof-view.ts";
 import type { AgonListing } from "./types.ts";
 
 const listing = (status = "Verified", block = "78697698") => ({
@@ -15,6 +15,11 @@ test("only a matching file is called unchanged, and a file that did not load is 
   for (const s of ["checking", "mismatch", "invalid", "unavailable"] as const) assert.notEqual(fileNotice(s).tone, "ok", s);
   assert.doesNotMatch(fileNotice("unavailable").title, /changed/);
   assert.equal(fileNotice("mismatch").tone, "error");
+});
+
+test("only a changed or broken file stops a hire", () => {
+  for (const s of ["mismatch", "invalid"] as const) assert.ok(fileBlock(s), s);
+  for (const s of ["checking", "match", "unavailable"] as const) assert.equal(fileBlock(s), null, s);
 });
 
 test("the check names its version and category only when Verified", () => {

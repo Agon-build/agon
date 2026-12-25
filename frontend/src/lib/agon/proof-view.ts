@@ -23,6 +23,12 @@ export function fileNotice(state: FileState): FileNotice {
   }
 }
 
+/// Why a service file stops a hire. A file that did not load is not a reason by itself.
+export function fileBlock(state: FileState): string | null {
+  if (state === "mismatch") return "Its service file changed after it was recorded.";
+  return state === "invalid" ? "Its service file is not valid." : null;
+}
+
 const CHECKS: Record<Exclude<VerificationStatus, "Verified">, string> = {
   Pending: "In progress",
   Unverified: "Not Verified yet",

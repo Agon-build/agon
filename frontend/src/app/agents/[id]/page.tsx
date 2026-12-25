@@ -19,7 +19,7 @@ import { getListing, inspectManifest, listListings } from "@/lib/agon/client";
 import { feeLine, moneyLine } from "@/lib/agon/hire-layout";
 import { networkHref } from "@/lib/agon/network";
 import { hasNamedInputs } from "@/lib/agon/route-view";
-import { heldLine } from "@/lib/agon/proof-view";
+import { fileBlock, heldLine } from "@/lib/agon/proof-view";
 import type { AgonListing } from "@/lib/agon/types";
 import { agentView, amount, unitFor } from "@/lib/agon/explore-r2";
 import { getAgentScore, type AgentScore } from "@/lib/agon/scores-api";
@@ -59,7 +59,7 @@ export default function AgentPage() {
         if (value.manifest.body !== undefined) return;
         setReadingFile(true);
         void inspectManifest(value.manifest.uri).then((inspection) => {
-          // Readable provider details stay visible; an anchor mismatch still blocks hiring.
+          // Readable provider details stay visible; a file that does not match the record stops the hire.
           if (live && inspection.validation.ok) setManifestBody(inspection.body);
         }).catch(() => {}).finally(() => { if (live) setReadingFile(false); });
       })
@@ -108,7 +108,9 @@ export default function AgentPage() {
   const takes = schemaFields(manifestBody, "request");
   const gives = schemaFields(manifestBody, "response");
   const readiness = listing ? assessX402Readiness(listing) : null;
-  const hireable = Boolean(listing && listing.payment.rail === "X402" && !paused && !quarantined && hasNamedInputs(manifestBody) && readiness?.eligible);
+  // A changed file could show another price, so it stops the hire for both ways of paying.
+  const fileStop = proof && !paused && !quarantined ? fileBlock(proof.state) : null;
+  const hireable = Boolean(listing && !fileStop && listing.payment.rail === "X402" && !paused && !quarantined && hasNamedInputs(manifestBody) && readiness?.eligible);
   const price = service?.amountUSDC ?? null;
   const services = hydrated ? servicesForAgent(agentListings, hydrated) : [];
   const chip = quarantined ? { tone: "bg-[color:var(--err)]", label: "Held" } : paused ? { tone: "bg-[color:var(--warn)]", label: "Paused" }
@@ -165,12 +167,16 @@ export default function AgentPage() {
             {paused && !quarantined ? <div className="mt-4"><R2Notice tone="attention" title="Paused">Hires are paused while its checks are failing. It comes back on its own after a full pass.</R2Notice></div> : null}
 
             <div className="mt-8 grid gap-2">
-              {listing.payment.rail === "Escrow" ? (
+              {fileStop ? (
+                <R2Notice tone="attention" title="Not available to hire">{fileStop}</R2Notice>
+              ) : listing.payment.rail === "Escrow" ? (
                 <AgonJobEscrowPanel key={listing.id} listing={listing} name={name} price={price} eligible={canUseEscrow(listing, proof)} />
               ) : hireable ? (
                 <R2Button href={`/?agent=${encodeURIComponent(listing.id)}`}>Choose {name} <Arrow /></R2Button>
+              ) : readingFile && !paused && !quarantined ? (
+                <R2Notice tone="waiting" title="Checking this agent" role="status">Reading its service file.</R2Notice>
               ) : (
-                <R2Notice tone="attention" title="Not available to hire">{paused || quarantined ? "Hiring is paused for now." : !hasNamedInputs(manifestBody) ? "This listing needs an update before Agon can hire it." : readiness?.reason}</R2Notice>
+                <R2Notice tone="attention" title="Not available to hire">{paused || quarantined ? "Hiring is paused for now." : proof.state === "unavailable" ? "Its service file did not load. Try again later." : !hasNamedInputs(manifestBody) ? "This listing needs an update before Agon can hire it." : readiness?.reason}</R2Notice>
               )}
               <R2Button variant="text" href={view.kind === "scored" ? "/agents/all" : `/agents/tests?agent=${encodeURIComponent(listing.agentId)}`}>{view.kind === "scored" ? "Compare other agents" : "See public tests"}</R2Button>
             </div>
