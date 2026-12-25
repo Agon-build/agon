@@ -1,12 +1,12 @@
 import { publicHttpsUri } from "../manifest-inspector.ts";
 import { z } from "zod";
-import type { Address } from "viem";
 
+import { agonNetwork } from "../network.ts";
+import { selectExactOption } from "../payments/exact-buyer.ts";
 import { matchCount, type CatalogEntry, type RouteQuery, type RouteSource } from "./catalog.ts";
 import { withPathParams } from "./path-params.ts";
 
-const ARC_MAINNET = "eip155:5042";
-const ARC_USDC = "0x3600000000000000000000000000000000000000";
+const ARC = agonNetwork("arc");
 const PAGE = 200;
 const MAX_PAGES = 30;
 
@@ -31,6 +31,9 @@ export function serviceName(description: string): string {
 }
 
 /// Only services Agon can pay: plain x402 `exact` in USDC on Arc mainnet, GET or POST.
+/// The option comes from the buyer's own rule, so what is listed is what gets paid.
+/// supportsVanillax402 alone is not enough: it is also true for a service that takes
+/// plain USDC on another network and only Circle Gateway on Arc (QuickNode, 2026-12-25).
 function toEntry(raw: unknown): CatalogEntry | null {
   const parsed = item.safeParse(raw);
   if (!parsed.success) return null;
@@ -40,7 +43,7 @@ function toEntry(raw: unknown): CatalogEntry | null {
   try { publicHttpsUri(resource); } catch { return null; }
   const method = metadata.method.toUpperCase();
   if (method !== "GET" && method !== "POST") return null;
-  const option = accepts.find((a) => a.scheme === "exact" && a.network === ARC_MAINNET && a.asset.toLowerCase() === ARC_USDC && /^0x[0-9a-fA-F]{40}$/.test(a.payTo) && /^\d+$/.test(a.amount));
+  const option = selectExactOption(accepts, ARC);
   if (!option) return null;
   const schema = method === "GET" ? metadata.input?.queryParams : metadata.input?.body;
   return {
@@ -54,8 +57,8 @@ function toEntry(raw: unknown): CatalogEntry | null {
     method,
     // Names in braces in the address are inputs too, so they are filled before Agon pays.
     inputSchema: withPathParams(resource, (schema as Record<string, unknown> | undefined) ?? null),
-    price: BigInt(option.amount),
-    payTo: option.payTo.toLowerCase() as Address,
+    price: option.amount,
+    payTo: option.payTo,
     network: "arc",
     rating: { tier: "unrated", score: null },
     latencyMs: null,
@@ -87,7 +90,7 @@ export function createCircleSource(opts: { fetchImpl?: typeof fetch; baseUrl?: s
 
   async function fetchPage(page: number): Promise<Response> {
     for (let attempt = 0; ; attempt += 1) {
-      const res = await fetchImpl(`${base}?network=${ARC_MAINNET}&limit=${PAGE}&offset=${page * PAGE}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+      const res = await fetchImpl(`${base}?network=${ARC.caip2}&limit=${PAGE}&offset=${page * PAGE}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
       if (res.status !== 429 || attempt >= BACKOFF_MS.length) return res;
       await res.body?.cancel().catch(() => {});
       await sleep(retryAfterMs(res, attempt));

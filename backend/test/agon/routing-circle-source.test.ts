@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { agonNetwork } from "../../src/agon/network.ts";
+import { selectExactOption } from "../../src/agon/payments/exact-buyer.ts";
 import { createCircleSource } from "../../src/agon/routing/circle-source.ts";
 
 const page = JSON.parse(readFileSync(new URL("./fixtures/circle-discovery-page.json", import.meta.url), "utf8")) as { items: unknown[] };
@@ -122,4 +124,33 @@ test("final I1: a service whose address is not https, or names a private host, i
   const source = createCircleSource({ fetchImpl: (async () => Response.json({ items, pagination: { limit: 200, offset: 0, total: items.length } })) as typeof fetch });
   await source.refresh();
   assert.deepEqual(source.entries(), []);
+});
+
+const ARC_OPTION = { scheme: "exact", network: "eip155:5042", asset: "0x3600000000000000000000000000000000000000", maxTimeoutSeconds: 300 };
+const GATEWAY = { ...ARC_OPTION, amount: "100", payTo: `0x${"a".repeat(40)}`, extra: { name: "GatewayWalletBatched", version: "1" } };
+const PLAIN = { ...ARC_OPTION, amount: "1000", payTo: `0x${"b".repeat(40)}`, extra: { name: "USDC", version: "2" } };
+async function listed(accepts: unknown[]) {
+  const item = { resource: "https://rpc.example.com/call", accepts, metadata: { method: "POST", description: "Call a node.", provider: { name: "Example", category: "INFRASTRUCTURE" }, supportsVanillax402: true } };
+  const source = createCircleSource({ fetchImpl: (async () => Response.json({ items: [item], pagination: { total: 1 } })) as typeof fetch });
+  await source.refresh();
+  return source.entries();
+}
+
+test("a service that takes only Circle Gateway on Arc is left out, even when it takes plain USDC on another network", async () => {
+  const base = { ...PLAIN, network: "eip155:8453", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" };
+  assert.deepEqual(await listed([base, GATEWAY]), []);
+  assert.deepEqual(await listed([GATEWAY]), []);
+});
+
+test("a service that takes Gateway and plain USDC on Arc is listed at the plain price and payee, the ones Agon pays", async () => {
+  const [entry] = await listed([GATEWAY, PLAIN]);
+  assert.deepEqual([entry?.price, entry?.payTo], [1_000n, PLAIN.payTo]);
+});
+
+test("the listed option is the one the buyer picks when it pays", async () => {
+  const accepts = [GATEWAY, { ...PLAIN, amount: "3000" }, PLAIN, { ...PLAIN, amount: "1", extra: { name: "Other" } }];
+  const [entry] = await listed(accepts);
+  const paid = selectExactOption(accepts, agonNetwork("arc"))!;
+  assert.deepEqual([entry?.price, entry?.payTo], [paid.amount, paid.payTo]);
+  assert.equal(paid.amount, 1_000n);
 });
