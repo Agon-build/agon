@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { POLYMARKET_AGENTS, visibilityFrom } from "../../src/agon/visibility.ts";
+import { POLYMARKET_AGENTS, hidesListing, visibilityFrom } from "../../src/agon/visibility.ts";
 import { withoutHiddenOutside } from "../../src/agon/routing/runtime.ts";
 import type { CatalogEntry, RouteSource } from "../../src/agon/routing/catalog.ts";
 
@@ -72,4 +72,14 @@ test("the outside catalog drops hidden services in search and in all, and passes
   assert.deepEqual((await hidden.all()).map((e) => e.name), ["Stock quotes"]);
   assert.equal(hidden.status(), "ok");
   assert.equal(withoutHiddenOutside(source, visibilityFrom({})), source);
+});
+
+test("a listing is hidden by its call address, or by its key when the service file could not be read", () => {
+  const on = visibilityFrom({ AGON_HIDE_POLYMARKET: "on" });
+  const file = (path: string) => ({ invocation: { endpoint: `${API}${path}` } });
+  assert.equal(hidesListing(on, file("/agon/agents/specialists/rules"), null), true);
+  assert.equal(hidesListing(on, file("/agon/agents/research/ledger"), "ledger"), false);
+  assert.equal(hidesListing(on, undefined, "scout"), true);
+  assert.equal(hidesListing(on, undefined, null), false);
+  assert.equal(hidesListing(visibilityFrom({}), file("/agon/agents/specialists/rules"), "rules"), false);
 });

@@ -187,3 +187,26 @@ test("the worker's start-up pass queues jobs left blocked by a quarantine that h
   assert.equal(await stateOf(lifted.jobId), "scheduled");
   assert.equal(await stateOf(stillQuarantined.jobId), "blocked");
 });
+
+test("pausing a hidden agent's checks clears failures that never reached Arc, and leaves a real suspension alone", async () => {
+  const now = new Date("2026-12-25T12:00:00.000Z");
+  const later = new Date(now.getTime() + 21_600_000);
+  const make = async (listingId: bigint, state: string) => {
+    const made = await repository.withTransaction((transaction) => transaction.scheduleAgonCertification({
+      chainId: 5042002n, serviceRegistry: REGISTRY, listingId, agentId: 900_000n + listingId, listingVersion: 1n,
+      serviceKey: `0x${listingId.toString(16).padStart(64, "0")}`, category: 3n, manifestHash: HASH, manifestUri: "https://provider.example/agon/h.json",
+      paymentRail: "X402", providerSnapshot: PROVIDER, listingStatus: "Listed", quarantineReason: null, now,
+    }));
+    await database.pool.query(`update agon_certification_jobs set state = 'running', attempts = 1, ${state} where job_id = $1`, [made.jobId]);
+    await repository.pauseAgonCertification(made.jobId, later, "agent_hidden");
+    const job = (await repository.getAgonCertification(made.jobId))!;
+    assert.deepEqual([job.state, job.attempts, job.nextAttemptAt.getTime()], ["scheduled", 0, later.getTime()]);
+    return [job.lifecycleStatus, job.consecutiveFailures, job.verificationAction, job.verificationActionState];
+  };
+  const failing = "lifecycle_status = 'suspended', consecutive_failures = 204, verification_action = 'suspend'";
+  assert.deepEqual(await make(61n, `${failing}, verification_action_state = 'pending'`), ["pending", 0, null, "idle"], "queued, never sent");
+  assert.deepEqual(await make(62n, `${failing}, verification_action_state = 'confirmed', suspended_by_agon_at = now()`), ["suspended", 204, "suspend", "confirmed"], "suspended on Arc");
+  assert.deepEqual(await make(63n, `${failing}, verification_action_state = 'submitted', verification_transaction_hash = '${HASH}'`), ["suspended", 204, "suspend", "submitted"], "sent, result not known yet");
+  assert.deepEqual(await make(64n, "lifecycle_status = 'warning', consecutive_failures = 1, verification_action = 'approve', verification_action_state = 'confirmed'"), ["pending", 0, "approve", "confirmed"], "failing, still Verified");
+  assert.deepEqual(await make(65n, "lifecycle_status = 'healthy', verification_action = 'approve', verification_action_state = 'confirmed'"), ["healthy", 0, "approve", "confirmed"]);
+});

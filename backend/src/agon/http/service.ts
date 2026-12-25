@@ -1,5 +1,5 @@
 import { isFirstParty, type FirstPartyAgent } from "../first-party.ts";
-import type { Visibility } from "../visibility.ts";
+import { hidesListing, type Visibility } from "../visibility.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { encodeFunctionData, keccak256, stringToHex } from "viem";
@@ -866,17 +866,22 @@ export class PostgresAgonMarketService implements AgonMarketService {
     }
   }
 
-  /// A hidden agent is left out of listing pages: by its call address when its service
-  /// record was read, and by its Agon key otherwise.
   private hiddenFromLists(listing: StoredListing, manifestBody: unknown): boolean {
     const v = this.options.visibility;
     if (!v?.polymarketHidden) return false;
-    const endpoint = (manifestBody as { invocation?: { endpoint?: unknown } } | null | undefined)?.invocation?.endpoint;
-    if (typeof endpoint === "string" && v.hidesEndpoint(endpoint)) return true;
     const id = listing.agentId.toString();
     const owner = listing.providerSnapshot.toLowerCase();
     const own = this.firstParty.find((a) => a.agentId === id && a.owner === owner);
-    return own ? v.hidesKey(own.key) : false;
+    return hidesListing(v, manifestBody, own?.key ?? null);
+  }
+
+  /// True for a listing Agon hides, so its checks leave it alone. Reads the service file, because
+  /// not every hidden agent has a key here.
+  async isHidden(reference: string): Promise<boolean> {
+    if (!this.options.visibility?.polymarketHidden) return false;
+    const key = parseReference(reference);
+    const listing = key ? await this.repository.getListing(key) : null;
+    return listing ? this.hiddenFromLists(listing, await readValidatedManifest(listing)) : false;
   }
 
   async getListing(reference: string, options: { includeManifest?: boolean } = {}): Promise<Result<AgonListingView, AgonServiceError>> {

@@ -1138,6 +1138,7 @@ const agonTestService = createTestService({
       listed: listing.status === "Listed" && !listing.risk.quarantineReason,
       listingReference: listing.id,
       manifestBody: listing.manifest.body ?? null,
+      hidden: await agonService.isHidden(reference),
     };
   },
   run: runAgentTest,
@@ -1339,6 +1340,8 @@ if (config.agon.certification.workerEnabled) {
     endpointQaRunner: agonCertificationEndpointQaRunner,
     safetyMode: agonSafetyEnforced ? "enforce" : "observe",
     onSafetyFinding: (f) => console.warn(`[certification] safety finding on ${f.listingReference}@${f.listingVersion}: ${f.reasons.join(", ")} (${f.enforced ? "enforced" : "observed only"})`),
+    // A hidden agent refuses every new call, so checking it would only count false failures.
+    hidden: (reference) => agonService.isHidden(reference),
     listingVerifier: listingVerifierAdapter,
     alert: config.agon.operationsAlerts.enabled
       ? (input) => alertAgonCertificationOperator(input, agonOperationsAlerts)

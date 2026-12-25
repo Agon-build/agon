@@ -1355,6 +1355,28 @@ export class PostgresAgonRepository {
     );
   }
 
+  /// Puts off the next check of an agent Agon is not judging, such as a hidden one. Failures counted
+  /// meanwhile, and a suspension that was never sent to Arc, are cleared so checks start fresh.
+  /// A suspension that is on Arc, or has a transaction, is left as it is.
+  async pauseAgonCertification(jobId: string, nextAttemptAt: Date, reason: string): Promise<void> {
+    await this.pool.query(
+      `update agon_certification_jobs j
+          set state = 'scheduled', attempts = 0, lease_expires_at = null,
+              next_attempt_at = $2, last_error_code = $3, updated_at = now(),
+              lifecycle_status = case when c.fresh then 'pending' else j.lifecycle_status end,
+              consecutive_failures = case when c.fresh then 0 else j.consecutive_failures end,
+              verification_action = case when c.fresh and j.verification_action = 'suspend' then null else j.verification_action end,
+              verification_action_state = case when c.fresh and j.verification_action = 'suspend' then 'idle' else j.verification_action_state end,
+              verification_error = case when c.fresh and j.verification_action = 'suspend' then null else j.verification_error end
+         from (select job_id,
+                      consecutive_failures > 0 and suspended_by_agon_at is null
+                        and not coalesce(verification_action = 'suspend' and (verification_transaction_hash is not null or verification_action_state = 'confirmed'), false) as fresh
+                 from agon_certification_jobs where job_id = $1) c
+        where j.job_id = c.job_id and j.state = 'running'`,
+      [jobId, nextAttemptAt, reason.slice(0, 80)],
+    );
+  }
+
   async deferAgonCertification(jobId: string, nextAttemptAt: Date, reason: string): Promise<void> {
     await this.pool.query(
       `update agon_certification_jobs

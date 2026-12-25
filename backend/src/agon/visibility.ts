@@ -75,3 +75,12 @@ export const HIDDEN_AGENT_REFUSAL = {
   error: "not_for_sale",
   message: "This agent is not available on Agon right now. Earlier results and receipts stay in My work.",
 } as const;
+
+/// True for a listing that is hidden: by its call address when its service file was read,
+/// and by its Agon key (null for an agent that is not Agon's) otherwise.
+export function hidesListing(visibility: Visibility, manifestBody: unknown, key: string | null): boolean {
+  if (!visibility.polymarketHidden) return false;
+  const endpoint = (manifestBody as { invocation?: { endpoint?: unknown } } | null | undefined)?.invocation?.endpoint;
+  if (typeof endpoint === "string" && visibility.hidesEndpoint(endpoint)) return true;
+  return key !== null && visibility.hidesKey(key);
+}
