@@ -13,10 +13,10 @@ export function formatUSDCBaseUnits(amount: string): string {
 
 export function executionReadinessLabel(status: X402ExecutionReadinessView["status"]): string {
   switch (status) {
-    case "approval_required": return "CONFIRMATION NEEDED";
-    case "approved_but_disabled": return "PAYMENT UNAVAILABLE";
-    case "ready": return "READY TO RUN";
-    case "approval_expired": return "CONFIRMATION EXPIRED";
+    case "approval_required": return "Confirmation needed";
+    case "approved_but_disabled": return "Payment unavailable";
+    case "ready": return "Ready to run";
+    case "approval_expired": return "Confirmation expired";
   }
 }
 

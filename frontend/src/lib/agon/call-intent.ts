@@ -27,7 +27,7 @@ export function assessX402Readiness(listing: AgonListing): X402Readiness {
     return { eligible: false, label: "BLOCKED", reason: "The service endpoint has not passed its availability check." };
   }
   if (!listing.endpointQa.endpointUrl) {
-    return { eligible: false, label: "BLOCKED", reason: "AGON needs to recheck this service endpoint before paid use." };
+    return { eligible: false, label: "BLOCKED", reason: "Agon needs to check this agent again before it can be paid." };
   }
   return { eligible: true, label: "READY", reason: "This version passed testing and its service endpoint is available." };
 }

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:8082";
+import { R2Inline, type Tone } from "@/components/r2/ui";
+import { StaffButton, StaffCard, StaffDetails, StaffEmpty, StaffError, StaffTag } from "@/components/admin/ui";
+import { adminCall, adminTrouble } from "@/lib/admin";
 
 type OperationsAlert = {
   alertId: string;
@@ -18,72 +20,60 @@ type OperationsAlert = {
   acknowledgedAt: string | null;
 };
 
+const SEVERITY: Record<OperationsAlert["severity"], [string, Tone]> = { critical: ["Urgent", "error"], warning: ["Warning", "attention"], info: ["Note", "waiting"] };
+const SOURCE: Record<OperationsAlert["source"], string> = { certification: "Agent checks", arena: "Arena", stage: "Hiring" };
+const STATUS: Record<OperationsAlert["status"], string> = { open: "open", acknowledged: "seen", resolved: "solved" };
+
 export function AgonOperationsAlertsPanel({ adminToken }: { adminToken: string }) {
-  const [alerts, setAlerts] = useState<OperationsAlert[]>([]);
+  const [alerts, setAlerts] = useState<OperationsAlert[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(`${AUTH_URL}/admin/agon/alerts?limit=100`, {
-        headers: { "x-admin-token": adminToken },
-        cache: "no-store",
-      });
-      const body = await response.json() as { alerts?: OperationsAlert[]; error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not load operations alerts.");
-      setAlerts(body.alerts ?? []);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load operations alerts.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  useEffect(() => { void load(); }, [adminToken]);
+  const load = useCallback(async () => {
+    setBusy(true); setError(null);
+    try { setAlerts((await adminCall<{ alerts?: OperationsAlert[] }>(adminToken, "/admin/agon/alerts?limit=100")).alerts ?? []); }
+    catch (cause) { setError(adminTrouble(cause, "Alerts did not load. Try again.")); }
+    finally { setBusy(false); }
+  }, [adminToken]);
+  useEffect(() => { void load(); }, [load]);
 
   async function acknowledge(alertId: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(`${AUTH_URL}/admin/agon/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
-        method: "POST",
-        headers: { "x-admin-token": adminToken },
-      });
-      const body = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not acknowledge this alert.");
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not acknowledge this alert.");
-      setBusy(false);
-    }
+    setBusy(true); setError(null);
+    try { await adminCall(adminToken, `/admin/agon/alerts/${encodeURIComponent(alertId)}/acknowledge`, undefined, "POST"); await load(); }
+    catch (cause) { setError(adminTrouble(cause, "That was not saved. Try again.")); setBusy(false); }
   }
 
-  const open = alerts.filter((alert) => alert.status === "open");
-  const history = alerts.filter((alert) => alert.status !== "open").slice(0, 20);
+  const open = (alerts ?? []).filter((alert) => alert.status === "open");
+  const history = (alerts ?? []).filter((alert) => alert.status !== "open").slice(0, 20);
   return (
-    <section className="border border-[color:var(--hairline-strong)] bg-canvas">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[color:var(--hairline)] p-5">
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">OPERATIONS ALERTS</div>
-          <h3 className="mt-2 font-stencil text-3xl uppercase leading-none">What needs attention</h3>
-          <p className="mt-2 max-w-2xl text-sm leading-5 text-ink-2">Certification and Arena incidents share this inbox and Telegram delivery. Repeated failures collapse into one incident.</p>
-        </div>
-        <button type="button" onClick={() => void load()} disabled={busy} className="border border-[color:var(--hairline-strong)] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-2 disabled:opacity-50">{busy ? "READING" : "REFRESH"}</button>
-      </div>
-      {error ? <p className="m-5 border-l-2 border-[color:var(--err)] p-3 font-mono text-xs text-[color:var(--err)]">{error}</p> : null}
-      <div className="grid gap-3 p-5">
-        {open.length === 0 ? <p className="border border-[color:var(--hairline)] p-4 text-sm text-ink-2">No open AGON incidents.</p> : open.map((alert) => (
-          <AlertRow key={alert.alertId} alert={alert} onAcknowledge={alert.severity === "critical" ? () => void acknowledge(alert.alertId) : undefined} busy={busy} />
-        ))}
-      </div>
-      {history.length > 0 ? <details className="border-t border-[color:var(--hairline)]"><summary className="cursor-pointer list-none p-5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">RECENT ACKNOWLEDGED AND RESOLVED</summary><div className="grid gap-3 border-t border-[color:var(--hairline)] p-5">{history.map((alert) => <AlertRow key={alert.alertId} alert={alert} busy={busy} />)}</div></details> : null}
-    </section>
+    <StaffCard title="Needs attention" note="Also sent to the team on Telegram." action={<R2Inline disabled={busy} onClick={() => void load()}>{busy ? "Loading" : "Refresh"}</R2Inline>}>
+      {error ? <StaffError>{error}</StaffError> : null}
+      {!alerts ? (error ? null : <StaffEmpty>Loading alerts</StaffEmpty>) : open.length === 0 ? <StaffEmpty>Nothing needs attention.</StaffEmpty> : <AlertList alerts={open} busy={busy} onSeen={(id) => void acknowledge(id)} />}
+      {history.length > 0 ? <StaffDetails plain title="Seen and solved"><AlertList alerts={history} busy={busy} /></StaffDetails> : null}
+    </StaffCard>
   );
 }
 
-function AlertRow({ alert, onAcknowledge, busy }: { alert: OperationsAlert; onAcknowledge?: () => void; busy: boolean }) {
-  const tone = alert.severity === "critical" ? "var(--err)" : alert.severity === "warning" ? "var(--warn)" : "var(--ok)";
-  return <article className="grid gap-3 border border-[color:var(--hairline-strong)] p-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: tone }}>{alert.severity}</span><span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">{alert.source} · {alert.status}{alert.occurrenceCount > 1 ? ` · ${alert.occurrenceCount} occurrences` : ""}</span></div><h4 className="mt-2 text-base text-ink">{alert.title}</h4>{alert.body ? <p className="mt-1 text-sm leading-5 text-ink-2">{alert.body}</p> : null}<p className="mt-2 font-mono text-[10px] text-ink-3">LAST SEEN {new Date(alert.lastSeenAt).toLocaleString()}</p></div><div className="flex gap-2">{alert.href ? <a href={alert.href} className="border border-[color:var(--hairline-strong)] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink">OPEN</a> : null}{onAcknowledge ? <button type="button" onClick={onAcknowledge} disabled={busy} className="border border-accent bg-accent px-3 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-accent-ink disabled:opacity-50">ACKNOWLEDGE</button> : null}</div></article>;
+function AlertList({ alerts, busy, onSeen }: { alerts: OperationsAlert[]; busy: boolean; onSeen?: (alertId: string) => void }) {
+  return (
+    <ul className="divide-y divide-[color:var(--r2-edge)]">
+      {alerts.map((alert) => {
+        const [label, tone] = SEVERITY[alert.severity];
+        return (
+          <li key={alert.alertId} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0">
+            <div className="min-w-0 flex-1 basis-[260px]">
+              <p className="flex flex-wrap items-center gap-2 text-[13px] text-[color:var(--r2-muted)]"><StaffTag tone={tone}>{label}</StaffTag>{SOURCE[alert.source] ?? alert.source}, {STATUS[alert.status] ?? alert.status}{alert.occurrenceCount > 1 ? `, seen ${alert.occurrenceCount} times` : ""}</p>
+              <p className="mt-2 text-[16px] font-semibold leading-[22px] [overflow-wrap:anywhere]">{alert.title}</p>
+              {alert.body ? <p className="mt-1 text-[15px] leading-[22px] [overflow-wrap:anywhere]">{alert.body}</p> : null}
+              <p className="mt-1 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">Last seen {new Date(alert.lastSeenAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {alert.href ? <R2Inline href={alert.href}>Open</R2Inline> : null}
+              {onSeen && alert.severity === "critical" ? <StaffButton disabled={busy} onClick={() => onSeen(alert.alertId)}>Mark as seen</StaffButton> : null}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }

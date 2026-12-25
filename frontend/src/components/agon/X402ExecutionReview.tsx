@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { TagButton } from "@/components/redesign/TagButton";
+import { TextField } from "@/components/agon/list/ListFields";
+import { StaffButton, StaffDetails, StaffEmpty, StaffError, StaffFacts, StaffTag } from "@/components/admin/ui";
+import { plainCode, shortCode } from "@/lib/admin";
 import {
   AGON_PREVIEW_MODE,
   approveX402Execution,
@@ -75,7 +77,7 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
     setSettlement(null);
     setReconciliation(null);
     void refresh().catch((failure) => {
-      if (live) setError(message(failure, "Execution review is not available yet."));
+      if (live) setError(message(failure, "The payment check is not available yet."));
     });
     void getX402FacilitatorVerification(intentId)
       .then((value) => { if (live) setVerification(value); })
@@ -95,7 +97,7 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
       });
       await refresh();
     } catch (failure) {
-      setError(message(failure, "Agon could not record this execution approval."));
+      setError(message(failure, "Your confirmation was not saved. Try again."));
     } finally {
       setBusy(null);
     }
@@ -112,7 +114,7 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
       }));
       await refresh();
     } catch (failure) {
-      setError(message(failure, "Circle verification is not available."));
+      setError(message(failure, "The payment could not be checked. Try again."));
     } finally {
       setBusy(null);
     }
@@ -133,7 +135,7 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
       setSettlementConfirmation("");
       await refresh();
     } catch (failure) {
-      setError(message(failure, "The paid provider execution did not complete with trusted evidence."));
+      setError(message(failure, "The payment did not finish with proof. Check the receipt before you try again."));
       await refresh().catch(() => undefined);
     } finally {
       setBusy(null);
@@ -149,7 +151,7 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
       setReconciliationConfirmation("");
       await refresh();
     } catch (failure) {
-      setError(message(failure, "Receipt reconciliation did not complete."));
+      setError(message(failure, "The receipt was not checked. Try again."));
     } finally {
       setBusy(null);
     }
@@ -157,93 +159,90 @@ export function X402ExecutionReview({ intentId, refreshKey }: Props) {
 
   const adapterReady = settlementReadiness?.executionEnabled === true;
 
-  return (
-    <section aria-labelledby="x402-execution-review" className="mt-4 border-t border-current pt-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="font-mono text-[9px] uppercase tracking-[0.15em] opacity-60">FINAL STEP</div>
-          <h3 id="x402-execution-review" className="mt-1 font-mono text-[12px] uppercase tracking-[0.1em]">PAY AND HIRE</h3>
-        </div>
-        <span className={`font-mono text-[9px] uppercase tracking-[0.1em] ${adapterReady ? "text-[color:var(--ok)]" : "text-[color:var(--warn)]"}`}>
-          {adapterReady ? "READY" : "NOT AVAILABLE"}
-        </span>
-      </div>
+  const tone = (t: "warn" | "ok" | "err") => (t === "ok" ? "ok" : t === "err" ? "error" : "attention") as "ok" | "error" | "attention";
 
-      {error ? <p role="alert" className="mt-3 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--err)]">{error}</p> : null}
-      {!readiness && !error ? <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.08em] opacity-60">CHECKING PAYMENT...</p> : null}
+  return (
+    <section aria-labelledby="x402-execution-review" className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-[color:var(--r2-edge)] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 id="x402-execution-review" className="text-[16px] font-semibold leading-[22px]">Pay and hire</h4>
+        {readiness ? <StaffTag tone={tone(executionReadinessTone(readiness.status))}>{executionReadinessLabel(readiness.status)}</StaffTag> : null}
+      </div>
+      {error ? <StaffError>{error}</StaffError> : null}
+      {!readiness && !error ? <StaffEmpty>Checking the payment</StaffEmpty> : null}
 
       {readiness ? <>
-        <div className="mt-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em]" style={{ color: readinessToneColor(executionReadinessTone(readiness.status)) }}>
-          <span aria-hidden className="h-2 w-2 bg-current" />{executionReadinessLabel(readiness.status)}
-        </div>
-        <p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">{readiness.reason}</p>
-        <dl className="mt-4 grid gap-px bg-current/20 sm:grid-cols-2">
-          <ReviewFact label="NETWORK" value="ARC TESTNET" />
-          <ReviewFact label="PAYMENT METHOD" value="USDC PAY PER USE" />
-          <ReviewFact label="AMOUNT" value={formatUSDCBaseUnits(readiness.plan.requirements.amount)} />
-          <ReviewFact label="RECIPIENT" value={readiness.plan.requirements.payTo} />
-          <ReviewFact label="VALID UNTIL" value={formatExecutionTimestamp(fromUnixSeconds(readiness.plan.paymentPayloadPreview.payload.authorization.validBefore))} />
-          <ReviewFact label="CHECKED" value={formatExecutionTimestamp(readiness.checkedAt)} />
-        </dl>
-        <details className="mt-4 border-t border-current pt-3 font-mono text-[10px] leading-relaxed"><summary className="cursor-pointer uppercase tracking-[0.1em]">TECHNICAL PAYMENT PROOF</summary><div className="mt-3"><span className="opacity-60">PLAN HASH / </span><span className="break-all">{readiness.plan.planHash}</span></div><div className="mt-2"><span className="opacity-60">AUTHORIZATION HASH / </span><span className="break-all">{readiness.plan.authorizationHash}</span></div></details>
+        <p className="text-[15px] leading-[22px]">{readiness.reason}</p>
+        <StaffFacts rows={[
+          ["Amount", formatUSDCBaseUnits(readiness.plan.requirements.amount)],
+          ["Money", "Test money, on Arc Testnet"],
+          ["Paid to", shortCode(readiness.plan.requirements.payTo), readiness.plan.requirements.payTo],
+          ["Pay before", formatExecutionTimestamp(fromUnixSeconds(readiness.plan.paymentPayloadPreview.payload.authorization.validBefore))],
+          ["Checked", formatExecutionTimestamp(readiness.checkedAt)],
+        ]} />
+        <StaffDetails plain title="Exact codes"><StaffFacts rows={[["Plan", shortCode(readiness.plan.planHash), readiness.plan.planHash], ["Authorization", shortCode(readiness.plan.authorizationHash), readiness.plan.authorizationHash]]} /></StaffDetails>
 
-        {!adapterReady ? <div className="mt-4 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--warn)]"><div className="uppercase tracking-[0.1em]">PAID USE IS NOT AVAILABLE</div><p className="mt-1 text-current/80">This environment is not accepting service payments right now.</p></div> : null}
+        {settlementReadiness && !adapterReady && !settlement && settlementReadiness.status !== "terminal" ? <p className="text-[15px] leading-[22px] text-[color:var(--r2-attention)]">Payments are not being taken right now.</p> : null}
 
         {readiness.status === "approval_required" && !approval ? <ConfirmationBox
-          title="CONFIRM THIS TASK"
-          description="Confirm the exact amount, recipient, and expiry above. This step is safe to retry."
-          value={confirmation}
-          onChange={setConfirmation}
-          phrase="APPROVE_ARC_TESTNET_X402"
-          action={busy === "approve" ? "SAVING CONFIRMATION..." : "CONFIRM TASK"}
-          disabled={busy !== null}
-          onSubmit={() => void approve()}
-          footnote={`RETRY-SAFE APPROVAL KEY / ${approvalKey}`}
+          title="1. Confirm this task" description="Check the amount, who is paid and the time limit above."
+          value={confirmation} onChange={setConfirmation} phrase="APPROVE_ARC_TESTNET_X402"
+          action={busy === "approve" ? "Saving" : "Confirm task"} disabled={busy !== null} onSubmit={() => void approve()}
         /> : null}
 
-        {approval ? <div className="mt-4 border-l-2 border-[color:var(--ok)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--ok)]"><div className="uppercase tracking-[0.1em]">CONFIRMED{adapterReady ? " / READY" : " / PAYMENT UNAVAILABLE"}</div><p className="mt-1 text-current/80">Expires {formatExecutionTimestamp(approval.expiresAt)}</p></div> : null}
+        {approval ? <p className="text-[15px] font-medium text-[color:var(--r2-ok)]">Confirmed until {formatExecutionTimestamp(approval.expiresAt)}.</p> : null}
+        {approval && !signature && !settlement ? <p className="text-[15px] leading-[22px] text-[color:var(--r2-attention)]">Sign the payment again to go on. This tab no longer holds your signature.</p> : null}
 
-        {approval ? <section aria-labelledby="x402-facilitator-verification" className="mt-4 border border-current p-3">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h4 id="x402-facilitator-verification" className="font-mono text-[9px] uppercase tracking-[0.14em]">PAYMENT APPROVAL CHECK</h4>{verification ? <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-[color:var(--ok)]">ACCEPTED</span> : null}</div>
-          <p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">Checks the wallet approval before payment. This check cannot move funds.</p>
-          {!signature && !settlement ? <p className="mt-3 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--warn)]">WALLET SIGNATURE REQUIRED / complete the authorization step first.</p> : null}
-          {!verification ? <ConfirmationBox title="CHECK BEFORE PAYMENT" description="Optional safety check. It confirms the wallet approval without sending payment." value={verificationConfirmation} onChange={setVerificationConfirmation} phrase="VERIFY_ARC_TESTNET_X402" action={busy === "verify" ? "CHECKING..." : "CHECK WALLET APPROVAL"} disabled={busy !== null || !signature} onSubmit={() => void verifyWithCircle()} /> : <details className="mt-3 border-t border-current pt-3 font-mono text-[10px] leading-relaxed text-[color:var(--ok)]"><summary className="cursor-pointer">CHECK DETAILS</summary><div className="mt-2">PAYER / {verification.payer ?? "NOT RETURNED"}</div><div className="mt-1 break-all">EVIDENCE / {verification.evidenceHash}</div><div className="mt-1">RECORDED / {formatExecutionTimestamp(verification.verifiedAt)}</div></details>}
-        </section> : null}
+        {approval && !verification ? <ConfirmationBox
+          title="2. Check the signature" description="Optional. It moves no money."
+          value={verificationConfirmation} onChange={setVerificationConfirmation} phrase="VERIFY_ARC_TESTNET_X402"
+          action={busy === "verify" ? "Checking" : "Check signature"} disabled={busy !== null || !signature} onSubmit={() => void verifyWithCircle()}
+        /> : null}
+        {approval && verification ? <StaffDetails plain title="Signature accepted"><StaffFacts rows={[["Payer", verification.payer ?? "Not given", verification.payer ?? undefined], ["Evidence", shortCode(verification.evidenceHash), verification.evidenceHash], ["Checked", formatExecutionTimestamp(verification.verifiedAt)]]} /></StaffDetails> : null}
 
-        {settlementReadiness ? <section aria-labelledby="x402-settlement-readiness" className="mt-4 border-t border-current pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h4 id="x402-settlement-readiness" className="font-mono text-[9px] uppercase tracking-[0.14em] opacity-70">SERVICE PAYMENT</h4><span className="font-mono text-[9px] uppercase tracking-[0.1em]" style={{ color: readinessToneColor(settlementReadinessTone(settlementReadiness.status)) }}>{settlementReadinessLabel(settlementReadiness.status)}</span></div>
-          <p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">{settlementReadiness.reason}</p>
-          <details className="mt-3"><summary className="cursor-pointer font-mono text-[9px] uppercase tracking-[0.1em]">TECHNICAL PAYMENT STATUS</summary><dl className="mt-3 grid gap-px bg-current/20 sm:grid-cols-2"><ReviewFact label="STATE" value={settlementReadiness.state.replaceAll("_", " ")} /><ReviewFact label="NEXT ACTION" value={settlementReadiness.nextAction.replaceAll("_", " ")} /><ReviewFact label="PAYMENT REFERENCE" value={settlementReadiness.settlementRef ?? "NOT RECORDED"} /><ReviewFact label="PROVIDER TRANSFER" value={settlementReadiness.providerTransferId ?? "NOT RECORDED"} /></dl></details>
-          {settlementReadiness.status === "ready" ? <ConfirmationBox title="PAY AND HIRE THIS AGENT" description="This sends the approved payment to the selected service and returns the agent result with payment proof." value={settlementConfirmation} onChange={setSettlementConfirmation} phrase="EXECUTE_ARC_TESTNET_X402" action={busy === "settle" ? "HIRING AGENT..." : "PAY AND HIRE AGENT"} disabled={busy !== null || !signature || AGON_PREVIEW_MODE} onSubmit={() => void settle()} /> : null}
-          {settlement ? <div role="status" className="mt-3 border-l-2 border-[color:var(--ok)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--ok)]"><p>{settlement.state === "service_delivered" ? "SERVICE DELIVERED" : "PAYMENT SUBMITTED"} / {settlement.providerTransferId ?? settlement.transaction ?? "REFERENCE PENDING"}</p>{settlement.responseHash ? <p className="mt-1 break-all">RESPONSE HASH / {settlement.responseHash}</p> : null}{settlement.serviceResult !== undefined ? <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap border border-current/30 p-3 text-current">{JSON.stringify(settlement.serviceResult, null, 2)}</pre> : null}</div> : null}
-        </section> : null}
+        {settlementReadiness ? <>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--r2-edge)] pt-4"><h5 className="text-[16px] font-semibold leading-[22px]">Payment</h5><StaffTag tone={tone(settlementReadinessTone(settlementReadiness.status))}>{settlementReadinessLabel(settlementReadiness.status)}</StaffTag></div>
+          <p className="text-[15px] leading-[22px]">{settlementReadiness.reason}</p>
+          <StaffDetails plain title="Payment record"><StaffFacts rows={[["State", plainCode(settlementReadiness.state)], ["Next", plainCode(settlementReadiness.nextAction)], ["Payment reference", settlementReadiness.settlementRef ?? "None yet", settlementReadiness.settlementRef ?? undefined], ["Transfer", settlementReadiness.providerTransferId ?? "None yet", settlementReadiness.providerTransferId ?? undefined]]} /></StaffDetails>
+          {settlementReadiness.status === "ready" ? <ConfirmationBox
+            title="3. Pay and hire" description="This sends the payment and returns the agent's answer."
+            value={settlementConfirmation} onChange={setSettlementConfirmation} phrase="EXECUTE_ARC_TESTNET_X402"
+            action={busy === "settle" ? "Hiring" : "Pay and hire"} disabled={busy !== null || !signature || AGON_PREVIEW_MODE} onSubmit={() => void settle()}
+          /> : null}
+          {settlement ? <div role="status" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <p className="text-[16px] font-semibold text-[color:var(--r2-ok)]">{settlement.state === "service_delivered" ? "The agent answered" : "Payment sent"}</p>
+            <StaffFacts rows={[["Transfer", settlement.providerTransferId ?? settlement.transaction ?? "Not known yet", settlement.providerTransferId ?? settlement.transaction ?? undefined], ...(settlement.responseHash ? [["Answer code", shortCode(settlement.responseHash), settlement.responseHash] as [string, string, string]] : [])]} />
+            {settlement.serviceResult !== undefined ? <pre tabIndex={0} aria-label="The agent's answer" className="max-h-72 overflow-auto whitespace-pre-wrap rounded-[16px] bg-[color:var(--r2-soft)] p-4 font-[inherit] text-[14px] leading-[20px] [overflow-wrap:anywhere]">{JSON.stringify(settlement.serviceResult, null, 2)}</pre> : null}
+          </div> : null}
+        </> : null}
 
-        {reconciliationReadiness ? <section className="mt-4 border-t border-current pt-4">
-          <div className="font-mono text-[9px] uppercase tracking-[0.12em]">CONFIRM PAYMENT RECEIPT</div>
-          <p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">{reconciliationReadiness.reason}</p>
-          {reconciliationReadiness.lookupEnabled && (reconciliationReadiness.status === "lookup_required" || reconciliationReadiness.nextAction === "reconcile_receipt") ? <ConfirmationBox title="CHECK THE PROVIDER RECEIPT" description="This is a read-only payment lookup. It cannot submit another payment." value={reconciliationConfirmation} onChange={setReconciliationConfirmation} phrase="RECONCILE_ARC_TESTNET_X402" action={busy === "reconcile" ? "CHECKING RECEIPT..." : "CHECK RECEIPT"} disabled={busy !== null} onSubmit={() => void reconcile()} /> : null}
-          {reconciliation ? <p role="status" className="mt-3 border-l-2 border-[color:var(--ok)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--ok)]">LOOKUP {reconciliation.status.toUpperCase()} / STATE {reconciliation.state.replaceAll("_", " ").toUpperCase()}</p> : null}
-        </section> : null}
+        {reconciliationReadiness ? <>
+          <h5 className="border-t border-[color:var(--r2-edge)] pt-4 text-[16px] font-semibold leading-[22px]">Receipt</h5>
+          <p className="text-[15px] leading-[22px]">{reconciliationReadiness.reason}</p>
+          {reconciliationReadiness.lookupEnabled && (reconciliationReadiness.status === "lookup_required" || reconciliationReadiness.nextAction === "reconcile_receipt") ? <ConfirmationBox
+            title="Look up the receipt" description="This only reads. It can't pay again."
+            value={reconciliationConfirmation} onChange={setReconciliationConfirmation} phrase="RECONCILE_ARC_TESTNET_X402"
+            action={busy === "reconcile" ? "Checking" : "Look up receipt"} disabled={busy !== null} onSubmit={() => void reconcile()}
+          /> : null}
+          {reconciliation ? <p role="status" className="text-[15px] font-medium">Look-up: {plainCode(reconciliation.status)}. Payment: {plainCode(reconciliation.state)}.</p> : null}
+        </> : null}
       </> : null}
     </section>
   );
 }
 
-function ConfirmationBox({ title, description, value, onChange, phrase, action, disabled, onSubmit, footnote }: { title: string; description: string; value: string; onChange: (value: string) => void; phrase: string; action: string; disabled: boolean; onSubmit: () => void; footnote?: string }) {
-  return <div className="mt-4 border border-current p-3"><div className="font-mono text-[9px] uppercase tracking-[0.12em]">{title}</div><p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">{description}</p><label className="mt-3 block font-mono text-[9px] uppercase tracking-[0.1em] opacity-70">TYPE TO CONFIRM<input value={value} onChange={(event) => onChange(event.target.value)} placeholder={phrase} autoComplete="off" spellCheck={false} className="mt-2 h-10 w-full border border-current bg-transparent px-3 font-mono text-[10px] text-current placeholder:opacity-40" /></label>{footnote ? <div className="mt-2 break-all font-mono text-[9px] uppercase tracking-[0.08em] opacity-50">{footnote}</div> : null}<TagButton variant="primary" size="sm" className="mt-3" onClick={onSubmit} disabled={disabled || value !== phrase}>{action}</TagButton></div>;
+function ConfirmationBox({ title, description, value, onChange, phrase, action, disabled, onSubmit }: { title: string; description: string; value: string; onChange: (value: string) => void; phrase: string; action: string; disabled: boolean; onSubmit: () => void }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3 rounded-[16px] bg-[color:var(--r2-soft)] p-4 [&>div]:w-full">
+      <div><p className="text-[16px] font-semibold leading-[22px]">{title}</p><p className="mt-1 text-[15px] leading-[22px]">{description}</p></div>
+      <TextField label="Type this to confirm" hint={phrase} value={value} onChange={(event) => onChange(event.target.value)} autoComplete="off" spellCheck={false} />
+      <StaffButton variant="primary" onClick={onSubmit} disabled={disabled || value !== phrase}>{action}</StaffButton>
+    </div>
+  );
 }
 
 function fromUnixSeconds(value: string): string {
   const seconds = Number(value);
   return Number.isSafeInteger(seconds) ? new Date(seconds * 1000).toISOString() : value;
-}
-
-function readinessToneColor(tone: "warn" | "ok" | "err"): string {
-  return tone === "ok" ? "var(--ok)" : tone === "err" ? "var(--err)" : "var(--warn)";
-}
-
-function ReviewFact({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 bg-black/10 p-3"><dt className="font-mono text-[8px] uppercase tracking-[0.12em] opacity-60">{label}</dt><dd className="mt-1 break-all font-mono text-[10px] leading-relaxed">{value}</dd></div>;
 }
 
 function message(failure: unknown, fallback: string): string {

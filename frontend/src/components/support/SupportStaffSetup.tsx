@@ -1,12 +1,91 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+
+import { SelectField, TextField } from "@/components/agon/list/ListFields";
+import { R2Button, R2Page, R2Section } from "@/components/r2/ui";
+import { StaffButton, StaffDone, StaffEmpty, StaffError, StaffTag } from "@/components/admin/ui";
+import { sentence } from "@/lib/agon/sign-in-copy";
 import { createStaffAccount, disableStaffAccount, listStaffAccounts, type StaffAccountRecord } from "@/lib/support";
+import { STAFF_ROLES, staffRole } from "@/lib/support-staff";
 
 export function SupportStaffSetup() {
-  const [token, setToken] = useState(""); const [staff, setStaff] = useState<StaffAccountRecord[]>([]); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [unlocked, setUnlocked] = useState(false);
-  async function load(value = token) { setBusy(true); setError(""); try { const result = await listStaffAccounts(value); setStaff(result.staff); setUnlocked(true); } catch (cause) { setError(cause instanceof Error ? cause.message : "Access failed"); } finally { setBusy(false); } }
-  async function create(form: FormData) { setBusy(true); setError(""); try { await createStaffAccount(token, { email: String(form.get("email") ?? ""), displayName: String(form.get("displayName") ?? ""), password: String(form.get("password") ?? ""), role: String(form.get("role") ?? "support") }); await load(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Account could not be created"); } finally { setBusy(false); } }
-  if (!unlocked) return <div className="grid gap-4 border border-[color:var(--hairline-strong)] bg-canvas-2 p-7"><label className="grid gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-2">Owner access key<input value={token} onChange={(event) => setToken(event.target.value)} type="password" autoComplete="off" className="min-h-12 border border-[color:var(--hairline-strong)] bg-canvas px-4 font-sans text-sm normal-case tracking-normal text-ink outline-none focus:border-accent" /></label>{error ? <p role="alert" className="font-mono text-xs text-danger">{error}</p> : null}<button disabled={busy || !token} onClick={() => void load()} className="min-h-12 bg-accent px-6 font-mono text-xs uppercase tracking-[0.12em] text-canvas disabled:opacity-50">Open team setup</button></div>;
-  return <div className="grid gap-8"><form action={create} className="grid gap-4 border border-[color:var(--hairline-strong)] bg-canvas-2 p-7"><h2 className="font-sans text-xl font-semibold">Add a teammate</h2><div className="grid gap-4 md:grid-cols-2"><input required name="displayName" minLength={2} maxLength={80} placeholder="Display name" className="min-h-12 border border-[color:var(--hairline-strong)] bg-canvas px-4 text-sm" /><input required name="email" type="email" placeholder="Work email" className="min-h-12 border border-[color:var(--hairline-strong)] bg-canvas px-4 text-sm" /><input required name="password" type="password" minLength={12} maxLength={128} placeholder="Temporary password" className="min-h-12 border border-[color:var(--hairline-strong)] bg-canvas px-4 text-sm" /><select name="role" className="min-h-12 border border-[color:var(--hairline-strong)] bg-canvas px-4 text-sm"><option value="support">Support</option><option value="technical">Technical support</option></select></div><p className="font-mono text-[10px] leading-relaxed text-ink-3">Share the temporary password privately. The teammate must replace it at first sign-in.</p>{error ? <p role="alert" className="font-mono text-xs text-danger">{error}</p> : null}<button disabled={busy} className="min-h-12 bg-accent px-6 font-mono text-xs uppercase tracking-[0.12em] text-canvas">Create account</button></form><section className="border border-[color:var(--hairline-strong)]"><header className="border-b border-[color:var(--hairline)] p-5"><h2 className="font-sans text-xl font-semibold">Support team</h2></header>{staff.length === 0 ? <p className="p-5 text-sm text-ink-3">No staff accounts yet.</p> : staff.map((person) => <div key={person.staff_id} className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--hairline)] p-5 last:border-0"><div><p className="font-sans text-sm font-semibold">{person.display_name}</p><p className="mt-1 font-mono text-[10px] text-ink-3">{person.email} · {person.role} · {person.status}</p></div>{person.status === "active" ? <button onClick={() => void disableStaffAccount(token, person.staff_id).then(() => load())} className="min-h-11 border border-danger px-4 font-mono text-[10px] uppercase tracking-[0.1em] text-danger">Disable</button> : null}</div>)}</section></div>;
+  const [token, setToken] = useState("");
+  const [staff, setStaff] = useState<StaffAccountRecord[]>([]);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [closing, setClosing] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>, fallback: string, success = ""): Promise<boolean> {
+    setBusy(true); setError(""); setDone("");
+    try {
+      await action();
+      setStaff((await listStaffAccounts(token)).staff);
+      setUnlocked(true); setDone(success);
+      return true;
+    } catch (cause) { setError(cause instanceof Error ? sentence(cause.message) : fallback); return false; }
+    finally { setBusy(false); }
+  }
+
+  async function create(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const box = e.currentTarget;
+    const form = new FormData(box);
+    const value = (key: string) => String(form.get(key) ?? "");
+    const ok = await run(() => createStaffAccount(token, { email: value("email"), displayName: value("displayName"), password: value("password"), role: value("role") || "support" }), "The account was not made. Try again.", `Account made for ${value("displayName")}.`);
+    if (ok) box.reset();
+  }
+
+  if (!unlocked) return (
+    <R2Page title="Support team setup" subtitle="Add or close support accounts.">
+      <form onSubmit={(e) => { e.preventDefault(); if (token && !busy) void run(async () => {}, "Access failed."); }} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <TextField label="Owner access key" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} hint="Never saved in this browser." />
+        {error ? <StaffError>{error}</StaffError> : null}
+        <R2Button type="submit" busy={busy} disabled={!token}>{busy ? "Checking" : "Open team setup"}</R2Button>
+      </form>
+    </R2Page>
+  );
+
+  return (
+    <R2Page title="Support team setup" subtitle="Add or close support accounts.">
+      {error ? <StaffError>{error}</StaffError> : null}
+      {done ? <StaffDone>{done}</StaffDone> : null}
+      <R2Section title="Team" id="team-list">
+        {staff.length === 0 ? <StaffEmpty>No accounts yet.</StaffEmpty> : (
+          <ul className="divide-y divide-[color:var(--r2-edge)]">
+            {staff.map((person) => (
+              <li key={person.staff_id} className="py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[16px] font-semibold leading-[22px] text-ink [overflow-wrap:anywhere]">{person.display_name}</p>
+                    <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">{person.email}, {staffRole(person.role)}</p>
+                  </div>
+                  {person.status !== "active" ? <StaffTag>Closed</StaffTag> : closing === person.staff_id ? null : <StaffButton variant="danger" disabled={busy} onClick={() => setClosing(person.staff_id)}>Close<span className="sr-only"> account of {person.display_name}</span></StaffButton>}
+                </div>
+                {closing === person.staff_id && person.status === "active" ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <p className="mr-auto text-[15px] leading-[22px] text-ink">Close this account?</p>
+                    <StaffButton disabled={busy} onClick={() => setClosing(null)}>Keep it</StaffButton>
+                    <StaffButton variant="danger" disabled={busy} onClick={() => void run(() => disableStaffAccount(token, person.staff_id), "The account is still open. Try again.", `${person.display_name}'s account is closed.`).then((ok) => { if (ok) setClosing(null); })}>Yes, close it</StaffButton>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </R2Section>
+      <R2Section title="Add a teammate" id="team-add">
+        <form onSubmit={(e) => void create(e)} className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
+          <TextField label="Name" name="displayName" required minLength={2} maxLength={80} autoComplete="off" />
+          <TextField label="Work email" name="email" type="email" required autoComplete="off" />
+          <TextField label="Temporary password" name="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" hint="Share it privately. They change it at first sign-in." />
+          <SelectField label="Role" name="role">{STAFF_ROLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</SelectField>
+          <R2Button type="submit" busy={busy}>{busy ? "Saving" : "Make account"}</R2Button>
+        </form>
+      </R2Section>
+    </R2Page>
+  );
 }

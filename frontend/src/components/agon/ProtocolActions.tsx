@@ -4,19 +4,20 @@ import { useMemo, useState, type ReactNode } from "react";
 import { keccak256, stringToHex, type Abi } from "viem";
 import { useAccount } from "wagmi";
 
+import { SelectField, TextField } from "@/components/agon/list/ListFields";
+import { StaffButton, StaffCard, StaffDone, StaffError } from "@/components/admin/ui";
 import { useArcWrite } from "@/hooks/useArcWrite";
 import type { CircleWriteArgs } from "@/hooks/useCircleExecute";
 import { AGON_CONTRACTS, EXPLORER, USDC, confirmTx } from "@/lib/arc";
 import { agonArenaAbi, agonJobEscrowAbi, agonPrizeVaultAbi, agonSyndicateRegistryAbi, agonUsdcAbi } from "@/lib/agon/abi";
 
-const inputClass = "h-11 w-full border border-[color:var(--hairline-strong)] bg-canvas-2 px-3 font-mono text-xs outline-none focus:border-ink";
 const CONFIRMATION = "EXECUTE_ARC_TESTNET_WRITE";
 
 export function ProtocolActions() {
   const { address } = useAccount();
   const { writeContractAsync, isPending } = useArcWrite();
   const [confirmation, setConfirmation] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; hash: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [jobId, setJobId] = useState("");
@@ -56,7 +57,7 @@ export function ProtocolActions() {
 
   async function submit(action: () => Promise<`0x${string}`>, label: string) {
     if (!confirmed) {
-      setError(`Type ${CONFIRMATION} before sending an operator write.`);
+      setError(`Type ${CONFIRMATION} first.`);
       return;
     }
     setNotice(null);
@@ -64,7 +65,7 @@ export function ProtocolActions() {
     try {
       const txHash = await action();
       await confirmTx(txHash);
-      setNotice(`${label} confirmed on Arc Testnet: ${txHash}`);
+      setNotice({ text: `${label} confirmed.`, hash: txHash });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : `${label} failed.`);
     }
@@ -77,84 +78,77 @@ export function ProtocolActions() {
   const deadlineSeconds = claimDeadline ? BigInt(Math.floor(new Date(claimDeadline).getTime() / 1000)) : 0n;
 
   return (
-    <section className="mt-2 border border-[color:var(--hairline-strong)] bg-canvas-2 p-5 sm:p-7">
-      <p className="font-mono text-[10px] uppercase tracking-[.16em] text-accent">CONNECTED WALLET CONTROL PLANE</p>
-      <h2 className="mt-3 font-stencil text-4xl uppercase leading-none">Operate the deployed protocol.</h2>
-      <p className="mt-4 max-w-3xl font-mono text-xs leading-6 text-ink-2">Every transaction is wallet-originated, pinned to Arc Testnet, and accepted only after a successful receipt. Contract role checks remain authoritative.</p>
-      <label className="mt-5 grid max-w-xl gap-1">
-        <span className="font-mono text-[9px] uppercase tracking-[.12em] text-ink-3">TYPE {CONFIRMATION}</span>
-        <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className={inputClass} autoComplete="off" />
-      </label>
-      {notice ? <p role="status" className="mt-5 border-l-2 border-accent p-3 font-mono text-xs leading-6">{notice} <a href={`${EXPLORER}/tx/${notice.split(": ").at(-1)}`} target="_blank" rel="noreferrer" className="underline">VIEW RECEIPT</a></p> : null}
-      {error ? <p role="alert" className="mt-5 border-l-2 border-[color:var(--err)] p-3 font-mono text-xs leading-6 text-[color:var(--err)]">{error}</p> : null}
+    <StaffCard title="Direct actions" note="Each one is signed by your wallet and sent to the live contracts on the test network." level={3}>
+      <TextField label="Type this to switch the buttons on" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck={false} hint={CONFIRMATION} />
+      {notice ? <StaffDone>{notice.text} <a href={`${EXPLORER}/tx/${notice.hash}`} target="_blank" rel="noreferrer" className="underline underline-offset-4">See the record</a></StaffDone> : null}
+      {error ? <StaffError>{error}</StaffError> : null}
 
-      <div className="mt-8 grid gap-8 xl:grid-cols-2">
-        <ActionBlock title="Job escrow creation">
-          <Field label="LISTING ID" value={listingId} setValue={setListingId} />
-          <Field label="TERMS HASH" value={termsHash} setValue={setTermsHash} placeholder="bytes32, or leave blank for admin terms" />
-          <div className="grid gap-2 sm:grid-cols-3"><Field label="AMOUNT" value={amount} setValue={setAmount} /><div className="border border-[color:var(--hairline-strong)] p-3 font-mono text-[10px] text-ink-2"><span className="block text-[9px] uppercase tracking-[.12em] text-ink-3">PROTOCOL FEE</span><span className="mt-2 block">5% fixed</span></div><Field label="REVIEW HOURS" value={reviewHours} setValue={setReviewHours} /></div>
-          <button type="button" disabled={isPending || !confirmed || amountUnits === 0n} className="action" onClick={() => void submit(() => writeContractAsync({ address: USDC, abi: agonUsdcAbi, functionName: "approve", args: [AGON_CONTRACTS.JobEscrow, amountUnits] }), "USDC escrow approval")}>1. APPROVE EXACT PRINCIPAL</button>
-          <button type="button" disabled={isPending || !confirmed || !positive(listingId) || amountUnits === 0n || reviewUnits < 1n || reviewUnits > 720n} className="action" onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.JobEscrow, abi: agonJobEscrowAbi, functionName: "createJob", args: [clientReference, BigInt(listingId), parsedTerms, amountUnits, reviewUnits] }), "Escrow job creation")}>2. CREATE FUNDED JOB</button>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 xl:grid-cols-2">
+        <ActionBlock title="Start a job paid on delivery">
+          <Field label="Listing number" value={listingId} setValue={setListingId} />
+          <Field label="Terms code" value={termsHash} setValue={setTermsHash} hint="Leave empty to use the standard terms." />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"><Field label="Amount in units" value={amount} setValue={setAmount} hint="1000000 units is 1 USDC." /><Field label="Hours to review" value={reviewHours} setValue={setReviewHours} hint="From 1 to 720. The Agon fee is 5%." /></div>
+          <StaffButton disabled={isPending || !confirmed || amountUnits === 0n} onClick={() => void submit(() => writeContractAsync({ address: USDC, abi: agonUsdcAbi, functionName: "approve", args: [AGON_CONTRACTS.JobEscrow, amountUnits] }), "USDC escrow approval")}>1. Allow the exact amount</StaffButton>
+          <StaffButton disabled={isPending || !confirmed || !positive(listingId) || amountUnits === 0n || reviewUnits < 1n || reviewUnits > 720n} onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.JobEscrow, abi: agonJobEscrowAbi, functionName: "createJob", args: [clientReference, BigInt(listingId), parsedTerms, amountUnits, reviewUnits] }), "Escrow job creation")}>2. Create the paid job</StaffButton>
         </ActionBlock>
 
-        <ActionBlock title="Job escrow lifecycle">
-          <Field label="JOB ID" value={jobId} setValue={setJobId} />
-          <Field label="DELIVERABLE OR REASON HASH" value={jobHash} setValue={setJobHash} placeholder="bytes32" />
+        <ActionBlock title="Run a job paid on delivery">
+          <Field label="Job number" value={jobId} setValue={setJobId} />
+          <Field label="Delivery or reason code" value={jobHash} setValue={setJobHash} hint="0x and 64 characters." />
           <ActionGrid>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "acceptJob", [BigInt(jobId)], "Job acceptance", submit)}>ACCEPT JOB</WriteButton>
-            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "submitJob", [BigInt(jobId), jobHash], "Job submission", submit)}>SUBMIT DELIVERY</WriteButton>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "acceptSubmission", [BigInt(jobId)], "Delivery acceptance", submit)}>ACCEPT DELIVERY</WriteButton>
-            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "rejectSubmission", [BigInt(jobId), jobHash], "Delivery rejection", submit)}>REJECT DELIVERY</WriteButton>
-            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "openDispute", [BigInt(jobId), jobHash], "Dispute opening", submit)}>OPEN DISPUTE</WriteButton>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "autoAccept", [BigInt(jobId)], "Timed auto-acceptance", submit)}>AUTO-ACCEPT</WriteButton>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "failJob", [BigInt(jobId)], "Timed job refund", submit)}>REFUND TIMEOUT</WriteButton>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "resolveDispute", [BigInt(jobId), true], "Provider dispute resolution", submit)}>RESOLVE TO PROVIDER</WriteButton>
-            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "resolveDispute", [BigInt(jobId), false], "Buyer dispute resolution", submit)}>RESOLVE TO BUYER</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "acceptJob", [BigInt(jobId)], "Job acceptance", submit)}>Accept the job</WriteButton>
+            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "submitJob", [BigInt(jobId), jobHash], "Job submission", submit)}>Send the delivery</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "acceptSubmission", [BigInt(jobId)], "Delivery acceptance", submit)}>Accept the delivery</WriteButton>
+            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "rejectSubmission", [BigInt(jobId), jobHash], "Delivery rejection", submit)}>Reject the delivery</WriteButton>
+            <WriteButton disabled={!positive(jobId) || !bytes32(jobHash)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "openDispute", [BigInt(jobId), jobHash], "Dispute opening", submit)}>Open a dispute</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "autoAccept", [BigInt(jobId)], "Timed auto-acceptance", submit)}>Accept after the time limit</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "failJob", [BigInt(jobId)], "Timed job refund", submit)}>Refund after the time limit</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "resolveDispute", [BigInt(jobId), true], "Provider dispute resolution", submit)}>Settle for the seller</WriteButton>
+            <WriteButton disabled={!positive(jobId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.JobEscrow, agonJobEscrowAbi, "resolveDispute", [BigInt(jobId), false], "Buyer dispute resolution", submit)}>Settle for the buyer</WriteButton>
           </ActionGrid>
         </ActionBlock>
 
-        <ActionBlock title="Arena evaluator lifecycle">
-          <Field label="EVALUATION ID" value={evaluationId} setValue={setEvaluationId} />
-          <Field label="EVIDENCE OR RESPONSE HASH" value={arenaHash} setValue={setArenaHash} placeholder="bytes32" />
-          <Field label="SCORE 0-100" value={arenaScore} setValue={setArenaScore} />
+        <ActionBlock title="Run an Arena test">
+          <Field label="Test number" value={evaluationId} setValue={setEvaluationId} />
+          <Field label="Evidence or answer code" value={arenaHash} setValue={setArenaHash} hint="0x and 64 characters." />
+          <Field label="Score, 0 to 100" value={arenaScore} setValue={setArenaScore} />
           <ActionGrid>
-            <WriteButton disabled={!positive(evaluationId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "startEvaluation", [BigInt(evaluationId)], "Arena start", submit)}>START</WriteButton>
-            <WriteButton disabled={!positive(evaluationId) || !parsedArenaHash} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "submitEvidence", [BigInt(evaluationId), parsedArenaHash], "Arena evidence submission", submit)}>SUBMIT EVIDENCE</WriteButton>
-            <WriteButton disabled={!positive(evaluationId) || !parsedArenaHash || !/^\d+$/.test(arenaScore) || Number(arenaScore) > 100} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "scoreEvaluation", [BigInt(evaluationId), Number(arenaScore), parsedArenaHash], "Arena score", submit)}>SCORE</WriteButton>
-            <WriteButton disabled={!positive(evaluationId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "expireEvaluation", [BigInt(evaluationId)], "Arena expiry", submit)}>EXPIRE</WriteButton>
+            <WriteButton disabled={!positive(evaluationId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "startEvaluation", [BigInt(evaluationId)], "Arena start", submit)}>Start</WriteButton>
+            <WriteButton disabled={!positive(evaluationId) || !parsedArenaHash} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "submitEvidence", [BigInt(evaluationId), parsedArenaHash], "Arena evidence submission", submit)}>Send evidence</WriteButton>
+            <WriteButton disabled={!positive(evaluationId) || !parsedArenaHash || !/^\d+$/.test(arenaScore) || Number(arenaScore) > 100} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "scoreEvaluation", [BigInt(evaluationId), Number(arenaScore), parsedArenaHash], "Arena score", submit)}>Save the score</WriteButton>
+            <WriteButton disabled={!positive(evaluationId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.Arena, agonArenaAbi, "expireEvaluation", [BigInt(evaluationId)], "Arena expiry", submit)}>End as expired</WriteButton>
           </ActionGrid>
         </ActionBlock>
 
-        <ActionBlock title="Syndicate lifecycle">
-          <Field label="NAME OR NAME HASH" value={syndicateName} setValue={setSyndicateName} />
-          <Field label="CAMPAIGN OR CAMPAIGN HASH" value={campaign} setValue={setCampaign} />
-          <button type="button" disabled={isPending || !confirmed || !syndicateName || !campaign} className="action" onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.SyndicateRegistry, abi: agonSyndicateRegistryAbi, functionName: "createSyndicate", args: [bytes32(syndicateName) ?? keccak256(stringToHex(syndicateName)), bytes32(campaign) ?? keccak256(stringToHex(campaign))] }), "Syndicate creation")}>CREATE SYNDICATE</button>
-          <div className="grid grid-cols-2 gap-2"><Field label="SYNDICATE ID" value={syndicateId} setValue={setSyndicateId} /><Field label="ERC-8004 AGENT ID" value={agentId} setValue={setAgentId} /></div>
+        <ActionBlock title="Run a team">
+          <Field label="Team name" value={syndicateName} setValue={setSyndicateName} hint="Or its 0x code." />
+          <Field label="Season name" value={campaign} setValue={setCampaign} hint="Or its 0x code." />
+          <StaffButton disabled={isPending || !confirmed || !syndicateName || !campaign} onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.SyndicateRegistry, abi: agonSyndicateRegistryAbi, functionName: "createSyndicate", args: [bytes32(syndicateName) ?? keccak256(stringToHex(syndicateName)), bytes32(campaign) ?? keccak256(stringToHex(campaign))] }), "Syndicate creation")}>Create the team</StaffButton>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"><Field label="Team number" value={syndicateId} setValue={setSyndicateId} /><Field label="Agent number" value={agentId} setValue={setAgentId} /></div>
           <ActionGrid>
-            <WriteButton disabled={!positive(syndicateId) || !positive(agentId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "joinSyndicate", [BigInt(syndicateId), BigInt(agentId)], "Syndicate membership", submit)}>JOIN AGENT</WriteButton>
-            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "lockRoster", [BigInt(syndicateId)], "Roster lock", submit)}>LOCK ROSTER</WriteButton>
-            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "startCompetition", [BigInt(syndicateId)], "Competition start", submit)}>START CAMPAIGN</WriteButton>
-            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "settleCampaign", [BigInt(syndicateId)], "Campaign settlement", submit)}>SETTLE CAMPAIGN</WriteButton>
+            <WriteButton disabled={!positive(syndicateId) || !positive(agentId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "joinSyndicate", [BigInt(syndicateId), BigInt(agentId)], "Syndicate membership", submit)}>Add the agent</WriteButton>
+            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "lockRoster", [BigInt(syndicateId)], "Roster lock", submit)}>Lock the team list</WriteButton>
+            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "startCompetition", [BigInt(syndicateId)], "Competition start", submit)}>Start the season</WriteButton>
+            <WriteButton disabled={!positive(syndicateId)} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.SyndicateRegistry, agonSyndicateRegistryAbi, "settleCampaign", [BigInt(syndicateId)], "Campaign settlement", submit)}>Settle the season</WriteButton>
           </ActionGrid>
         </ActionBlock>
 
-        <ActionBlock title="Prize vault lifecycle">
-          <Field label="POOL KEY" value={poolKey} setValue={setPoolKey} placeholder="bytes32" />
-          <div className="grid grid-cols-2 gap-2"><Field label="KIND 0 ARENA / 1 SYNDICATE" value={poolKind} setValue={setPoolKind} /><Field label="SOURCE ID" value={sourceId} setValue={setSourceId} /></div>
-          <div className="grid grid-cols-2 gap-2"><Field label="PRINCIPAL" value={principal} setValue={setPrincipal} /><Field label="FEE BPS" value={poolFeeBps} setValue={setPoolFeeBps} /></div>
-          <p className="font-mono text-[10px] text-ink-3">SPONSOR {address ?? "CONNECT WALLET"} / APPROVAL {poolFundingTotal.toString()} BASE UNITS</p>
-          <button type="button" disabled={isPending || !confirmed || poolFundingTotal === 0n} className="action" onClick={() => void submit(() => writeContractAsync({ address: USDC, abi: agonUsdcAbi, functionName: "approve", args: [AGON_CONTRACTS.PrizeVault, poolFundingTotal] }), "Prize pool USDC approval")}>1. APPROVE EXACT POOL TOTAL</button>
-          <button type="button" disabled={isPending || !confirmed || !parsedPoolKey || !address || !positive(sourceId) || principalUnits === 0n || poolFeeUnits > 1000n || !/^[01]$/.test(poolKind)} className="action" onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.PrizeVault, abi: agonPrizeVaultAbi, functionName: "createPool", args: [parsedPoolKey!, Number(poolKind), BigInt(sourceId), address!, principalUnits, Number(poolFeeUnits)] }), "Prize pool funding")}>2. CREATE FUNDED POOL</button>
-          <Field label="PAYOUT ROOT" value={payoutRoot} setValue={setPayoutRoot} placeholder="bytes32" />
-          <div className="grid grid-cols-2 gap-2"><Field label="PAYOUT TOTAL" value={payoutTotal} setValue={setPayoutTotal} /><Field label="CLAIM DEADLINE" value={claimDeadline} setValue={setClaimDeadline} type="datetime-local" /></div>
+        <ActionBlock title="Run a prize pool">
+          <Field label="Prize pool code" value={poolKey} setValue={setPoolKey} hint="0x and 64 characters." />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"><SelectField label="Pool for" value={poolKind} onChange={(event) => setPoolKind(event.target.value)}><option value="0">Arena</option><option value="1">Team</option></SelectField><Field label="Arena test or team number" value={sourceId} setValue={setSourceId} /></div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"><Field label="Prize in units" value={principal} setValue={setPrincipal} hint="1000000 units is 1 USDC." /><Field label="Fee in hundredths of a percent" value={poolFeeBps} setValue={setPoolFeeBps} hint="100 is 1%. At most 1000." /></div>
+          <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">Paid by {address ?? "nobody yet, connect a wallet"}. Total with the fee: {poolFundingTotal.toString()} units.</p>
+          <StaffButton disabled={isPending || !confirmed || poolFundingTotal === 0n} onClick={() => void submit(() => writeContractAsync({ address: USDC, abi: agonUsdcAbi, functionName: "approve", args: [AGON_CONTRACTS.PrizeVault, poolFundingTotal] }), "Prize pool USDC approval")}>1. Allow the exact total</StaffButton>
+          <StaffButton disabled={isPending || !confirmed || !parsedPoolKey || !address || !positive(sourceId) || principalUnits === 0n || poolFeeUnits > 1000n || !/^[01]$/.test(poolKind)} onClick={() => void submit(() => writeContractAsync({ address: AGON_CONTRACTS.PrizeVault, abi: agonPrizeVaultAbi, functionName: "createPool", args: [parsedPoolKey!, Number(poolKind), BigInt(sourceId), address!, principalUnits, Number(poolFeeUnits)] }), "Prize pool funding")}>2. Create the paid pool</StaffButton>
+          <Field label="Payout list code" value={payoutRoot} setValue={setPayoutRoot} hint="0x and 64 characters." />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2"><Field label="Payout total in units" value={payoutTotal} setValue={setPayoutTotal} /><Field label="Claim before" value={claimDeadline} setValue={setClaimDeadline} type="datetime-local" /></div>
           <ActionGrid>
-            <WriteButton disabled={!parsedPoolKey || !bytes32(payoutRoot) || !positive(payoutTotal) || deadlineSeconds <= BigInt(Math.floor(Date.now() / 1000))} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.PrizeVault, agonPrizeVaultAbi, "publishPayoutRoot", [parsedPoolKey, payoutRoot, BigInt(payoutTotal), deadlineSeconds], "Payout root publication", submit)}>PUBLISH ROOT</WriteButton>
-            <WriteButton disabled={!parsedPoolKey} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.PrizeVault, agonPrizeVaultAbi, "refundRemaining", [parsedPoolKey], "Prize pool refund", submit)}>REFUND REMAINING</WriteButton>
+            <WriteButton disabled={!parsedPoolKey || !bytes32(payoutRoot) || !positive(payoutTotal) || deadlineSeconds <= BigInt(Math.floor(Date.now() / 1000))} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.PrizeVault, agonPrizeVaultAbi, "publishPayoutRoot", [parsedPoolKey, payoutRoot, BigInt(payoutTotal), deadlineSeconds], "Payout root publication", submit)}>Publish the payout list</WriteButton>
+            <WriteButton disabled={!parsedPoolKey} onClick={() => submitWrite(writeContractAsync, AGON_CONTRACTS.PrizeVault, agonPrizeVaultAbi, "refundRemaining", [parsedPoolKey], "Prize pool refund", submit)}>Refund what is left</WriteButton>
           </ActionGrid>
         </ActionBlock>
       </div>
-      <style jsx>{`.action{min-height:44px;border:1px solid var(--hairline-strong);padding:0 14px;font:10px/1 monospace;letter-spacing:.12em}.action:hover:not(:disabled){border-color:var(--ink);background:var(--ink);color:var(--canvas)}.action:disabled{cursor:not-allowed;opacity:.4}`}</style>
-    </section>
+    </StaffCard>
   );
 }
 
@@ -175,11 +169,11 @@ async function submitWrite(
 }
 
 function WriteButton({ children, disabled, onClick }: { children: ReactNode; disabled: boolean; onClick: () => Promise<void> }) {
-  return <button type="button" disabled={disabled} className="action" onClick={() => void onClick()}>{children}</button>;
+  return <StaffButton disabled={disabled} onClick={() => void onClick()}>{children}</StaffButton>;
 }
 
-function ActionGrid({ children }: { children: ReactNode }) { return <div className="grid grid-cols-2 gap-2">{children}</div>; }
-function ActionBlock({ title, children }: { title: string; children: ReactNode }) { return <div className="border-t border-[color:var(--hairline-strong)] pt-4"><h3 className="font-mono text-[11px] uppercase tracking-[.14em]">{title}</h3><div className="mt-4 grid gap-3">{children}</div></div>; }
-function Field({ label, value, setValue, placeholder, type }: { label: string; value: string; setValue: (value: string) => void; placeholder?: string; type?: string }) {
-  return <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[.12em] text-ink-3">{label}</span><input type={type} value={value} onChange={(event) => setValue(event.target.value)} placeholder={placeholder} className={inputClass} /></label>;
+function ActionGrid({ children }: { children: ReactNode }) { return <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">{children}</div>; }
+function ActionBlock({ title, children }: { title: string; children: ReactNode }) { return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"><h4 className="text-[16px] font-semibold leading-[22px]">{title}</h4>{children}</div>; }
+function Field({ label, value, setValue, hint, type }: { label: string; value: string; setValue: (value: string) => void; hint?: string; type?: string }) {
+  return <TextField label={label} type={type} value={value} onChange={(event) => setValue(event.target.value)} hint={hint} autoComplete="off" spellCheck={false} />;
 }

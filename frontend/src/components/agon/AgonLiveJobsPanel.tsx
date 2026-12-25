@@ -2,60 +2,43 @@
 
 import { useEffect, useState } from "react";
 
-const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL ?? "http://localhost:8082";
+import { R2Inline } from "@/components/r2/ui";
+import { StaffCard, StaffEmpty, StaffError } from "@/components/admin/ui";
+import { adminCall, adminTrouble, plainCode } from "@/lib/admin";
 
 type LiveJob = { jobId: string; rootId: string; parentId: string | null; depth: number; provider: string; buyer: string; state: string; price: string; traceId: string; createdAt: string; updatedAt: string; receiptUrl: string };
 
+/// The newest hires, refreshed on their own. A job started by another job sits under it.
 export function AgonLiveJobsPanel({ adminToken }: { adminToken: string }) {
-  const [jobs, setJobs] = useState<LiveJob[]>([]);
+  const [jobs, setJobs] = useState<LiveJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let stopped = false;
-    const load = async () => {
-      try {
-        const response = await fetch(`${AUTH_URL}/admin/agon/jobs?limit=50`, { headers: { "x-admin-token": adminToken }, cache: "no-store" });
-        const body = (await response.json()) as { jobs?: LiveJob[]; error?: string };
-        if (!response.ok) throw new Error(body.error ?? "Could not load jobs.");
-        if (!stopped) { setJobs(body.jobs ?? []); setError(null); }
-      } catch (cause) {
-        if (!stopped) setError(cause instanceof Error ? cause.message : "Could not load jobs.");
-      }
-    };
+    let live = true;
+    const load = () => adminCall<{ jobs?: LiveJob[] }>(adminToken, "/admin/agon/jobs?limit=50")
+      .then((body) => { if (live) { setJobs(body.jobs ?? []); setError(null); } })
+      .catch((cause) => { if (live) setError(adminTrouble(cause, "Jobs did not load. Trying again.")); });
     void load();
-    const t = window.setInterval(() => void load(), 10_000);
-    return () => { stopped = true; window.clearInterval(t); };
+    const timer = window.setInterval(() => void load(), 10_000);
+    return () => { live = false; window.clearInterval(timer); };
   }, [adminToken]);
 
   return (
-    <section aria-labelledby="live-jobs-heading" className="mt-10 border-t border-[color:var(--hairline-strong)] pt-6">
-      <h2 id="live-jobs-heading" className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Live jobs</h2>
-      {error ? <p role="alert" className="mt-3 text-sm text-[color:var(--err)]">{error}</p> : null}
-      {jobs.length === 0 && !error ? <p className="mt-3 text-sm text-ink-3">No jobs yet.</p> : null}
-      {jobs.length > 0 ? (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[color:var(--hairline)] font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
-                <th scope="col" className="py-2 pr-3 font-normal">When</th><th scope="col" className="py-2 pr-3 font-normal">Provider</th><th scope="col" className="py-2 pr-3 font-normal">Buyer</th>
-                <th scope="col" className="py-2 pr-3 font-normal">State</th><th scope="col" className="py-2 pr-3 text-right font-normal">Price</th><th scope="col" className="py-2 font-normal">Receipt</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[color:var(--hairline)]">
-              {jobs.map((j) => (
-                <tr key={j.jobId} className={j.state === "paying" ? "text-ink" : "text-ink-2"}>
-                  <td className="py-2 pr-3 font-mono text-[11px]">{new Date(j.createdAt).toLocaleTimeString()}</td>
-                  <td className="py-2 pr-3">{j.depth > 0 ? "↳ " : ""}{j.provider}</td>
-                  <td className="py-2 pr-3 font-mono text-[11px]">{j.buyer}</td>
-                  <td className="py-2 pr-3 font-mono text-[11px] uppercase">{j.state}</td>
-                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{j.price}</td>
-                  <td className="py-2"><a href={j.receiptUrl} className="font-mono text-[11px] underline underline-offset-4 hover:text-accent">Open</a></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </section>
+    <StaffCard title="Latest jobs">
+      {error ? <StaffError>{error}</StaffError> : null}
+      {!jobs ? (error ? null : <StaffEmpty>Loading jobs</StaffEmpty>) : jobs.length === 0 ? <StaffEmpty>No jobs yet.</StaffEmpty> : (
+        <ul tabIndex={0} aria-label="Latest jobs" className="max-h-[440px] divide-y divide-[color:var(--r2-edge)] overflow-y-auto rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
+          {jobs.map((j) => (
+            <li key={j.jobId} className={`flex items-center justify-between gap-4 py-3 pr-2 ${j.depth > 0 ? "pl-6" : ""}`}>
+              <div className="min-w-0">
+                <p className="text-[16px] font-semibold leading-[22px] [overflow-wrap:anywhere]">{j.provider}</p>
+                <p className="text-[13px] leading-[18px] text-[color:var(--r2-muted)] [overflow-wrap:anywhere]">{plainCode(j.state)}, for {j.buyer}, <time dateTime={j.createdAt}>{new Date(j.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2"><span className="text-[15px] font-medium tabular-nums">{j.price}</span><R2Inline href={j.receiptUrl}>Receipt</R2Inline></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </StaffCard>
   );
 }

@@ -99,7 +99,7 @@ function walk(dir: string): string[] {
 
 test("no retired name appears as visible text on any Agon page or stage component", () => {
   const src = fileURLToPath(new URL("../../", import.meta.url));
-  const roots = ["app/agents", "app/arena", "app/list", "app/account", "app/docs", "app/r", "app/approve", "app/operators", "components/stage", "components/agon"];
+  const roots = ["app/agents", "app/arena", "app/list", "app/account", "app/docs", "app/r", "app/approve", "app/operators", "components/stage", "components/agon", "components/admin", "components/support", "app/support"];
   const problems: string[] = [];
   for (const root of roots) {
     for (const file of walk(`${src}${root}`)) {
@@ -329,7 +329,7 @@ test("owner review 2026-10-20: one-line Agents intro, paged test runs, a plain h
   const panel = read("components/agon/X402CallIntentPanel.tsx");
   assert.doesNotMatch(panel, /<select/, "the request method comes from the service file");
   assert.match(panel, /manifestMethod/);
-  assert.match(panel, /MOST YOU'LL PAY/);
+  assert.match(panel, /The most you will pay/);
   assert.doesNotMatch(panel, /TASK DETAILS \(JSON\)/);
   const detail = read("app/agents/[id]/page.tsx");
   assert.doesNotMatch(detail, /Service record \{listing\.listingId\}/);

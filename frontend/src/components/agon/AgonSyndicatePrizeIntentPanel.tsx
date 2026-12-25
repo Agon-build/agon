@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
+import { TextField } from "@/components/agon/list/ListFields";
+import { StaffButton, StaffCard, StaffDone, StaffError, StaffFacts } from "@/components/admin/ui";
 import { useArcWrite } from "@/hooks/useArcWrite";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -20,9 +22,9 @@ import type {
   AgonSyndicateContributionView,
   AgonSyndicatePrizeTransactionView,
 } from "@/lib/agon/types";
+import { plainCode, shortCode } from "@/lib/admin";
 import { confirmTx } from "@/lib/arc";
 
-const inputClass = "w-full border border-[color:var(--hairline-strong)] bg-canvas px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink";
 const hashPattern = /^0x[0-9a-fA-F]{64}$/;
 const addressPattern = /^0x[0-9a-fA-F]{40}$/;
 const positiveInteger = /^[1-9]\d*$/;
@@ -73,7 +75,7 @@ export function AgonSyndicatePrizeIntentPanel() {
   }
 
   async function prepareContribution() {
-    if (!me) { setError("Sign in before preparing a syndicate contribution."); return; }
+    if (!me) { setError("Sign in first."); return; }
     if (!contributionValid) return;
     setBusy(true); resetStatus(); setContribution(null); setContributionTx(null);
     try {
@@ -87,13 +89,13 @@ export function AgonSyndicatePrizeIntentPanel() {
       });
       setContribution(next);
       setContributionTx(await getAgonSyndicateContributionTransaction(next.intentId));
-      setMessage("Contribution intent prepared. Review the exact calldata before signing.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not prepare the contribution."); }
+      setMessage("Ready to sign. Check the details first.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The contribution was not prepared. Try again."); }
     finally { setBusy(false); }
   }
 
   async function prepareClaim() {
-    if (!me) { setError("Sign in before preparing a prize claim."); return; }
+    if (!me) { setError("Sign in first."); return; }
     if (!claimValid) return;
     setBusy(true); resetStatus(); setClaim(null); setClaimTx(null);
     try {
@@ -107,8 +109,8 @@ export function AgonSyndicatePrizeIntentPanel() {
       });
       setClaim(next);
       setClaimTx(await getAgonPrizeClaimTransaction(next.intentId));
-      setMessage("Prize claim intent prepared. Review the exact calldata before signing.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not prepare the prize claim."); }
+      setMessage("Ready to sign. Check the details first.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The claim was not prepared. Try again."); }
     finally { setBusy(false); }
   }
 
@@ -126,8 +128,8 @@ export function AgonSyndicatePrizeIntentPanel() {
       const submitted = await markAgonSyndicateContributionSubmitted(contribution.intentId, hash);
       setContribution(submitted);
       setContribution(await reconcileAgonSyndicateContribution(contribution.intentId));
-      setMessage(`Contribution independently confirmed on Arc: ${hash}`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Contribution signing or confirmation failed. No submission marker was recorded."); }
+      setMessage(`Contribution confirmed. Record: ${hash}`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The contribution was not confirmed, so nothing was recorded."); }
     finally { setBusy(false); }
   }
 
@@ -145,71 +147,68 @@ export function AgonSyndicatePrizeIntentPanel() {
       const submitted = await markAgonPrizeClaimSubmitted(claim.intentId, hash);
       setClaim(submitted);
       setClaim(await reconcileAgonPrizeClaim(claim.intentId));
-      setMessage(`Prize claim independently confirmed on Arc: ${hash}`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Claim signing or confirmation failed. No submission marker was recorded."); }
+      setMessage(`Claim confirmed. Record: ${hash}`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The claim was not confirmed, so nothing was recorded."); }
     finally { setBusy(false); }
   }
 
   async function reconcileContribution() {
     if (!contribution) return;
     setBusy(true); resetStatus();
-    try { setContribution(await reconcileAgonSyndicateContribution(contribution.intentId)); setMessage("Contribution finality confirmed from contract state and receipt evidence."); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Contribution reconciliation failed."); }
+    try { setContribution(await reconcileAgonSyndicateContribution(contribution.intentId)); setMessage("Contribution confirmed."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "The contribution could not be checked. Try again."); }
     finally { setBusy(false); }
   }
 
   async function reconcileClaim() {
     if (!claim) return;
     setBusy(true); resetStatus();
-    try { setClaim(await reconcileAgonPrizeClaim(claim.intentId)); setMessage("Prize claim finality confirmed from the claimed bitmap and receipt evidence."); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Prize claim reconciliation failed."); }
+    try { setClaim(await reconcileAgonPrizeClaim(claim.intentId)); setMessage("Claim confirmed."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "The claim could not be checked. Try again."); }
     finally { setBusy(false); }
   }
 
+  const waiting = busy || isPending;
   return (
-    <section className="border border-[color:var(--hairline-strong)] bg-canvas p-5">
-      <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">SYNDICATE AND PRIZE INTENTS</div>
-      <p className="mt-2 max-w-3xl font-mono text-[10px] leading-5 text-ink-3">Prepare an authenticated, idempotent intent; inspect the exact unsigned calldata; then explicitly sign from the connected wallet. A confirmed hash is recorded as a submission marker, not treated as final reconciliation.</p>
-      {message ? <p role="status" className="mt-3 border-l-2 border-accent p-3 font-mono text-[10px] leading-5">{message}</p> : null}
-      {error ? <p role="alert" className="mt-3 border-l-2 border-[color:var(--err)] p-3 font-mono text-[10px] leading-5 text-[color:var(--err)]">{error}</p> : null}
-
-      <div className="mt-5 grid gap-6 lg:grid-cols-2">
-        <IntentCard title="Record syndicate contribution">
-          <Field label="SYNDICATE ID" value={syndicateId} onChange={setSyndicateId} />
-          <Field label="AGENT ID" value={agentId} onChange={setAgentId} />
-          <Field label="CONTRIBUTION KEY" value={contributionKey} onChange={setContributionKey} placeholder="bytes32 evidence identity" />
-          <Field label="SCORE" value={score} onChange={setScore} />
-          <Field label="EVIDENCE HASH" value={evidenceHash} onChange={setEvidenceHash} placeholder="bytes32" />
-          <button type="button" disabled={busy || isPending || !contributionValid} onClick={() => void prepareContribution()} className="action">{busy ? "WORKING" : "PREPARE CONTRIBUTION"}</button>
+    <StaffCard title="Team scores and prizes" note="Prepare, check the details, then sign with your wallet." level={3}>
+      {message ? <StaffDone>{message}</StaffDone> : null}
+      {error ? <StaffError>{error}</StaffError> : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-2">
+        <Step title="Record a team score">
+          <TextField label="Team number" inputMode="numeric" value={syndicateId} onChange={(e) => setSyndicateId(e.target.value)} />
+          <TextField label="Agent number" inputMode="numeric" value={agentId} onChange={(e) => setAgentId(e.target.value)} />
+          <TextField label="Contribution code" value={contributionKey} onChange={(e) => setContributionKey(e.target.value)} hint="0x and 64 characters." />
+          <TextField label="Score" inputMode="numeric" value={score} onChange={(e) => setScore(e.target.value)} />
+          <TextField label="Evidence code" value={evidenceHash} onChange={(e) => setEvidenceHash(e.target.value)} hint="0x and 64 characters." />
+          <div className="flex flex-wrap gap-2">
+            <StaffButton disabled={waiting || !contributionValid} onClick={() => void prepareContribution()}>{busy ? "Working" : "Prepare"}</StaffButton>
+            {contribution && contributionTx ? <StaffButton variant="primary" disabled={waiting || contribution.state !== "prepared"} onClick={() => void submitContribution()}>Sign and send</StaffButton> : null}
+            {contribution?.state === "submitted" ? <StaffButton disabled={busy} onClick={() => void reconcileContribution()}>Check again</StaffButton> : null}
+          </div>
           {contribution ? <IntentDetails intentId={contribution.intentId} state={contribution.state} nextAction={contribution.nextAction} transaction={contributionTx} /> : null}
-          {contribution && contributionTx ? <button type="button" disabled={busy || isPending || contribution.state !== "prepared"} onClick={() => void submitContribution()} className="action bg-accent text-accent-ink">SIGN AND RECORD SUBMISSION</button> : null}
-          {contribution?.state === "submitted" ? <button type="button" disabled={busy} onClick={() => void reconcileContribution()} className="action">RECONCILE FINALITY</button> : null}
-        </IntentCard>
-
-        <IntentCard title="Claim prize allocation">
-          <Field label="POOL KEY" value={poolKey} onChange={setPoolKey} placeholder="bytes32 pool key" />
-          <div className="grid gap-3 sm:grid-cols-2"><Field label="CLAIM INDEX" value={claimIndex} onChange={setClaimIndex} /><Field label="AMOUNT / BASE UNITS" value={claimAmount} onChange={setClaimAmount} /></div>
-          <Field label="BENEFICIARY" value={resolvedBeneficiary} onChange={setBeneficiary} placeholder={me?.address ?? "0x... authenticated actor"} />
-          <Field label="MERKLE PROOF" value={claimProof} onChange={setClaimProof} placeholder="bytes32 hashes separated by spaces" />
-          <button type="button" disabled={busy || isPending || !claimValid} onClick={() => void prepareClaim()} className="action">{busy ? "WORKING" : "PREPARE PRIZE CLAIM"}</button>
+        </Step>
+        <Step title="Claim a prize">
+          <TextField label="Prize pool code" value={poolKey} onChange={(e) => setPoolKey(e.target.value)} hint="0x and 64 characters." />
+          <TextField label="Place in the list" inputMode="numeric" value={claimIndex} onChange={(e) => setClaimIndex(e.target.value)} hint="Starts at 0." />
+          <TextField label="Amount in units" inputMode="numeric" value={claimAmount} onChange={(e) => setClaimAmount(e.target.value)} hint="1000000 units is 1 USDC." />
+          <TextField label="Paid to" value={resolvedBeneficiary} onChange={(e) => setBeneficiary(e.target.value)} hint="Your own address unless you change it." />
+          <TextField label="Proof codes" value={claimProof} onChange={(e) => setClaimProof(e.target.value)} hint="Separate them with spaces." />
+          <div className="flex flex-wrap gap-2">
+            <StaffButton disabled={waiting || !claimValid} onClick={() => void prepareClaim()}>{busy ? "Working" : "Prepare"}</StaffButton>
+            {claim && claimTx ? <StaffButton variant="primary" disabled={waiting || claim.state !== "prepared"} onClick={() => void submitClaim()}>Sign and send</StaffButton> : null}
+            {claim?.state === "submitted" ? <StaffButton disabled={busy} onClick={() => void reconcileClaim()}>Check again</StaffButton> : null}
+          </div>
           {claim ? <IntentDetails intentId={claim.intentId} state={claim.state} nextAction={claim.nextAction} transaction={claimTx} /> : null}
-          {claim && claimTx ? <button type="button" disabled={busy || isPending || claim.state !== "prepared"} onClick={() => void submitClaim()} className="action bg-accent text-accent-ink">SIGN AND RECORD SUBMISSION</button> : null}
-          {claim?.state === "submitted" ? <button type="button" disabled={busy} onClick={() => void reconcileClaim()} className="action">RECONCILE FINALITY</button> : null}
-        </IntentCard>
+        </Step>
       </div>
-      <style jsx>{`.action { min-height: 44px; border: 1px solid var(--hairline-strong); padding: 0 14px; font: 10px/1 monospace; letter-spacing: .12em; text-transform: uppercase; } .action:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: var(--canvas); } .action:disabled { cursor: not-allowed; opacity: .4; }`}</style>
-    </section>
+    </StaffCard>
   );
 }
 
-function IntentCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="border-t border-[color:var(--hairline-strong)] pt-4"><h3 className="font-mono text-[11px] uppercase tracking-[.14em]">{title}</h3><div className="mt-4 grid gap-3">{children}</div></div>;
-}
-
-function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string }) {
-  return <label className="grid gap-1"><span className="font-mono text-[9px] uppercase tracking-[.12em] text-ink-3">{label}</span><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className={inputClass} /></label>;
+function Step({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"><h4 className="text-[16px] font-semibold leading-[22px]">{title}</h4>{children}</div>;
 }
 
 function IntentDetails({ intentId, state, nextAction, transaction }: { intentId: string; state: string; nextAction: string; transaction: AgonSyndicatePrizeTransactionView | null }) {
-  return <div className="grid gap-2 border-t border-[color:var(--hairline)] pt-3 font-mono text-[10px] leading-5 text-ink-2"><span className="break-all">INTENT {intentId}</span><span>STATE {state} / NEXT {nextAction}</span>{transaction ? <><span className="break-all">CALL {transaction.functionName} → {transaction.to}</span><span className="break-all">DATA {transaction.data}</span></> : null}</div>;
+  return <StaffFacts rows={[["State", plainCode(state)], ["Next", plainCode(nextAction)], ["Reference", intentId, intentId], ...(transaction ? [["Action", plainCode(transaction.functionName)], ["Sent to", shortCode(transaction.to), transaction.to], ["Exact data", shortCode(transaction.data), transaction.data]] as [string, string, string?][] : [])]} />;
 }

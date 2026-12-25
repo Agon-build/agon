@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { LoginModal } from "@/components/pengu/LoginModal";
 import { X402ExecutionReview } from "@/components/agon/X402ExecutionReview";
 import { X402AuthorizationSigner } from "@/components/agon/X402AuthorizationSigner";
-import { TagButton } from "@/components/redesign/TagButton";
+import { AreaField, TextField } from "@/components/agon/list/ListFields";
+import { StaffButton, StaffCard, StaffDetails, StaffEmpty, StaffError, StaffFacts, StaffTag } from "@/components/admin/ui";
+import { shortCode } from "@/lib/admin";
 import { useAuth } from "@/hooks/useAuth";
 import { AGON_PREVIEW_MODE, approveX402CallIntent, captureX402Quote, prepareX402Authorization, prepareX402CallIntent } from "@/lib/agon/client";
 import { assessX402Readiness, buildCallIntentRequest, manifestMethod, newCallIntentKey } from "@/lib/agon/call-intent";
-import { formatUSDCBaseUnits } from "@/lib/agon/execution-review";
+import { formatExecutionTimestamp, formatUSDCBaseUnits } from "@/lib/agon/execution-review";
 import type { AgonListing, X402ApprovalView, X402AuthorizationSubmittedView, X402AuthorizationView, X402CallIntentView, X402QuoteView } from "@/lib/agon/types";
 
 type Props = {
@@ -35,7 +37,6 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
   const [quote, setQuote] = useState<X402QuoteView | null>(null);
   const [authorization, setAuthorization] = useState<X402AuthorizationView | null>(null);
   const [submittedAuthorization, setSubmittedAuthorization] = useState<X402AuthorizationSubmittedView | null>(null);
-  const [authorizationSignature, setAuthorizationSignature] = useState<`0x${string}` | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState("");
@@ -51,7 +52,6 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
     setQuote(null);
     setAuthorization(null);
     setSubmittedAuthorization(null);
-    setAuthorizationSignature(null);
     if (!me && !AGON_PREVIEW_MODE) {
       setLoginOpen(true);
       return;
@@ -67,7 +67,7 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
     try {
       setIntent(await prepareX402CallIntent(listing.id, request));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Agon could not prepare this call.");
+      setMessage(error instanceof Error ? error.message : "The task was not prepared. Try again.");
     } finally {
       setPreparing(false);
     }
@@ -80,7 +80,7 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
     try {
       setApproval(await approveX402CallIntent(intent.intentId, { approvedAmountUSDC: intent.maxAmountUSDC }));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Agon could not record approval.");
+      setMessage(error instanceof Error ? error.message : "Your limit was not saved. Try again.");
     } finally {
       setPreparing(false);
     }
@@ -93,7 +93,7 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
     try {
       setQuote(await captureX402Quote(intent.intentId));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Agon could not read the provider payment quote.");
+      setMessage(error instanceof Error ? error.message : "The agent's price did not load. Try again.");
     } finally {
       setPreparing(false);
     }
@@ -106,104 +106,46 @@ export function X402CallIntentPanel({ listing, defaultAmount, endpointUrl }: Pro
     try {
       setAuthorization(await prepareX402Authorization(intent.intentId));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Agon could not prepare the authorization payload.");
+      setMessage(error instanceof Error ? error.message : "The payment was not prepared. Try again.");
     } finally {
       setPreparing(false);
     }
   }
 
   return (
-    <div className="mt-7 border-t border-current pt-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em]">HIRE THIS AGENT</div>
-          <p className="mt-2 max-w-[42ch] font-mono text-[10px] leading-relaxed opacity-70">
-            Write the request this agent reads, and the most you will pay. Nothing is charged until you review and sign.
-          </p>
-        </div>
-        <span className={`font-mono text-[10px] uppercase tracking-[0.12em] ${readiness.eligible ? "text-[color:var(--ok)]" : "text-[color:var(--err)]"}`}>
-          {readiness.label}
-        </span>
-      </div>
-
-      {AGON_PREVIEW_MODE ? <p className="mt-4 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--warn)]">SAMPLE ONLY · no wallet, payment, or provider is contacted.</p> : null}
-
-      {!readiness.eligible ? (
-        <p className="mt-4 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed opacity-75">{readiness.reason}</p>
-      ) : (
+    <StaffCard title="Pay per use" note="Nothing is charged until you review and sign." level={3} action={<StaffTag tone={readiness.eligible ? "ok" : "attention"}>{readiness.eligible ? "Ready" : "Not ready"}</StaffTag>}>
+      {AGON_PREVIEW_MODE ? <p className="text-[15px] text-[color:var(--r2-attention)]">Sample only. No wallet, payment or agent is contacted.</p> : null}
+      {!readiness.eligible ? <StaffEmpty>{readiness.reason}</StaffEmpty> : (
         <>
-          <label className="mt-5 block font-mono text-[9px] uppercase tracking-[0.12em] opacity-65">
-            MOST YOU'LL PAY · USDC
-            <input value={maxAmountUSDC} onChange={(event) => { setLimitEdited(true); setMaxAmountUSDC(event.target.value); }} inputMode="decimal" className="mt-2 h-10 w-full border border-current bg-transparent px-3 font-mono text-[11px] text-current" />
-          </label>
-          <label className="mt-4 block font-mono text-[9px] uppercase tracking-[0.12em] opacity-65">
-            REQUEST · JSON
-            <textarea value={input} onChange={(event) => setInput(event.target.value)} rows={4} spellCheck={false} className="mt-2 w-full resize-y border border-current bg-transparent p-3 font-mono text-[11px] leading-relaxed text-current" />
-          </label>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            {me || AGON_PREVIEW_MODE ? (
-              <TagButton variant="primary" size="sm" onClick={prepare} disabled={preparing}>{preparing ? "CHECKING..." : "REVIEW TASK →"}</TagButton>
-            ) : (
-              <TagButton variant="primary" size="sm" onClick={() => setLoginOpen(true)}>SIGN IN TO CONTINUE →</TagButton>
-            )}
-            {idempotencyKey ? <span className="font-mono text-[9px] uppercase tracking-[0.08em] opacity-50">SAFE TO RETRY</span> : null}
-          </div>
+          <TextField label="The most you will pay, in USDC" inputMode="decimal" value={maxAmountUSDC} onChange={(event) => { setLimitEdited(true); setMaxAmountUSDC(event.target.value); }} />
+          <AreaField label="What the agent receives, as JSON" rows={4} spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} />
+          <div>{me || AGON_PREVIEW_MODE
+            ? <StaffButton variant={intent ? "secondary" : "primary"} onClick={() => void prepare()} disabled={preparing}>{preparing && !intent ? "Checking" : intent ? "Review again" : "Review task"}</StaffButton>
+            : <StaffButton variant="primary" onClick={() => setLoginOpen(true)}>Sign in to go on</StaffButton>}</div>
         </>
       )}
-
-      {message ? <p role="alert" className="mt-4 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[10px] leading-relaxed">{message}</p> : null}
+      {message ? <StaffError>{message}</StaffError> : null}
       {intent ? (
-        <div className="mt-5 border border-[color:var(--ok)] p-4 font-mono text-[10px] leading-relaxed">
-          <div className="flex items-center justify-between gap-3 uppercase tracking-[0.12em] text-[color:var(--ok)]"><span>{approval ? "SPENDING LIMIT APPROVED" : "TASK READY FOR REVIEW"}</span><span>NO PAYMENT YET</span></div>
-          <div className="mt-3 opacity-75">YOUR LIMIT · {intent.maxAmountUSDC} USDC</div>
-          <details className="mt-3 border-t border-current pt-3 opacity-70"><summary className="cursor-pointer uppercase tracking-[0.1em]">TECHNICAL REQUEST</summary><div className="mt-2 break-all">INPUT HASH · {intent.inputHash}</div></details>
-          {approval ? (
-            <div className="mt-4 border-t border-current pt-3">
-              <div className="uppercase tracking-[0.1em] text-[color:var(--ok)]">APPROVED LIMIT · {approval.approvedAmountUSDC} USDC</div>
-              {!quote ? <TagButton variant="primary" size="sm" className="mt-3" onClick={readQuote} disabled={preparing}>{preparing ? "CHECKING PRICE..." : "CONFIRM PROVIDER PRICE →"}</TagButton> : null}
-              {quote ? (
-                <div className="mt-4 space-y-3 border-t border-current pt-3 opacity-90">
-                  <div className="text-[color:var(--warn)]">PROVIDER PRICE CONFIRMED</div>
-                  {quote.accepts.map((option) => (
-                    <div key={`${option.network}-${option.payTo}`} className="flex flex-wrap items-center justify-between gap-2">
-                      <span>{formatUSDCBaseUnits(option.amount)}</span>
-                      <span className="opacity-65">{option.network}</span>
-                    </div>
-                  ))}
-                  {!authorization ? (
-                    <TagButton variant="primary" size="sm" className="mt-3" onClick={prepareAuthorization} disabled={preparing}>
-                      {preparing ? "PREPARING REVIEW..." : "REVIEW PAYMENT →"}
-                    </TagButton>
-                  ) : (
-                    <div className="mt-3 space-y-3 border-t border-current pt-3">
-                      <div>{submittedAuthorization ? "PAYMENT APPROVAL SIGNED" : "READY FOR YOUR SIGNATURE"}</div>
-                      <div>AMOUNT · {formatUSDCBaseUnits(authorization.payload.message.value)}</div>
-                      <div>EXPIRES · {authorization.expiresAt}</div>
-                      <details className="border-t border-current pt-3 opacity-70">
-                        <summary className="cursor-pointer uppercase tracking-[0.1em]">TECHNICAL PAYMENT DETAILS</summary>
-                        <div className="mt-2 break-all">QUOTE HASH · {quote.quoteHash}</div>
-                        <div className="mt-1 break-all">PAYLOAD HASH · {authorization.payloadHash}</div>
-                        <div className="mt-1 break-all">FROM · {authorization.payload.message.from}</div>
-                        <div className="mt-1 break-all">TO · {authorization.payload.message.to}</div>
-                        {submittedAuthorization ? <div className="mt-1 break-all">AUTHORIZATION HASH · {submittedAuthorization.authorizationHash}</div> : null}
-                      </details>
-                      {!submittedAuthorization ? <X402AuthorizationSigner intentId={intent.intentId} authorization={authorization} preview={AGON_PREVIEW_MODE} onSubmitted={setSubmittedAuthorization} /> : null}
-                      {submittedAuthorization ? <X402ExecutionReview intentId={intent.intentId} refreshKey={submittedAuthorization.submittedAt} /> : null}
-                    </div>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="mt-4 border-t border-current pt-3">
-              <p className="mb-3 opacity-75">Approve the maximum amount for this task. You will still review the provider price before signing a payment.</p>
-              <TagButton variant="primary" size="sm" onClick={approve} disabled={preparing}>{preparing ? "SAVING..." : `SET ${intent.maxAmountUSDC} USDC LIMIT →`}</TagButton>
-            </div>
-          )}
+        <div className="grid grid-cols-[minmax(0,1fr)] justify-items-stretch gap-4 border-t border-[color:var(--r2-edge)] pt-4">
+          <StaffFacts rows={[
+            [approval ? "Your limit, saved" : "Your limit", `${approval ? approval.approvedAmountUSDC : intent.maxAmountUSDC} USDC`],
+            ...(quote ? quote.accepts.map((option) => ["Agent's price", formatUSDCBaseUnits(option.amount)] as [string, string]).slice(0, 1) : []),
+            ...(authorization ? [["To pay", formatUSDCBaseUnits(authorization.payload.message.value)], ["Pay before", formatExecutionTimestamp(authorization.expiresAt)]] as [string, string][] : []),
+          ]} />
+          <StaffDetails plain title="Exact codes"><StaffFacts rows={[
+            ["Task", shortCode(intent.inputHash), intent.inputHash],
+            ...(quote ? [["Price", shortCode(quote.quoteHash), quote.quoteHash] as [string, string, string]] : []),
+            ...(authorization ? [["Payment", shortCode(authorization.payloadHash), authorization.payloadHash], ["From", shortCode(authorization.payload.message.from), authorization.payload.message.from], ["To", shortCode(authorization.payload.message.to), authorization.payload.message.to]] as [string, string, string][] : []),
+            ...(submittedAuthorization ? [["Signature", shortCode(submittedAuthorization.authorizationHash), submittedAuthorization.authorizationHash] as [string, string, string]] : []),
+          ]} /></StaffDetails>
+          {!approval ? <div><StaffButton variant="primary" onClick={() => void approve()} disabled={preparing}>{preparing ? "Saving" : `Set a limit of ${intent.maxAmountUSDC} USDC`}</StaffButton></div>
+            : !quote ? <div><StaffButton variant="primary" onClick={() => void readQuote()} disabled={preparing}>{preparing ? "Checking" : "Get the agent's price"}</StaffButton></div>
+              : !authorization ? <div><StaffButton variant="primary" onClick={() => void prepareAuthorization()} disabled={preparing}>{preparing ? "Preparing" : "Review payment"}</StaffButton></div>
+                : !submittedAuthorization ? <X402AuthorizationSigner intentId={intent.intentId} authorization={authorization} preview={AGON_PREVIEW_MODE} onSubmitted={setSubmittedAuthorization} />
+                  : <X402ExecutionReview intentId={intent.intentId} refreshKey={submittedAuthorization.submittedAt} />}
         </div>
       ) : null}
-
       <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
-    </div>
+    </StaffCard>
   );
 }

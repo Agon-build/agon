@@ -9,7 +9,7 @@ import { rememberX402Signature } from "@/lib/agon/signature-memory";
 import { getX402SigningGate } from "@/lib/agon/authorization-signing";
 import { arcTestnet } from "@/lib/arc";
 import type { X402AuthorizationSubmittedView, X402AuthorizationView } from "@/lib/agon/types";
-import { TagButton } from "@/components/redesign/TagButton";
+import { StaffButton, StaffError } from "@/components/admin/ui";
 
 type Props = {
   intentId: string;
@@ -52,23 +52,21 @@ export function X402AuthorizationSigner({ intentId, authorization, preview = fal
       rememberX402Signature(intentId, signature);
       onSubmitted(submitted);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The wallet did not sign this authorization.");
+      setError(failure instanceof Error ? failure.message : "The wallet did not sign. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="mt-4 border-t border-current pt-3">
-      <div className="font-mono text-[9px] uppercase tracking-[0.12em]">APPROVE IN YOUR WALLET</div>
-      <p className="mt-2 font-mono text-[10px] leading-relaxed opacity-75">Review the amount, recipient, and expiry in your wallet. Signing approves this payment request but does not run it yet.</p>
-
-      {preview ? <p className="mt-3 border-l-2 border-[color:var(--warn)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--warn)]">SAMPLE ONLY · wallet signing is unavailable.</p> : null}
-      {gate === "connect_wallet" ? <TagButton variant="primary" size="sm" className="mt-3" onClick={() => openConnectModal?.()} disabled={!openConnectModal}>CONNECT WALLET TO SIGN →</TagButton> : null}
-      {gate === "switch_chain" ? <TagButton variant="primary" size="sm" className="mt-3" onClick={() => switchChain({ chainId: arcTestnet.id })} disabled={switching}>{switching ? "SWITCHING..." : "SWITCH TO ARC TESTNET →"}</TagButton> : null}
-      {gate === "wrong_account" ? <p className="mt-3 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--err)]">Connected wallet does not match the authorization owner. Switch accounts before signing.</p> : null}
-      {gate === "ready" ? <TagButton variant="primary" size="sm" className="mt-3" onClick={sign} disabled={busy}>{busy ? "CHECKING SIGNATURE..." : "APPROVE PAYMENT REQUEST →"}</TagButton> : null}
-      {error ? <p role="alert" className="mt-3 border-l-2 border-[color:var(--err)] pl-3 font-mono text-[10px] leading-relaxed text-[color:var(--err)]">{error}</p> : null}
+    <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-3">
+      <p className="text-[15px] leading-[22px]">Check the amount, who is paid and the time limit in your wallet. Signing does not send the payment yet.</p>
+      {preview ? <p className="text-[15px] text-[color:var(--r2-attention)]">Sample only. Nothing can be signed here.</p> : null}
+      {gate === "connect_wallet" ? <StaffButton variant="primary" onClick={() => openConnectModal?.()} disabled={!openConnectModal}>Connect a wallet to sign</StaffButton> : null}
+      {gate === "switch_chain" ? <StaffButton variant="primary" onClick={() => switchChain({ chainId: arcTestnet.id })} disabled={switching}>{switching ? "Check your wallet" : "Switch network"}</StaffButton> : null}
+      {gate === "wrong_account" ? <StaffError>This wallet is not the one that prepared the payment. Switch accounts first.</StaffError> : null}
+      {gate === "ready" ? <StaffButton variant="primary" onClick={() => void sign()} disabled={busy}>{busy ? "Check your wallet" : "Sign the payment"}</StaffButton> : null}
+      {error ? <StaffError>{error}</StaffError> : null}
     </div>
   );
 }
