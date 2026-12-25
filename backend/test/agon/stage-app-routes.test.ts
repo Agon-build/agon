@@ -266,6 +266,13 @@ test("the web route asks for choices in a category, returns three groups, refuse
   assert.deepEqual(await cats.json(), { items: [{ id: "prediction", label: "Prediction markets", agon: 2, outside: 0 }] });
 });
 
+test("the home page's examples are public and carry what each costs", async () => {
+  const router = { ...fakeRouter([]), examples: async () => [{ id: "arc-block", request: "How many transactions are in Arc block 76102336?", agent: "Ledger", price: 50_000n }] } as unknown as Router;
+  const res = await setup({ router }).call("/examples", { as: null });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { items: [{ id: "arc-block", request: "How many transactions are in Arc block 76102336?", agent: "Ledger", price: "0.05" }] });
+});
+
 test("a category with nothing typed is browsed, and a request with neither is refused", async () => {
   const seen: string[] = [];
   const router = { ...fakeRouter([]), browse: async (_o: string, cat: string) => { seen.push(cat); return { kind: "choices", routeId: "r2", category: cat, groups: { ranked: [], fresh: [], outside: [] }, sources: [] }; } } as unknown as Router;

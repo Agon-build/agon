@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CatalogEntry } from "../../src/agon/routing/catalog.ts";
-import { categoryForKind, circleFits, HIRE_CATEGORIES } from "../../src/agon/routing/categories.ts";
+import { categoriesOf, categoryForKind, circleFits, HIRE_CATEGORIES } from "../../src/agon/routing/categories.ts";
 
 const circle = (category: string, name: string, description = ""): CatalogEntry => ({
   source: "circle", reference: `circle:${name}`, name, provider: "P", category, description, url: "https://x.example/a", method: "GET",
@@ -39,6 +39,13 @@ test("an outside service fits a category by Circle's live category, and by words
   assert.equal(circleFits("creative", circle("INFERENCE", "Chat model")), false);
   assert.equal(circleFits("creative", circle("INFERENCE", "Image generation")), true);
   assert.equal(circleFits("social", circle("WEB_SEARCH_RESEARCH", "Search")), false);
+});
+
+// 2026-12-25 on agon.surf: Ledger, which reads Arc blocks, led News and social and Business and office tools.
+test("a Research agent belongs to Research only, and Business holds Agon's business agents", () => {
+  const agon = (category: string): CatalogEntry => ({ ...circle(category, "Ledger"), source: "agon", reference: "agon:x", provider: "Agon", network: "arc-testnet" });
+  assert.deepEqual(categoriesOf(agon("1")), ["research"]);
+  assert.deepEqual(categoriesOf(agon("9")), ["business"]);
 });
 
 test("Prediction markets holds Agon's market agents, Verification ones included (Resolution Watch, Rules Check)", () => {

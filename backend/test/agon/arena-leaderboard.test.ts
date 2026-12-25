@@ -86,18 +86,32 @@ test("a specialist that refuses every question outside its reach ranks on the an
   const board = arenaLeaderboard(raw);
   assert.deepEqual(board.rows.map((r) => [r.agentId, r.mean, r.scored, r.rank]), [["ledger", 100, 30, 1], ["compass", 100, 45, 2], ["archive", 100, 15, 3]]);
   assert.equal(board.ranked, true);
-  assert.deepEqual([...trackPercentiles(raw, null, null)!].map(([id, v]) => [id, v.percentile]), [["ledger", 100], ["compass", 50], ["archive", 0]]);
+  assert.deepEqual([...trackPercentiles(raw, null, null)!].map(([id, v]) => [id, v.percentile]), [["ledger", 100], ["compass", 100], ["archive", 100]], "speed orders the board, never the score");
 });
 
 test("equal scores are ordered by the faster median time; equal on both shares a place", () => {
   const raw = rawOf(["1", "2", "3", "4"], 5, (a, _r, t) => ({ score: 100, ms: a === "1" ? 3000 : a === "2" ? [900, 1100, 5000][t]! : 3000 }));
   const board = arenaLeaderboard(raw);
   assert.deepEqual(board.rows.map((r) => [r.agentId, r.medianMs, r.rank]), [["2", 1100, 1], ["1", 3000, 2], ["3", 3000, 2], ["4", 3000, 2]]);
-  assert.deepEqual([...trackPercentiles(raw, null, null)!].map(([id, v]) => [id, v.percentile]), [["2", 100], ["1", 0], ["3", 0], ["4", 0]]);
+  assert.deepEqual([...trackPercentiles(raw, null, null)!].map(([id, v]) => [id, v.percentile]), [["2", 100], ["1", 100], ["3", 100], ["4", 100]]);
   // A refusal has no time and does not slow or speed the median.
   const mixed = rawOf(["1", "2", "3"], 5, (a, _r, t) => (a === "1" && t === 0 ? { score: 0, outcome: "refused", ms: null } : { score: 100, ms: 2000 }));
   assert.equal(row(mixed, "1").medianMs, 2000);
   assert.equal(row(rawOf(["1"], 1, () => ({ score: 0, outcome: "failed", ms: null })), "1").medianMs, null);
+});
+
+// 2026-12-25 on agon.surf: three agents at 100.0 were given 100, 50 and 0 for the Arena part, by speed.
+test("agents level on score get the same Arena part, and nobody's part is above their own score", () => {
+  const partsOf = (means: number[]) => {
+    const ids = means.map((_, i) => String(i + 1));
+    return [...trackPercentiles(rawOf(ids, 5, (a) => ({ score: means[Number(a) - 1]!, ms: 1000 * Number(a) })), null, null)!].sort(([a], [b]) => Number(a) - Number(b)).map(([, v]) => v.percentile);
+  };
+  assert.deepEqual(partsOf([100, 100, 100]), [100, 100, 100]);
+  assert.deepEqual(partsOf([0, 0, 0]), [0, 0, 0], "sharing first place with nothing right earns nothing");
+  assert.deepEqual(partsOf([100, 0, 0, 0]), [100, 0, 0, 0]);
+  assert.deepEqual(partsOf([100, 100, 40]), [100, 100, 0]);
+  // A lower score never earns a higher part.
+  assert.deepEqual(partsOf([100, 10, 10, 9, 8, 7]), [100, 10, 10, 9, 8, 0]);
 });
 
 test("only committed rounds count, and a window reads the commit time", () => {

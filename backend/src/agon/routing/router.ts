@@ -14,6 +14,7 @@ import { shortlist } from "./fit.ts";
 import { eventLinkIn, marketInText, outcomeIn, outcomeQuestion, type EventMarkets } from "./live-market.ts";
 import { ALL_AGON, ALL_CIRCLE, type Intent } from "./intent.ts";
 import { groupCandidates, rankCandidates, type Groups, type Ranked } from "./rank.ts";
+import { examplesFrom, type Example } from "./examples.ts";
 import { categoriesOf, categoryForKind, circleFits, HIRE_CATEGORIES, hireCategory, type HireCategoryId } from "./categories.ts";
 
 type NetworkId = "arc-testnet" | "arc";
@@ -259,6 +260,12 @@ export function createRouter(deps: {
         agon: agon ? agon.filter((e) => (c.id === "prediction" && /\/agon\/agents\/lead\//.test(e.url)) || (c.agonCategories.includes(e.category) && !/\/agon\/agents\/lead\//.test(e.url))).length : null,
         outside: outside ? outside.filter((e) => circleFits(c.id, e)).length : null,
       }));
+    },
+
+    /// The home page's examples that an agent on Agon can take now.
+    async examples(): Promise<Example[]> {
+      const agon = deps.sources.find((s) => s.id === "agon");
+      return agon?.all ? examplesFrom(await agon.all().catch(() => [])) : [];
     },
 
     /// The person chose this agent from its page: no reading, no ranking, no routing fee.

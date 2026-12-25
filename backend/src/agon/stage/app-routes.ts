@@ -108,6 +108,14 @@ export function createAppRoutes(deps: {
     return c.json({ items: categoriesCache.items });
   });
 
+  // Public: the home page's examples whose agent is offered now.
+  let examplesCache: { at: number; items: unknown } | null = null;
+  app.get("/examples", async (c) => {
+    if (!deps.router) return c.json({ error: "web_off" }, 503);
+    if (!examplesCache || Date.now() - examplesCache.at > 60_000) examplesCache = { at: Date.now(), items: (await deps.router.examples()).map((e) => ({ ...e, price: formatUsdc(e.price) })) };
+    return c.json({ items: examplesCache.items });
+  });
+
   // Public: what is trading on Polymarket now, read by Agon, never cached by the browser.
   app.get("/markets/live", async (c) => {
     if (!deps.liveMarkets) return c.json({ error: "not_found" }, 404);

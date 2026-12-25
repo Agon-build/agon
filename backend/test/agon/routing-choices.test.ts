@@ -94,6 +94,20 @@ test("category counts hold Agon agents and outside services, the Lead in Predict
   assert.equal((await down.router.categories())[0]!.outside, null);
 });
 
+test("a Research agent is not shown under News or Business, and an example needs its agent and its source", async () => {
+  const ledger = entry({ reference: "agon:ledger", name: "Ledger", category: "1", url: "https://api.agon.surf/agon/agents/research/ledger", price: 50_000n });
+  const { router } = setup({ kind: "social", rows: [ledger] });
+  for (const id of ["social", "business"] as const) {
+    const out = await router.browse("op:x", id);
+    assert.deepEqual([...out.groups.ranked, ...out.groups.fresh, ...out.groups.outside], [], id);
+  }
+  assert.deepEqual((await router.browse("op:x", "research")).groups.ranked.map((c) => c.reference), ["agon:ledger"]);
+  const counts = Object.fromEntries((await router.categories()).map((c) => [c.id, c.agon]));
+  assert.deepEqual([counts.research, counts.social, counts.business], [1, 0, 0]);
+  assert.deepEqual((await router.examples()).map((e) => e.id), ["arc-block"]);
+  assert.deepEqual(await setup({ kind: "other", rows: [] }).router.examples(), []);
+});
+
 test("browsing a category lists everything in it, and the Lead asks for a question before it quotes", async () => {
   const { router, calls } = setup({ kind: "other", rows: [LEAD, entry({}), SMS] });
   const out = await router.browse("op:x", "prediction");

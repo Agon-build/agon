@@ -70,15 +70,18 @@ export function arenaLeaderboard(raw: ArenaRaw, since: Date | null = null, until
   return { ranked: ranked.length >= RANKED_AGENTS, rows: [...ranked, ...rest] };
 }
 
-/// The Arena part of the Agon score for the track's category: each ranked agent's place as a
-/// percentile (100 best). Null while the track has fewer than three ranked agents, so nobody
+/// The Arena part of the Agon score for the track's category: each ranked agent's place by score
+/// as a percentile (100 best). Agents level on score share the better place, because speed orders
+/// the board and never the score. The part is never above the agent's own mean score, so sharing
+/// first place with few right answers earns little. Null while the track has fewer than three ranked agents, so nobody
 /// earns the part by standing alone.
 export function trackPercentiles(raw: ArenaRaw, since: Date | null, until: Date | null): Map<string, { percentile: number; forecasts: number }> | null {
   const board = arenaLeaderboard(raw, since, until);
   if (!board.ranked) return null;
   const ranked = board.rows.filter((r) => r.ranked);
   return new Map(ranked.map((row) => {
-    const below = ranked.filter((r) => r.rank! > row.rank!).length;
-    return [row.agentId, { percentile: Math.round((100 * below) / (ranked.length - 1)), forecasts: row.scored }];
+    const above = ranked.filter((r) => r.mean! > row.mean!).length;
+    const place = Math.round((100 * (ranked.length - 1 - above)) / (ranked.length - 1));
+    return [row.agentId, { percentile: Math.min(place, row.mean!), forecasts: row.scored }];
   }));
 }
