@@ -411,3 +411,8 @@ test("the AI model screens speak of test money, never of a currency or a network
   // Terms are written by the server, so both places that show them put them in plain words.
   for (const f of ["app/models/ModelsClient.tsx", "components/stage/TermsPanel.tsx"]) assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"), /\{plainMoney\(/, f);
 });
+
+test("the choices in an open dropdown set both their colours", () => {
+  const css = readFileSync(new URL("../../styles/tokens.css", import.meta.url), "utf8");
+  assert.match(css, /select option, select optgroup \{ background-color: var\(--canvas\); color: var\(--ink\); \}/);
+});

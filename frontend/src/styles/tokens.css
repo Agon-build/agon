@@ -809,6 +809,11 @@ html[data-agon], html[data-agon] body { background-color: var(--r2-surface); col
 html[data-agon] body { background-image: none; }
 html[data-agon] body::before, html[data-agon] body::after { content: none; }
 
+/* The open list of a dropdown is drawn by the browser. Without its own colours it
+   can pair the page's light text with a white list, so both are always set. */
+select option, select optgroup { background-color: var(--canvas); color: var(--ink); }
+select option:disabled { color: var(--ink-3); }
+
 /* Press feedback: 100 ms scale to 0.985. Reduced motion removes it. */
 .r2-press { transition: transform var(--r2-press-ms) var(--r2-ease), background-color var(--r2-select-ms) var(--r2-ease); }
 .r2-press:active { transform: scale(0.985); }
