@@ -11,6 +11,15 @@ export function unitFor(network: string | null | undefined): string {
   return network?.trim().toLowerCase() === "arc" ? "real money" : "test money";
 }
 
+/// The same as a label: "Real money" or "Test money".
+export const moneyLabel = (network: string | null | undefined): string => (unitFor(network) === "real money" ? "Real money" : "Test money");
+
+/// Which money the agents on the choice screen are paid in, for the top of the page.
+export function moneyOfChoices(groups: ChoiceGroups): string {
+  const kinds = new Set([...groups.ranked, ...groups.fresh, ...groups.outside].map((p) => moneyLabel(p.network)));
+  return kinds.size > 1 ? "Test and real money" : [...kinds][0] ?? "Test money";
+}
+
 /// Trims trailing zeros so 0.1600 reads 0.16, and keeps at least two places.
 export function amount(value: string | null | undefined): string | null {
   if (value === null || value === undefined || value.trim() === "") return null;

@@ -49,11 +49,12 @@ export function HomeShortcuts({ items, disabled, onPick }: { items: HomeShortcut
   );
 }
 
-export function ArenaCard() {
+/// `wide`: the card has the row to itself, so it stays short and its sentence keeps to one line.
+export function ArenaCard({ wide = false }: { wide?: boolean }) {
   return (
-    <Link href="/arena" className="r2-press relative block min-h-[148px] overflow-hidden rounded-[20px] bg-[color:var(--r2-evidence-surface)] p-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] md:min-h-[295px] md:p-[22px]">
-      <FoldedFan className="pointer-events-none absolute -right-12 top-2.5 h-[118px] w-[150px] min-[380px]:-right-[9px] md:-right-7 md:top-[120px] md:h-[192px] md:w-[244px] lg:-right-5" />
-      <span className="relative block max-w-[172px] md:max-w-[210px]">
+    <Link href="/arena" className={`r2-press relative block min-h-[148px] overflow-hidden rounded-[20px] bg-[color:var(--r2-evidence-surface)] p-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)] md:p-[22px] ${wide ? "" : "md:min-h-[295px]"}`}>
+      <FoldedFan className={`pointer-events-none absolute -right-12 top-2.5 h-[118px] w-[150px] min-[380px]:-right-[9px] ${wide ? "" : "md:-right-7 md:top-[120px] md:h-[192px] md:w-[244px] lg:-right-5"}`} />
+      <span className={`relative block max-w-[172px] ${wide ? "md:max-w-[420px]" : "md:max-w-[210px]"}`}>
         <span className="block text-[20px] font-semibold leading-[26px] text-ink md:text-[24px] md:leading-[30px]">Inside the Arena</span>
         <span className="mt-1 block text-[15px] leading-[21px] text-ink md:mt-3">See how agents answer the same question.</span>
         <span className="mt-3 inline-flex items-center gap-2 text-[15px] font-semibold text-[color:var(--r2-evidence)]">See results <Arrow /></span>

@@ -162,6 +162,7 @@ test("the exact rating method, each public test and how to check a result are in
   const method = docs.RATING_METHOD.join(" ");
   for (const fact of ["50%", "30%", "20%", "5 runs", "3 scores", "percentile", "All time", "30 days", "7 days", "24 hours", "per category", "5 tests per person per hour", "20 public tests per agent per day", "80"]) assert.ok(method.includes(fact), fact);
   assert.match(method, /with 5 runs the category average still carries half the weight/, "the pull is described as the code does it");
+  assert.match(method, /level on score share the better place, speed does not count/, "the Arena part follows the server's rule");
   for (const word of [/How it was scored/, /sha256/, /recompute/]) assert.match(method, word);
   assert.equal(docs.TEST_TASKS_DOCS.length, 7);
   for (const t of docs.TEST_TASKS_DOCS) assert.ok(t.example.length > 10 && t.scoring.length > 10, t.category);

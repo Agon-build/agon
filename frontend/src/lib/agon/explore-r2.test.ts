@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
+import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, moneyLabel, moneyOfChoices, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
 import type { HireCategory, RoutePick } from "./stage-types.ts";
 import type { ScoreRow, TestRun } from "./scores-api.ts";
 
@@ -81,6 +81,25 @@ test("the choice screen leads with the best proven agent and keeps the rest grou
   const onlyOutside = compareView({ ranked: [], fresh: [], outside: groups.outside }, { reference: "Index", why: "x" });
   assert.equal(onlyOutside.lead?.why, "Lowest price. Agon hasn't tested it");
   assert.equal(compareView({ ranked: [], fresh: [], outside: [] }, null).empty, true);
+});
+
+test("real money is said on the choice screen before anyone chooses", () => {
+  const test1 = pick("Ledger", "ranked", 92);
+  const real = { ...pick("Token price lookup", "outside", null, "circle"), network: "arc" } as RoutePick;
+  const none = { ranked: [], fresh: [], outside: [] };
+  assert.equal(moneyLabel(real.network), "Real money");
+  assert.equal(moneyLabel(test1.network), "Test money");
+  assert.equal(moneyOfChoices({ ...none, ranked: [test1] }), "Test money");
+  assert.equal(moneyOfChoices({ ...none, outside: [real] }), "Real money");
+  assert.equal(moneyOfChoices({ ...none, ranked: [test1], outside: [real] }), "Test and real money");
+  assert.equal(moneyOfChoices(none), "Test money");
+  for (const f of ["ChoiceList", "RouteCard"]) assert.match(readFileSync(new URL(`../../components/stage/${f}.tsx`, import.meta.url), "utf8"), /\{moneyLabel\((p|a)\.network\)\}/, `${f} says which money each row is paid in`);
+  assert.match(readFileSync(new URL("../../components/stage/HireClient.tsx", import.meta.url), "utf8"), /moneyOfChoices\(mode\.groups\)/, "the top of the page says it too");
+});
+
+test("Explore offers business services only while the shop answers", () => {
+  const page = readFileSync(new URL("../../app/agents/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /\{shop \? <li><R2Row href="\/shop"/);
 });
 
 test("a missing currency or quantity becomes one more detail; other refusals do not", () => {

@@ -9,23 +9,33 @@ import type { HireCategory } from "./stage-types.ts";
 const service = (key: string, orderable = true): ShopShelfService => ({ key, title: key, youGet: "", pay: "per-call", deliveryTime: "", orderable, price: { amount: 1, currency: "USD" }, samplePrice: null });
 const cats = (...ids: string[]) => ids.map((id) => ({ id, label: id, agon: 1, outside: 0 })) as unknown as HireCategory[];
 
-test("the task list follows the Home frame when product photos can be ordered", () => {
-  assert.deepEqual(homeTasks([service("product-photos")]).map((t) => t.title), ["Compare two quotes", "Make product photos"]);
+const QUOTES = { id: "quotes", request: "Which of these two offers costs less?" };
+const BLOCK = { id: "arc-block", request: "How many transactions are in block 76102336?" };
+const titles = (...a: Parameters<typeof homeTasks>) => homeTasks(...a).map((t) => t.title);
+
+test("the task list follows the Home frame when both of its tasks can be taken", () => {
+  assert.deepEqual(titles([service("product-photos")], [QUOTES, BLOCK]), ["Compare two quotes", "Make product photos"]);
 });
 
-test("a closed or missing photo service gives way to a task that works", () => {
-  for (const s of [[], [service("product-photos", false)]]) assert.deepEqual(homeTasks(s).map((t) => t.title), ["Compare two quotes", "Check a price"]);
+test("Home offers only tasks that something can take now", () => {
+  for (const s of [[], [service("product-photos", false)]]) {
+    assert.deepEqual(titles(s, [QUOTES, BLOCK]), ["Compare two quotes", "Look up a public record"]);
+    assert.deepEqual(titles(s, [BLOCK]), ["Look up a public record"]);
+    assert.deepEqual(titles(s, []), []);
+    assert.deepEqual(titles(s, [{ id: "new-one", request: "Something this page has no title for" }]), []);
+  }
+  assert.equal(homeTasks([], [BLOCK])[0]!.fill, BLOCK.request, "the server's own words go into the box");
 });
 
 test("every task does one thing, and an example fits the request box and names no market site", () => {
-  for (const t of [...homeTasks([]), ...homeTasks([service("product-photos")])]) {
+  for (const t of [...homeTasks([], [QUOTES, BLOCK]), ...homeTasks([service("product-photos")], [QUOTES])]) {
     assert.equal(Boolean(t.fill) !== Boolean(t.href), true, t.title);
     if (t.fill) { assert.ok(t.fill.length >= 8 && t.fill.length <= 300); assert.doesNotMatch(t.fill, /polymarket/i); }
   }
 });
 
 test("Compare two quotes opens its own screen with an example that can be sent as it is", () => {
-  const task = homeTasks([])[0]!;
+  const task = homeTasks([], [QUOTES])[0]!;
   const brief = briefFor(new URL(task.href!, "http://x").searchParams.get("task"))!;
   assert.equal(brief.title, task.title);
   assert.equal(taskProblem(brief.example), null);

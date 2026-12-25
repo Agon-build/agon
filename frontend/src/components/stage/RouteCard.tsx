@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 import { Arrow, R2Button, R2Line, R2Notice } from "@/components/r2/ui";
-import { amount, isOutside, unitFor } from "@/lib/agon/explore-r2";
+import { amount, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
 import { feeLine, moneyLine } from "@/lib/agon/hire-layout";
 import { sourceLabel } from "@/lib/agon/route-view";
 import type { RoutePick } from "@/lib/agon/stage-types";
@@ -85,7 +85,10 @@ export function RouteCard({ pick, alternatives, question, missing, busy, note, d
                     <span className="block break-words text-[16px] font-semibold text-ink">{a.name}</span>
                     <span className="block text-[13px] text-[color:var(--r2-muted)]">{sourceLabel(a)}</span>
                   </span>
-                  <span className="r2-num text-[15px] font-medium text-ink">{n(a.total)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="r2-num block text-[15px] font-medium leading-[20px] text-ink">{n(a.total)}</span>
+                    <span className="block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{moneyLabel(a.network)}</span>
+                  </span>
                 </button>
               </li>
             ))}

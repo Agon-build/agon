@@ -21,13 +21,17 @@ export const briefFor = (key: string | null | undefined): Brief | null => (key &
 
 const isOpen = (services: ShopShelfService[], key: string) => services.some((s) => s.key === key && s.orderable && s.price !== null);
 
-export function homeTasks(services: ShopShelfService[]): HomeTask[] {
+/// What GET /agon/app/examples returns: a request an agent can take now, paid in test money.
+export type HomeExample = { id: string; request: string };
+
+/// Only tasks something can take now: an example the server offers, or a shop service that is open.
+export function homeTasks(services: ShopShelfService[], examples: HomeExample[]): HomeTask[] {
+  const block = examples.find((e) => e.id === "arc-block" && e.request.trim());
   return [
-    { key: "quotes", title: "Compare two quotes", detail: "Find the better deal with delivery", icon: "search", tone: "evidence", href: "/?task=quotes" },
-    isOpen(services, "product-photos")
-      ? { key: "photos", title: "Make product photos", detail: "Start with a phone picture", icon: "photo", tone: "attention", href: "/shop/order/product-photos" }
-      : { key: "price", title: "Check a price", detail: "ETH and SOL right now", icon: "chart", tone: "ok", fill: "Price of ETH and SOL right now" },
-  ];
+    ...(examples.some((e) => e.id === "quotes") ? [{ key: "quotes", title: "Compare two quotes", detail: "Find the better deal with delivery", icon: "search", tone: "evidence", href: "/?task=quotes" } as const] : []),
+    ...(isOpen(services, "product-photos") ? [{ key: "photos", title: "Make product photos", detail: "Start with a phone picture", icon: "photo", tone: "attention", href: "/shop/order/product-photos" } as const] : []),
+    ...(block ? [{ key: "block", title: "Look up a public record", detail: "Count the transactions in one block", icon: "chart", tone: "ok", fill: block.request } as const] : []),
+  ].slice(0, 2);
 }
 
 const CATEGORY: Record<string, { title: string; icon: HomeIcon; tone: Tone }> = {

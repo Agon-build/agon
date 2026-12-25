@@ -18,7 +18,7 @@ import { StageShell } from "@/components/stage/StageShell";
 import { TermsPanel } from "@/components/stage/TermsPanel";
 import { TopUpPanel } from "@/components/stage/TopUpPanel";
 import { TaskBrief } from "@/components/stage/TaskBrief";
-import { briefFor, dayOf, homeShortcuts, homeTasks } from "@/lib/agon/home-r2";
+import { briefFor, dayOf, homeShortcuts, homeTasks, type HomeExample } from "@/lib/agon/home-r2";
 import { getShelf } from "@/lib/agon/shop-api";
 import type { ShopShelfService } from "@/lib/agon/shop-shelf";
 import { ArenaCard, HomeChoices, HomeShortcuts, TryTasks } from "@/components/r2/HomeChoices";
@@ -26,12 +26,12 @@ import { useLiveJob } from "@/components/stage/useLiveJob";
 import { useNow } from "@/components/stage/useNow";
 import { LoginButton } from "@/components/pengu/LoginButton";
 import { useAuth } from "@/hooks/useAuth";
-import { confirmHire, getCategories, getHistory, getStageConfig, getWallet, quoteRoute, routeDirect, routeRequest, StageApiError } from "@/lib/agon/stage";
+import { confirmHire, getCategories, getExamples, getHistory, getStageConfig, getWallet, quoteRoute, routeDirect, routeRequest, StageApiError } from "@/lib/agon/stage";
 import { AgonApiError, getListing, inspectManifest } from "@/lib/agon/client";
 import { hireStart, type HireStart } from "@/lib/agon/hire-start";
 import { canAfford, DEFAULT_MAX, overLimit } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
-import { amount, clarifyFor, unitFor } from "@/lib/agon/explore-r2";
+import { amount, clarifyFor, moneyOfChoices, unitFor } from "@/lib/agon/explore-r2";
 import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { receiptRowText } from "@/lib/agon/receipt-r2";
@@ -79,6 +79,10 @@ export function HireClient() {
   // Home offers a shop service only while it takes orders.
   const [services, setServices] = useState<ShopShelfService[]>([]);
   useEffect(() => { getShelf(null).then((s) => setServices(s.services)).catch(() => setServices([])); }, []);
+  // Null until the examples load, so the page does not change shape twice.
+  const [examples, setExamples] = useState<HomeExample[] | null>(null);
+  useEffect(() => { getExamples().then(setExamples); }, []);
+  const tasks = homeTasks(services, examples ?? []);
   // An example goes into the request box, ready to edit; nothing is sent.
   const [filled, setFilled] = useState(0);
   const fill = (text: string) => { setDraft(text); setFilled((n) => n + 1); };
@@ -307,6 +311,8 @@ export function HireClient() {
   const listed = mode.kind === "choices" ? mode : mode.kind === "routed" ? mode.choices ?? null : null;
   const selected = mode.kind === "routed" ? mode.pick.reference : null;
   const start = mode.kind === "idle" || mode.kind === "quoting";
+  // With no example and no recent work, the Arena card has the row to itself.
+  const alone = examples !== null && tasks.length === 0 && !(canAct && history.length > 0);
   const hasPanel = mode.kind === "routed" || mode.kind === "quote" || (mode.kind === "refused" && (mode.code === "terms_required" || Boolean(shortOf)));
 
   if (start && agentRef) {
@@ -340,7 +346,7 @@ export function HireClient() {
             <button type="button" onClick={goBack} disabled={backLocked} aria-label="Back" className="disabled:cursor-not-allowed disabled:text-[color:var(--r2-on-action-disabled)] -ml-2 grid size-11 place-items-center rounded-[12px] text-ink hover:bg-[color:var(--r2-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
               <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M19 12H6M11.5 6 5.5 12l6 6" /></svg>
             </button>
-            <span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{onMainnet ? "Real money" : "Test money"}</span>
+            <span className="text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{mode.kind === "choices" ? moneyOfChoices(mode.groups) : onMainnet ? "Real money" : "Test money"}</span>
           </div>
         ) : null}
 
@@ -354,10 +360,10 @@ export function HireClient() {
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
             <HomeChoices />
             <HomeShortcuts items={homeShortcuts(categories, services)} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
-            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] md:mt-4 md:grid-cols-[minmax(0,1fr)_310px] md:items-start md:gap-x-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16">
-              <div className="md:order-2 md:mt-8"><ArenaCard /></div>
+            <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] md:mt-4 md:items-start ${alone ? "" : "md:grid-cols-[minmax(0,1fr)_310px] md:gap-x-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16"}`}>
+              <div className="md:order-2 md:mt-8"><ArenaCard wide={alone} /></div>
               <div className="min-w-0">
-                <div className={canAct && history.length > 0 ? "md:hidden" : undefined}><TryTasks tasks={homeTasks(services)} disabled={mode.kind === "quoting"} onFill={fill} /></div>
+                {tasks.length > 0 ? <div className={canAct && history.length > 0 ? "md:hidden" : undefined}><TryTasks tasks={tasks} disabled={mode.kind === "quoting"} onFill={fill} /></div> : null}
                 {canAct && history.length > 0 ? (
                   <R2Section id="history-heading" title="Recent work" action={<R2Inline href="/work">View all</R2Inline>}>
                     <ul>

@@ -6,7 +6,7 @@ import { ExploreIcon } from "@/components/r2/ExploreIcons";
 import { FoldedFan } from "@/components/r2/HomeChoices";
 import { Arrow, IconTile, R2Button, R2Notice } from "@/components/r2/ui";
 import { LimitSelect } from "@/components/stage/LimitSelect";
-import { amount, choiceDetail, compareView, isOutside, unitFor } from "@/lib/agon/explore-r2";
+import { amount, choiceDetail, compareView, isOutside, moneyLabel, unitFor } from "@/lib/agon/explore-r2";
 import { bestChoice } from "@/lib/agon/choice-view";
 import { overLimit } from "@/lib/agon/hire-panel";
 import { CHOICES_COPY } from "@/lib/agon/stage-copy";
@@ -70,7 +70,7 @@ export function ChoiceList({ category, categories, groups, sources, busy, limit,
           {current ? (
             <div className="mt-8">
               <R2Button onClick={() => onChoose(current)} disabled={busy || blocked} busy={busy}>Continue with {current.name} <Arrow /></R2Button>
-              <p role="status" className="mt-2 text-center text-[13px] text-[color:var(--r2-muted)]">{blocked ? "Over your limit. Raise it to continue." : "You see the exact price before you pay."}</p>
+              <p role="status" className="mt-2 text-center text-[13px] text-[color:var(--r2-muted)]">{blocked ? "Over your limit. Raise it to continue." : `${unitFor(current.network) === "real money" ? "Paid in real money. " : ""}You see the exact price before you pay.`}</p>
             </div>
           ) : null}
         </div>
@@ -122,7 +122,10 @@ function Group({ title, items, over, busy, current, onPick, down }: { title: str
                   <span className="block break-words text-[16px] font-semibold leading-[22px] text-ink">{p.name}</span>
                   <span className="mt-0.5 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{choiceDetail(p)}{over(p) ? "  ·  Over your limit" : ""}</span>
                 </span>
-                <span className="r2-num text-[15px] font-medium text-ink">{amount(p.total) ?? p.total}</span>
+                <span className="shrink-0 text-right">
+                  <span className="r2-num block text-[15px] font-medium leading-[20px] text-ink">{amount(p.total) ?? p.total}</span>
+                  <span className="block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{moneyLabel(p.network)}</span>
+                </span>
                 <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${checked ? "border-[color:var(--r2-action)]" : "border-[color:var(--r2-stroke)]"}`}>
                   {checked ? <span className="size-2.5 rounded-full bg-[color:var(--r2-action)]" /> : null}
                 </span>

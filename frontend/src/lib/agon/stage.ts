@@ -1,5 +1,6 @@
 import type { AgentActivity } from "./card-facts.ts";
 import { AGON_PREVIEW_MODE } from "./client";
+import type { HomeExample } from "./home-r2.ts";
 import {
   PREVIEW_JOB_ID, previewApproval, previewAsk, previewCategories, previewChoices, previewRoute, previewRouteQuote, previewConfig, previewEntries, previewLeaderboard, previewLive, previewRatings, previewRounds, previewSeason, previewWallet,
 } from "./stage-fixtures.ts";
@@ -82,6 +83,11 @@ export async function routeRequest(request: string | null, category?: HireCatego
 export async function getCategories(): Promise<HireCategory[]> {
   if (AGON_PREVIEW_MODE) return previewCategories();
   return (await call<{ items: HireCategory[] }>("/agon/app/categories")).items;
+}
+/// The Home examples an agent can take now. Public; none when they cannot be read.
+export async function getExamples(): Promise<HomeExample[]> {
+  if (AGON_PREVIEW_MODE) return [];
+  return call<{ items: HomeExample[] }>("/agon/app/examples").then((r) => (Array.isArray(r.items) ? r.items : [])).catch(() => []);
 }
 /// What is trading on Polymarket now, read by Agon. Public; null when it cannot be read.
 export async function getLiveMarkets(): Promise<LiveMarkets | null> {
