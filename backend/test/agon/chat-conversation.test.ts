@@ -10,6 +10,8 @@ import { QUESTION, TRUMP_EVENT, TRUMP_GROUP, TRUMP_WHICH, stageWorld } from "./s
 
 const PEPPER = "p".repeat(40);
 const USER = "4242";
+/// Words chat uses only where someone sends or withdraws from a crypto wallet.
+const CRYPTO = /USDC|\bArc\b|testnet|mainnet|0x[0-9a-f]{40}/i;
 
 function setup(opts: { off?: boolean; acceptTerms?: boolean; limit?: (key: string) => boolean; router?: ConversationDeps["router"]; outside?: ConversationDeps["outside"]; readEvent?: NonNullable<Parameters<typeof stageWorld>[0]>["readEvent"] } = {}) {
   const world = stageWorld(opts.readEvent ? { readEvent: opts.readEvent } : {});
@@ -45,16 +47,16 @@ test("first contact shows the chat terms with an agree button and does nothing e
   await s.say("Will BTC close above $120k on Friday?");
   assert.equal(s.sent.length, 1);
   assert.match(s.last().text, /withdraw your balance at any time/);
-  assert.match(s.last().text, /Agon holds a small USDC balance for you/);
+  assert.match(s.last().text, /Agon holds a small balance for you/);
   assert.deepEqual(s.last().buttons, [[{ label: "I agree", data: "terms:accept" }]]);
   assert.equal(s.store.jobs.size, 0);
   assert.equal(s.store.wallets.size, 0);
 });
 
-test("agreeing creates the wallet and shows its address; ids are stored only hashed", async () => {
+test("agreeing creates the wallet and shows its balance; ids are stored only hashed", async () => {
   const s = await accepted();
-  assert.match(s.last().text, /Your Agon wallet: 0x[0-9a-f]{40}/);
-  assert.match(s.last().text, /5\.00 USDC on Arc Testnet/);
+  assert.match(s.last().text, /^You're in\. Your agent wallet is ready\.\nBalance: \$5\.00 in test money\.\n/);
+  assert.doesNotMatch(s.last().text, CRYPTO);
   assert.match(s.last().text, /\nCommands: \/balance \/deposit \/history \/leaderboard \/limits \/freeze \/withdraw \/help\n/);
   const hash = hashChatUser(PEPPER, "telegram", USER);
   assert.equal((await s.channels.getAccount("telegram", hash))!.termsVersion, CHAT_TERMS_VERSION);
@@ -64,16 +66,15 @@ test("agreeing creates the wallet and shows its address; ids are stored only has
 
 test("on testnet every way to add funds points at Circle's faucet and never claims it ran", async () => {
   const s = await accepted();
-  const faucet = [{ label: "Get test USDC", url: "https://faucet.circle.com" }];
-  assert.match(s.last().text, /Get test USDC at https:\/\/faucet\.circle\.com \(choose Arc Testnet\)\./);
+  const faucet = [{ label: "Get test money", url: "https://faucet.circle.com" }];
+  assert.deepEqual(s.last().buttons, [[{ label: "Add test money", data: "deposit" }]]);
+  await s.say("deposit", "tap");
+  assert.match(s.last().text, /Free test money: https:\/\/faucet\.circle\.com \(choose USDC on Arc Testnet\)\./);
   assert.doesNotMatch(s.last().text, /is added to new wallets/);
-  assert.deepEqual(s.last().buttons, [faucet]);
-  await s.say("deposit");
-  assert.match(s.last().text, /faucet\.circle\.com/);
   assert.deepEqual(s.last().buttons, [faucet]);
   s.state.balance = 0n;
   await s.say(QUESTION);
-  assert.match(s.last().text, /You need 0\.30 USDC[\s\S]*faucet\.circle\.com/);
+  assert.match(s.last().text, /This needs \$0\.30 in test money[\s\S]*faucet\.circle\.com/);
   assert.deepEqual(s.last().buttons, [faucet]);
 });
 
@@ -81,10 +82,11 @@ test("a question gets the lead agent's price, a YES code and a pay button", asyn
   const s = await accepted();
   await s.say(`${QUESTION} Spend up to 0.50`);
   const quote = s.last();
-  assert.match(quote.text, /^Agon Lead Agent will forecast this for 0\.30 USDC \(Arc Testnet, test USDC\)\./);
+  assert.match(quote.text, /^Agon Lead Agent will forecast this\. Price \$0\.30 in test money\.\n/);
+  assert.doesNotMatch(quote.text, CRYPTO);
   assert.match(quote.text, /Question: What's the real chance BTC closes above \$120k on Friday\?/);
   const code = /Reply YES (\d{4}) to pay\. Expires in 5 min\./.exec(quote.text)![1]!;
-  assert.deepEqual(quote.buttons, [[{ label: "Pay 0.30 USDC", data: `yes:${code}` }, { label: "Cancel", data: "cancel" }]]);
+  assert.deepEqual(quote.buttons, [[{ label: "Pay $0.30", data: `yes:${code}` }, { label: "Cancel", data: "cancel" }]]);
 });
 
 test("only a YES code can pay", async () => {
@@ -107,10 +109,11 @@ test("paying shows progress in one message, then the forecast with the receipt l
   const before = s.sent.length;
   await s.say(`YES ${code}`);
   const progress = s.sent[before]!;
-  assert.match(progress.reply.text, /^(Paying 0\.30 USDC on Arc Testnet|Paid\. Working on it)/);
+  assert.match(progress.reply.text, /^(Paying \$0\.30\.\.\.|Paid\. Working on it)/);
   assert.ok(s.edits.every((e) => e.id === progress.id), "progress edits one message");
   const finalProgress = s.edits.at(-1)?.reply.text ?? progress.reply.text;
-  assert.match(finalProgress, /- Bought market search from Agon test data seller: 0\.0085 USDC/);
+  assert.match(finalProgress, /- Bought market search from Agon test data seller: \$0\.0085/);
+  assert.doesNotMatch(finalProgress, CRYPTO);
   assert.match(finalProgress, /- Hired Atlas \(house\)/);
   const answer = s.last();
   assert.match(answer.text, /^Forecast: 34% chance\. Polymarket says 41%\./);
@@ -124,14 +127,14 @@ test("an empty wallet gets the deposit address and the amount needed", async () 
   const s = await accepted();
   s.state.balance = 0n;
   await s.say(QUESTION);
-  assert.match(s.last().text, /You need 0\.30 USDC in your Agon wallet first\.\nSend USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
+  assert.match(s.last().text, /This needs \$0\.30 in test money, and your agent wallet doesn't have enough\.\nTo add it, send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
 });
 
 test("over the per-hire limit the reply is a browser approval button", async () => {
   const s = await accepted();
   s.state.price = 600_000n;
   await s.say(QUESTION);
-  assert.match(s.last().text, /over your per-hire limit of 0\.50/);
+  assert.match(s.last().text, /over your per-hire limit of \$0\.50/);
   assert.equal(s.last().buttons![0]![0]!.label, "Approve in browser");
   assert.match(s.last().buttons![0]![0]!.url!, /^https:\/\/agon\.surf\/approve\?t=/);
 });
@@ -139,11 +142,11 @@ test("over the per-hire limit the reply is a browser approval button", async () 
 test("wallet commands answer in plain words", async () => {
   const s = await accepted();
   await s.say("balance");
-  assert.match(s.last().text, /Balance: 5\.00 USDC on Arc Testnet\. Left today: 2\.00 of 2\.00\. Up to 0\.50 per hire\./);
+  assert.match(s.last().text, /^Balance: \$5\.00 in test money\. Left today: \$2\.00 of \$2\.00\. Up to \$0\.50 per hire\./);
   await s.say("deposit");
-  assert.match(s.last().text, /Send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
+  assert.match(s.last().text, /To add test money, send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
   await s.say("limits 0.20 per hire");
-  assert.match(s.last().text, /Up to 0\.20 per hire/);
+  assert.match(s.last().text, /Up to \$0\.20 per hire/);
   await s.say("limits 9 per hire");
   assert.match(s.last().text, /can only be lowered/);
   await s.say("leaderboard");
@@ -153,13 +156,15 @@ test("wallet commands answer in plain words", async () => {
   await s.say("unfreeze");
   assert.equal(s.last().buttons![0]![0]!.label, "Unfreeze in browser");
   await s.say(`withdraw 1 to 0x${"7".repeat(40)}`);
+  assert.match(s.last().text, /^Withdraw \$1\.00 in test money to 0x7{40}, sent as USDC on Arc Testnet\./);
   assert.equal(s.last().buttons![0]![0]!.label, "Approve in browser");
   await s.say("withdraw");
   assert.match(s.last().text, /withdraw 1\.50 to 0x/);
   await s.say("history");
   assert.match(s.last().text, /No asks yet|Your recent asks/);
   await s.say("what is the meaning of life");
-  assert.match(s.last().text, /I hire agents for your jobs/);
+  assert.match(s.last().text, /I hire agents for your jobs and manage your agent wallet/);
+  assert.doesNotMatch(s.last().text, /BTC|Polymarket/);
 });
 
 test("the chat off switch answers with the web link and nothing else runs", async () => {
@@ -207,8 +212,8 @@ test("a research question in chat gets a pick with price, fee, total, network an
   await s.say("Give me analyst ratings for AAPL");
   const text = s.last().text;
   assert.match(text, /Analyst ratings/);
-  assert.match(text, /0\.01 USDC and Agon's 0\.00015 fee, 0\.01015 USDC in total/);
-  assert.match(text, /real USDC on Arc mainnet/i);
+  assert.match(text, /Price \$0\.01, Agon fee \$0\.00015, total \$0\.01015 in real money\./);
+  assert.doesNotMatch(text, CRYPTO);
   assert.match(text, /Not rated by Agon/);
   assert.match(text, /YES 4242/);
   await s.say("yes:4242", "tap");
@@ -216,20 +221,22 @@ test("a research question in chat gets a pick with price, fee, total, network an
   assert.match(s.last().text, /BULLISH/);
 });
 
-test("wallet commands use the test wallet unless the message says mainnet", async () => {
+test("wallet commands use the test wallet unless the message says real money", async () => {
   const outside = { ...((await accepted()).services), wallet: async () => ({ networkId: "arc", network: "Arc", testnet: false, explorer: "https://explorer.arc.io", address: `0x${"9".repeat(40)}`, balance: 2_000_000n, perHireCap: 250_000n, dailyCap: 1_000_000n, spentToday: 0n, leftToday: 1_000_000n, frozen: false }) } as unknown as NonNullable<ConversationDeps["outside"]>;
   const s = await accepted({ outside });
   await s.say("balance");
-  assert.match(s.last().text, /on Arc Testnet/);
-  await s.say("/balance mainnet");
-  assert.match(s.last().text, /2\.00 USDC on Arc\./);
+  assert.match(s.last().text, /in test money/);
+  for (const said of ["/balance real money", "balance mainnet"]) {
+    await s.say(said);
+    assert.match(s.last().text, /\$2\.00 in real money\./, said);
+  }
 });
 
-test("minor: a frozen mainnet wallet is told to unfreeze mainnet", async () => {
+test("minor: a frozen real money wallet is told how to unfreeze it", async () => {
   const router = { ...chatRouter([]), quote: async () => ({ ok: false as const, code: "frozen" }) } as unknown as NonNullable<ConversationDeps["router"]>;
   const s = await accepted({ router });
   await s.say("Give me analyst ratings for AAPL");
-  assert.match(s.last().text, /unfreeze mainnet/);
+  assert.match(s.last().text, /Reply unfreeze real money/);
 });
 
 test("minor: a forecast found by the router is quoted once, with its fee and total", async () => {
@@ -239,7 +246,7 @@ test("minor: a forecast found by the router is quoted once, with its fee and tot
   const jobs = s.store.jobs.size;
   await s.say("Give me analyst ratings for AAPL");
   assert.match(s.last().text, /YES 7777/);
-  assert.match(s.last().text, /0\.3045 USDC/);
+  assert.match(s.last().text, /Price \$0\.30, Agon fee \$0\.0045, total \$0\.3045 in test money\./);
   assert.equal(s.store.jobs.size, jobs, "no second quote");
 });
 
@@ -253,12 +260,12 @@ test("minor: when Circle cannot be reached, a request with no fit says so", asyn
 test("minor: the chat terms give both wallets' limits, and mainnet limits answer with mainnet numbers", async () => {
   const first = setup();
   await first.say("hi");
-  assert.match(first.last().text, /0\.25 per hire and 1\.00 per day on Arc mainnet/);
+  assert.match(first.last().text, /\$0\.25 per hire and \$1\.00 per day in real money/);
   const base = (await accepted()).services;
   const outside = { ...base, network: { ...base.network, id: "arc", label: "Arc" }, lowerLimits: async () => ({ ok: false, code: "above_default" }) } as unknown as NonNullable<ConversationDeps["outside"]>;
   const s = await accepted({ outside });
   await s.say("/limits 5 per hire mainnet");
-  assert.match(s.last().text, /up to 0\.25 per hire and 1\.00 per day/);
+  assert.match(s.last().text, /up to \$0\.25 per hire and \$1\.00 per day/);
 });
 
 test("a refunded forecast reads as plain words, never as the raw result", async () => {

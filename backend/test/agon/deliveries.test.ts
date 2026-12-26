@@ -52,6 +52,8 @@ test("a finished hire goes to the bell and to email once, however often the work
   assert.equal(sent.email[0]!.to, "owner@example.com");
   assert.equal(sent.email[0]!.m.title, "Your answer from Pitch");
   assert.equal(sent.email[0]!.m.href, `${SITE}/r/${id}`);
+  assert.match(sent.email[0]!.m.body, /You paid \$0\.15 in test money\.$/);
+  assert.match(sent.bell[0]!.body, /You paid 0\.15 USDC\.$/, "the site shows this figure in the reader's currency");
 });
 
 test("a failed email is retried with backoff and then sent; old jobs and chat-only buyers are left alone", async () => {

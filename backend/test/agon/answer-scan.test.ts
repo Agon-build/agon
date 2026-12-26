@@ -117,10 +117,10 @@ test("a person sees a flagged answer with a warning; a clean answer carries none
 });
 
 test("a message about a flagged answer says to look with care and does not repeat it", () => {
-  const base = { jobId: "11111111-2222-3333-4444-555555555555", depth: 0, providerLabel: "Analyst ratings", priceAtomic: 10_000n, request: {} };
+  const base = { jobId: "11111111-2222-3333-4444-555555555555", depth: 0, providerLabel: "Analyst ratings", priceAtomic: 10_000n, network: "arc" as const, request: {} };
   const flagged = deliveryForJob({ ...base, state: "delivered", result: { summary: POISON } }, "https://agon.surf")!;
   assert.equal(flagged.title, "Your answer from Analyst ratings needs a careful look");
-  assert.equal(flagged.body, `${ANSWER_WARNING} You paid 0.01 USDC.`);
+  assert.equal(flagged.body, `${ANSWER_WARNING} You paid $0.01 in real money.`);
   assert.equal(flagged.body.includes("0x1111"), false);
   assert.equal(flagged.href, "https://agon.surf/r/11111111-2222-3333-4444-555555555555");
   const fine = deliveryForJob({ ...base, state: "delivered", result: { summary: "Apple: Buy" } }, "https://agon.surf")!;

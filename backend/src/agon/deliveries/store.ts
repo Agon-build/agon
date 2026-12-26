@@ -1,5 +1,6 @@
 import type pg from "pg";
 
+import type { AgonNetworkId } from "../network.ts";
 import type { DeliveryOutcome } from "./summary.ts";
 import type { DeliveryChannel, DeliveryRow, DeliveryStore, FinishedJob, NewDelivery, SupportReplyRow, WatchAlertRow } from "./worker.ts";
 
@@ -10,8 +11,8 @@ export class PostgresDeliveryStore implements DeliveryStore {
   }
 
   async finishedJobs(since: Date, limit: number): Promise<FinishedJob[]> {
-    const { rows } = await this.pool.query<{ job_id: string; depth: number; provider_label: string; price_atomic: string; state: string; request: unknown; result: unknown; buyer_ref: string; charged: boolean | null }>(
-      `select j.job_id, j.depth, j.provider_label, j.price_atomic::text, j.state, j.request, j.result, j.buyer_ref,
+    const { rows } = await this.pool.query<{ job_id: string; depth: number; provider_label: string; price_atomic: string; network: AgonNetworkId; state: string; request: unknown; result: unknown; buyer_ref: string; charged: boolean | null }>(
+      `select j.job_id, j.depth, j.provider_label, j.price_atomic::text, j.network, j.state, j.request, j.result, j.buyer_ref,
               (select case when bool_or(p.status = 'settled') then true when bool_or(p.status = 'pending') then null else false end
                  from agon_job_payments p where p.job_id = j.job_id and p.kind = 'hire' having count(*) > 0) as charged
          from agon_jobs j
@@ -23,7 +24,7 @@ export class PostgresDeliveryStore implements DeliveryStore {
       [since, limit],
     );
     return rows.map((r) => ({
-      jobId: r.job_id, depth: r.depth, providerLabel: r.provider_label, priceAtomic: BigInt(r.price_atomic), state: r.state,
+      jobId: r.job_id, depth: r.depth, providerLabel: r.provider_label, priceAtomic: BigInt(r.price_atomic), network: r.network, state: r.state,
       request: r.request, result: r.result, buyerRef: r.buyer_ref, charged: r.charged,
     }));
   }

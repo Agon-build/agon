@@ -42,7 +42,7 @@ test("a Telegram update reaches the chat core and the reply goes back to the sam
   });
   await Promise.all(pending);
   assert.deepEqual(api.slice(1).map((c) => c.method), ["answerCallbackQuery", "sendMessage"]);
-  assert.match(String(api[2]!.body.text), /Your Agon wallet/);
+  assert.match(String(api[2]!.body.text), /Your agent wallet is ready/);
 });
 
 test("/start with a delivery code links the chat to the account and never reaches the hire conversation", async () => {

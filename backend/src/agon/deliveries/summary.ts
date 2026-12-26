@@ -1,4 +1,7 @@
+import type { AgonNetworkId } from "../network.ts";
+import { formatUsdc } from "../payments/bargain.ts";
 import { ANSWER_WARNING, scanAnswer } from "../safety/answer-scan.ts";
+import { dollars, moneyName } from "../stage/money.ts";
 /// What a person is told when their hire finishes: a title and one short paragraph in plain words,
 /// written by code from the stored result (no model), and the page to open.
 
@@ -10,6 +13,7 @@ export type DeliverableJob = {
   depth: number;
   providerLabel: string;
   priceAtomic: bigint;
+  network: AgonNetworkId;
   state: string;
   /** Whether the payment settled; null or unset when that is not known yet. */
   charged?: boolean | null;
@@ -40,7 +44,6 @@ const REASONS: Readonly<Record<string, string>> = {
   payment_expired_unused: "The payment was never collected.",
 };
 
-const usdc = (atomic: bigint) => (Number(atomic) / 1_000_000).toFixed(2);
 const pct = (bps: number) => `${Math.round(bps / 100)}%`;
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -77,14 +80,18 @@ function answerText(name: string, r: Record<string, unknown>): string | null {
   return null;
 }
 
-export function deliveryForJob(job: DeliverableJob, siteUrl: string): DeliveryMessage | null {
+/// Where the message is read. The bell keeps "You paid 0.30 USDC": the site finds that figure and shows
+/// it in the reader's own currency. Email and Telegram cannot, so they say "$0.30 in test money".
+export type DeliveryPlace = "bell" | "message";
+
+export function deliveryForJob(job: DeliverableJob, siteUrl: string, place: DeliveryPlace = "message"): DeliveryMessage | null {
   // Only the job the person paid for; the agents it hired report through it.
   if (job.depth !== 0) return null;
   const site = siteUrl.replace(/\/+$/, "");
   const receipt = `${site}/r/${job.jobId}`;
   const name = job.providerLabel;
   const r = rec(job.result);
-  const paid = job.charged === false ? "Nothing was charged." : `You paid ${usdc(job.priceAtomic)} USDC.`;
+  const paid = job.charged === false ? "Nothing was charged." : place === "bell" ? `You paid ${formatUsdc(job.priceAtomic)} USDC.` : `You paid ${dollars(job.priceAtomic)} in ${moneyName(job.network === "arc-testnet")}.`;
 
   if (job.state === "delivered") {
     if (typeof r.watchId === "string" && Array.isArray(r.markets)) {
@@ -103,7 +110,7 @@ export function deliveryForJob(job: DeliverableJob, siteUrl: string): DeliveryMe
     // An answer that reads like instructions, or holds hidden text, is not repeated in a message.
     if (scanAnswer(job.result).flagged) return { title: `Your answer from ${name} needs a careful look`, body: `${ANSWER_WARNING} ${paid}`, href: receipt, outcome: "answered" };
     const text = answerText(name, r);
-    return { title: `Your answer from ${name}`, body: `${text ?? "It is ready on Agon."} ${paid}`, href: receipt, outcome: "answered" };
+    return { title: `Your answer from ${name}`, body: `${text ?? "It is ready to read on Agon."} ${paid}`, href: receipt, outcome: "answered" };
   }
   if (job.state === "refunded") return refunded(name, r, receipt);
   if (job.state === "failed") {

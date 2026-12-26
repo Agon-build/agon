@@ -4,39 +4,39 @@ import test from "node:test";
 import { deliveryForJob } from "../../src/agon/deliveries/summary.ts";
 
 const SITE = "https://agon.surf";
-const base = { jobId: "11111111-2222-3333-4444-555555555555", depth: 0, providerLabel: "Pitch", priceAtomic: 150_000n, request: {} };
+const base = { jobId: "11111111-2222-3333-4444-555555555555", depth: 0, providerLabel: "Pitch", priceAtomic: 150_000n, network: "arc-testnet" as const, request: {} };
 const plain = (s: string) => assert.ok(!s.includes("—") && !/ \+ /.test(s) && !/[{}]/.test(s), s);
 
 test("a delivered forecast reads as the chance against the market, with the price and the receipt", () => {
   const d = deliveryForJob({ ...base, state: "delivered", result: { agent: "Pitch", market: { question: "Will Arsenal win on Saturday?" }, probabilityBps: 6200, crowdBps: 5500, reasons: ["Arsenal unbeaten at home in 9.", "x"] } }, SITE)!;
   assert.equal(d.title, "Your answer from Pitch");
-  assert.equal(d.body, "Will Arsenal win on Saturday? Pitch gives Yes a 62% chance; the market says 55%. Arsenal unbeaten at home in 9. You paid 0.15 USDC.");
+  assert.equal(d.body, "Will Arsenal win on Saturday? Pitch gives Yes a 62% chance; the market says 55%. Arsenal unbeaten at home in 9. You paid $0.15 in test money.");
   assert.equal(d.href, `${SITE}/r/${base.jobId}`);
   [d.title, d.body].forEach(plain);
 });
 
 test("the Lead's answer, Rules Check, Scout and Resolution Watch each read in plain words", () => {
   const lead = deliveryForJob({ ...base, providerLabel: "Agon Lead Agent", priceAtomic: 300_000n, state: "delivered", result: { ok: true, probabilityBps: 3400, marketPriceBps: 4100, reasons: ["Polls tightened."], market: { question: "Will the Fed cut in December?" } } }, SITE)!;
-  assert.equal(lead.body, "Will the Fed cut in December? Agon Lead Agent gives Yes a 34% chance; the market says 41%. Polls tightened. You paid 0.30 USDC.");
+  assert.equal(lead.body, "Will the Fed cut in December? Agon Lead Agent gives Yes a 34% chance; the market says 41%. Polls tightened. You paid $0.30 in test money.");
 
   const rules = deliveryForJob({ ...base, providerLabel: "Rules Check", priceAtomic: 250_000n, state: "delivered", result: { market: { question: "Will X happen?" }, risk: "high", traps: [{ explain: "Only an official announcement counts." }] } }, SITE)!;
-  assert.equal(rules.body, "Will X happen? High dispute risk. Only an official announcement counts. You paid 0.25 USDC.");
+  assert.equal(rules.body, "Will X happen? High dispute risk. Only an official announcement counts. You paid $0.25 in test money.");
 
   const scout = deliveryForJob({ ...base, providerLabel: "Scout", priceAtomic: 100_000n, state: "delivered", result: { market: { question: "Will Y?" }, verdict: "avoid", flags: [{ detail: "The spread is 9 cents." }] } }, SITE)!;
-  assert.equal(scout.body, "Will Y? Scout says avoid trading it. The spread is 9 cents. You paid 0.10 USDC.");
+  assert.equal(scout.body, "Will Y? Scout says avoid trading it. The spread is 9 cents. You paid $0.10 in test money.");
   // Scout v3 (2026-11-11) prices the buyer's size, and the message says what it would really pay.
   const sized = deliveryForJob({ ...base, providerLabel: "Scout", priceAtomic: 100_000n, state: "delivered", result: { market: { question: "Heat vs. Jazz" }, verdict: "tradeable", flags: [], trade: { side: "Heat", sizeUsd: 500, buy: { averagePrice: 0.50323 } } } }, SITE)!;
-  assert.equal(sized.body, "Heat vs. Jazz Scout looks fine to trade. A $500 buy of Heat fills at 50.3 cents a share. You paid 0.10 USDC.");
+  assert.equal(sized.body, "Heat vs. Jazz Scout looks fine to trade. A $500 buy of Heat fills at 50.3 cents a share. You paid $0.10 in test money.");
 
   const watch = deliveryForJob({ ...base, providerLabel: "Resolution Watch", priceAtomic: 250_000n, state: "delivered", result: { watchId: "abc", markets: [{}, {}, {}], endsAt: "2026-12-22T00:00:00Z" } }, SITE)!;
   assert.equal(watch.title, "Resolution Watch is watching 3 markets");
-  assert.equal(watch.body, "You will get an alert when a result is proposed, challenged or final. You paid 0.25 USDC.");
+  assert.equal(watch.body, "You will get an alert when a result is proposed, challenged or final. You paid $0.25 in test money.");
   assert.equal(watch.href, `${SITE}/watch/abc`);
 });
 
 test("an answer Agon cannot read still says it is ready", () => {
   const d = deliveryForJob({ ...base, providerLabel: "Outside Agent", state: "delivered", result: { foo: 1 } }, SITE)!;
-  assert.deepEqual([d.title, d.body], ["Your answer from Outside Agent", "It is ready on Agon. You paid 0.15 USDC."]);
+  assert.deepEqual([d.title, d.body], ["Your answer from Outside Agent", "It is ready to read on Agon. You paid $0.15 in test money."]);
 });
 
 test("a refund and a failure say what happened to the money", () => {
@@ -85,5 +85,17 @@ test("a Lead run that failed without its refund is not called an answer", () => 
 
 test("an answer given without a charge does not say the person paid", () => {
   const d = deliveryForJob({ ...base, state: "delivered", charged: false, result: { foo: 1 } }, SITE)!;
-  assert.deepEqual([d.body, d.outcome], ["It is ready on Agon. Nothing was charged.", "answered"]);
+  assert.deepEqual([d.body, d.outcome], ["It is ready to read on Agon. Nothing was charged.", "answered"]);
+});
+
+test("email and Telegram say dollars and the kind of money; the bell keeps the figure the site converts", () => {
+  const job = { ...base, priceAtomic: 8_500n, state: "delivered", result: { foo: 1 } };
+  assert.equal(deliveryForJob(job, SITE)!.body, "It is ready to read on Agon. You paid $0.0085 in test money.");
+  assert.equal(deliveryForJob({ ...job, network: "arc" as const }, SITE)!.body, "It is ready to read on Agon. You paid $0.0085 in real money.");
+  // NotificationBell on the site looks for exactly this: You paid [figure] USDC.
+  assert.match(deliveryForJob(job, SITE, "bell")!.body, /You paid 0\.0085 USDC\.$/);
+  for (const state of ["delivered", "failed", "refunded"]) {
+    const m = deliveryForJob({ ...job, state, charged: true }, SITE)!;
+    assert.doesNotMatch(`${m.title} ${m.body}`, /USDC|Arc|testnet|mainnet/i, state);
+  }
 });

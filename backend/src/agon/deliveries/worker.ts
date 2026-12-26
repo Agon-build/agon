@@ -65,7 +65,7 @@ export async function runDeliveryTick(deps: DeliveryDeps): Promise<{ queued: num
     const m = operator ? deliveryForJob(job, deps.siteUrl) : null;
     if (!operator || !m) continue;
     const eventKey = `job:${job.jobId}:${job.state}`;
-    rows.push({ ...m, eventKey, channel: "bell", operator });
+    rows.push({ ...deliveryForJob(job, deps.siteUrl, "bell")!, eventKey, channel: "bell", operator });
     if (deps.email) rows.push({ ...m, eventKey, channel: "email", operator });
     if (deps.telegram) rows.push({ ...m, eventKey, channel: "telegram", operator });
   }
