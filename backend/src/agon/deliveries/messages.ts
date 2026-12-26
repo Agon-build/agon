@@ -20,8 +20,8 @@ export function messageEmail(m: QueuedMessage, secret: string): { subject: strin
     subject: m.title,
     text: `${m.title}\n\n${m.body}\n\n${ANSWER_HERE}\n${link}\n\n${SUPPORT_FOOTER}`,
     html: shell({
-      preheader: m.body.slice(0, 140), eyebrow: "Support", heading: m.title,
-      bodyHtml: `${paragraphs.map((p) => para(p)).join("")}${para(ANSWER_HERE, 28)}${ctaButton("Open the conversation", link)}`,
+      preheader: m.body.slice(0, 140), status: "Support", tone: "evidence", heading: m.title,
+      bodyHtml: `${paragraphs.map((p) => para(p)).join("")}${para(ANSWER_HERE, 20, true)}${ctaButton("Open the conversation", link)}`,
       footer: SUPPORT_FOOTER,
     }),
   };

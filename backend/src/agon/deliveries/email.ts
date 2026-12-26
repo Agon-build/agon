@@ -1,7 +1,7 @@
-import { ctaButton, para, shell, starLinks } from "../../email/templates.ts";
+import { codeBox, ctaButton, para, shell, starLinks, type EmailTone } from "../../email/templates.ts";
 import { ratableJobOf } from "../channels/telegram/rate-tap.ts";
 import { rateHref } from "./rate-links.ts";
-import type { DeliveryMessage } from "./summary.ts";
+import type { DeliveryMessage, DeliveryOutcome } from "./summary.ts";
 
 const FOOTER = "You get this email because you hired an agent on Agon.";
 
@@ -12,9 +12,19 @@ export function deliveryCodeEmail(code: string): { subject: string; text: string
   return {
     subject: `Your Agon code: ${code}`,
     text: `${lead}\n\n${code}\n\n${foot}`,
-    html: shell({ preheader: `Your Agon code: ${code}`, eyebrow: "Deliveries", heading: code, bodyHtml: para(lead), footer: foot }),
+    html: shell({ preheader: `Your Agon code: ${code}`, status: "Deliveries", heading: "Confirm this email", bodyHtml: `${para(lead)}${codeBox(code)}`, footer: foot }),
   };
 }
+
+/// The word above the title: how the job ended, or an alert from a watch. Same colours as the bell.
+const STATUS: Record<DeliveryOutcome, { status: string; tone: EmailTone }> = {
+  answered: { status: "Answer ready", tone: "ok" },
+  watching: { status: "Watching", tone: "evidence" },
+  refunded: { status: "Refunded", tone: "ok" },
+  not_charged: { status: "Not charged", tone: "waiting" },
+  not_delivered: { status: "Agon is checking", tone: "error" },
+};
+const ALERT: { status: string; tone: EmailTone } = { status: "Update", tone: "waiting" };
 const RATE = "Rate this job. Pick the stars, then save on the page.";
 
 /// A delivery as an email: the title as subject and heading, the summary, and one button to open it,
@@ -24,9 +34,9 @@ export function deliveryEmail(m: DeliveryMessage & { eventKey?: string }): { sub
   const text = `${m.title}\n\n${m.body}\n\n${rate ? `Rate this job: ${rateHref(m.href)}\n` : ""}Open it on Agon: ${m.href}\n\n${FOOTER}`;
   const html = shell({
     preheader: m.body.slice(0, 140),
-    eyebrow: "Delivery",
+    ...(m.outcome ? STATUS[m.outcome] : ALERT),
     heading: m.title,
-    bodyHtml: `${para(m.body)}${ctaButton("Open it on Agon", m.href)}${rate ? `${para(RATE, 28)}${starLinks((n) => rateHref(m.href, n))}` : ""}`,
+    bodyHtml: `${para(m.body)}${ctaButton("Open it on Agon", m.href)}${rate ? `${para(RATE, 24, true)}${starLinks((n) => rateHref(m.href, n))}` : ""}`,
     footer: FOOTER,
   });
   return { subject: m.title, text, html };
