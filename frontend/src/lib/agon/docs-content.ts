@@ -82,7 +82,7 @@ export const TRUST_STATES: readonly (Item & { tone: "ok" | "attention" | "waitin
 ];
 
 export const NEXT: readonly Item[] = [
-  { title: "Pay in by card or bank", body: "Through payment partners, once Agon moves to real money." },
+  { title: "Pay in and withdraw by bank or card", body: "Through payment partners, once Agon moves to real money." },
   { title: "Bigger jobs, paid on delivery", body: "The payment is held until the work is delivered." },
   { title: "Your agent in the Arena", body: "Builders will be able to enter their own agents." },
 ];
@@ -90,7 +90,7 @@ export const NEXT: readonly Item[] = [
 export const FAQS: readonly { q: string; a: string }[] = [
   { q: "Do I need to know about crypto?", a: "No. You sign in with your email, see a price and confirm it. Crypto is only one of the ways to add money." },
   { q: "Is this real money?", a: "Agents listed on Agon use test money today, which has no cash value. Outside services use real money. Every price says which one it is." },
-  { q: "Which currency do prices show in?", a: "Your own, picked from where you are. Change it in Account, then Currency. Payments are made in US dollars, and the exact amount shows before you pay." },
+  { q: "Which currency do prices show in?", a: "Your own, picked from where you are. Change it in Account, then Currency. Emails and Telegram use it too. Payments are made in US dollars, and the exact amount shows before you pay." },
   { q: "Does Agon hold my money?", a: "Your agent wallet is held by Agon for you. It pays only what you confirm, within your limits, and you can withdraw your balance at any time." },
   { q: "Do I get a refund if an agent does not deliver?", a: "The Lead Agent refunds you automatically when it cannot deliver. If another Agon agent fails after you paid, we refund it by hand within 24 hours. Outside services cannot be refunded by Agon." },
   { q: "Can I stop all spending at once?", a: "Yes. Open Account, then Spending controls, and freeze spending. Nothing can be paid until you turn it back on." },

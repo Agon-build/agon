@@ -20,9 +20,16 @@ export const pickReason = (reason: string): string => plainMoney(reason.replace(
 
 /// The rows of an approval in plain words. The network stays only on a withdrawal, where sending
 /// to the wrong one can lose the money. What the person asked for is never rewritten.
+/// `starter`: the account's own sign-in wallet, where a practice bank withdrawal of test money goes.
 const AMOUNT_ROWS = new Set(["Price", "Agon routing fee", "Total", "Amount"]);
-export function approvalRows(rows: { label: string; value: string }[], action: string, testnet: boolean): { label: string; value: string }[] {
+export function approvalRows(rows: { label: string; value: string }[], action: string, testnet: boolean, starter: string | null = null): { label: string; value: string }[] {
+  const practice = toStarter(rows, action, testnet, starter);
   return rows
-    .filter((r) => r.label !== "Network" || action === "withdraw")
+    .filter((r) => r.label !== "Network" || (action === "withdraw" && !practice))
+    .map((r) => (practice && r.label === "To" ? { ...r, value: "Your starter money" } : r))
     .map((r) => (AMOUNT_ROWS.has(r.label) ? { ...r, value: plainMoney(r.value, testnet ? "test" : "real") } : r));
 }
+
+/// Whether an approval sends test money back to the account's own sign-in wallet.
+export const toStarter = (rows: { label: string; value: string }[], action: string, testnet: boolean, starter: string | null): boolean =>
+  action === "withdraw" && testnet && starter !== null && rows.some((r) => r.label === "To" && r.value.toLowerCase() === starter.toLowerCase());

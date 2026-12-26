@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { currencyStore } from "./currency-store.ts";
+import { DOLLARS } from "./currency.ts";
+import { currencyStore, toTell } from "./currency-store.ts";
 
 const START = Date.parse("2026-12-25T21:00:00Z");
 const RATES: Record<string, number> = { NGN: 1395.7, KES: 129.96 };
@@ -111,4 +112,18 @@ test("spoiled storage is ignored", async () => {
   s.subscribe(() => {});
   await settle();
   assert.equal(s.get().rate.currency, "NGN");
+});
+
+test("the account hears about its currency once, and only a real change replaces what another device saved", () => {
+  const at = (choice: string | null, wanted: string | null, status: "ready" | "failed" | "loading" = "ready") => ({ rate: DOLLARS, choice, wanted, status });
+  const told = (choice: string | null, currency: string, address = "0xa") => JSON.stringify({ address, choice, currency });
+  assert.equal(toTell(at(null, null, "loading"), "0xa", null), null);
+  assert.equal(toTell(at(null, null, "failed"), "0xa", null), null, "a currency that could not be read is not guessed");
+  assert.deepEqual(toTell(at(null, "NGN"), "0xa", null), { told: { address: "0xa", choice: null, currency: "NGN" }, now: false });
+  assert.equal(toTell(at(null, "NGN"), "0xa", told(null, "NGN")), null);
+  assert.equal(toTell(at(null, "GHS"), "0xa", told(null, "NGN"))!.now, false, "travelling is not a choice");
+  assert.equal(toTell(at("EUR", "EUR"), "0xa", told(null, "NGN"))!.now, true);
+  assert.equal(toTell(at(null, "NGN"), "0xa", told("EUR", "EUR"))!.now, true, "back to Automatic");
+  assert.equal(toTell(at("EUR", "EUR"), "0xb", told("EUR", "EUR"))!.now, false, "another account on this device");
+  assert.equal(toTell(at("EUR", "EUR", "failed"), "0xa", "not json")!.told.currency, "EUR");
 });

@@ -151,6 +151,10 @@ export async function verifyDeliveryEmail(code: string): Promise<{ address: stri
 export async function removeDeliveryEmail(): Promise<void> {
   await call("/agon/app/deliveries/email", { method: "DELETE" });
 }
+/// The currency shown on the site, so emails and Telegram messages use the same one.
+export async function saveCurrency(c: { currency: string; picked: boolean; now: boolean }): Promise<void> {
+  await call("/agon/app/deliveries/currency", { body: c });
+}
 export async function disconnectTelegram(): Promise<void> {
   await call("/agon/app/deliveries/telegram", { method: "DELETE" });
 }

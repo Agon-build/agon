@@ -4,6 +4,7 @@ import test from "node:test";
 import { CHAT_TERMS_VERSION, handleChatMessage, type ConversationDeps } from "../../src/agon/channels/chat/conversation.ts";
 import { keywordIntent, parseCodeIntent } from "../../src/agon/channels/chat/intents.ts";
 import type { ChatReply } from "../../src/agon/channels/chat/types.ts";
+import { messageMoney } from "../../src/agon/stage/message-money.ts";
 import { hashChatUser, telegramOwnerRef } from "../../src/agon/stage/settings.ts";
 import { MemoryChannelStore } from "./channel-memory-store.ts";
 import { QUESTION, TRUMP_EVENT, TRUMP_GROUP, TRUMP_WHICH, stageWorld } from "./stage-test-world.ts";
@@ -13,7 +14,7 @@ const USER = "4242";
 /// Words chat uses only where someone sends or withdraws from a crypto wallet.
 const CRYPTO = /USDC|\bArc\b|testnet|mainnet|0x[0-9a-f]{40}/i;
 
-function setup(opts: { off?: boolean; acceptTerms?: boolean; limit?: (key: string) => boolean; router?: ConversationDeps["router"]; outside?: ConversationDeps["outside"]; readEvent?: NonNullable<Parameters<typeof stageWorld>[0]>["readEvent"] } = {}) {
+function setup(opts: { off?: boolean; acceptTerms?: boolean; limit?: (key: string) => boolean; router?: ConversationDeps["router"]; outside?: ConversationDeps["outside"]; cash?: ConversationDeps["cash"]; readEvent?: NonNullable<Parameters<typeof stageWorld>[0]>["readEvent"] } = {}) {
   const world = stageWorld(opts.readEvent ? { readEvent: opts.readEvent } : {});
   const channels = new MemoryChannelStore();
   const sent: { id: number; reply: ChatReply }[] = [];
@@ -30,6 +31,7 @@ function setup(opts: { off?: boolean; acceptTerms?: boolean; limit?: (key: strin
     ...(opts.limit ? { limit: opts.limit } : {}),
     ...(opts.router ? { router: opts.router } : {}),
     ...(opts.outside ? { outside: opts.outside } : {}),
+    ...(opts.cash ? { cash: opts.cash } : {}),
   };
   const say = (text: string, kind: "text" | "tap" | "start" | "other" = "text") => handleChatMessage(deps, { userId: USER, kind, text });
   return { ...world, channels, deps, sent, edits, say, last: () => sent.at(-1)!.reply };
@@ -127,7 +129,7 @@ test("an empty wallet gets the deposit address and the amount needed", async () 
   const s = await accepted();
   s.state.balance = 0n;
   await s.say(QUESTION);
-  assert.match(s.last().text, /This needs \$0\.30 in test money, and your agent wallet doesn't have enough\.\nTo add it, send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
+  assert.match(s.last().text, /This needs \$0\.30 in test money, and your agent wallet doesn't have enough\.\nBank transfer and card: not available in chat yet\.\nCrypto wallet: send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
 });
 
 test("over the per-hire limit the reply is a browser approval button", async () => {
@@ -144,7 +146,7 @@ test("wallet commands answer in plain words", async () => {
   await s.say("balance");
   assert.match(s.last().text, /^Balance: \$5\.00 in test money\. Left today: \$2\.00 of \$2\.00\. Up to \$0\.50 per hire\./);
   await s.say("deposit");
-  assert.match(s.last().text, /To add test money, send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
+  assert.match(s.last().text, /Crypto wallet: to add test money, send USDC on Arc Testnet to:\n0x[0-9a-f]{40}/);
   await s.say("limits 0.20 per hire");
   assert.match(s.last().text, /Up to \$0\.20 per hire/);
   await s.say("limits 9 per hire");
@@ -285,4 +287,24 @@ test("a forecast with an event link of several markets asks which market and quo
   await s.say(`Will someone leave? ${TRUMP_EVENT}`);
   assert.equal(s.last().text, `${TRUMP_WHICH} Send your question again with that included.`);
   assert.equal(s.store.jobs.size, 0);
+});
+
+test("chat writes money in the person's currency, with the exact dollars wherever money leaves", async () => {
+  const s = await accepted({ cash: async () => messageMoney({ currency: "NGN", perUsd: 1400, readAt: "2026-12-26T00:00:00.000Z" }) });
+  assert.match(s.last().text, /Balance: \u20a67,000 in test money\.[\s\S]*Rates by exchangerate-api\.com\.$/);
+  await s.say("balance");
+  assert.match(s.last().text, /You hold exactly \$5\.00\. \$1 is \u20a61,400\.00, rate of 26 Dec\./);
+  await s.say(QUESTION);
+  assert.match(s.last().text, /\u20a6[\d.,]+ in test money\. You pay exactly \$[\d.]+\. \$1 is/);
+  assert.match(s.last().buttons![0]![0]!.label, /^Pay \u20a6/);
+  await s.say(`withdraw 1.50 to 0x${"ab".repeat(20)}`);
+  assert.match(s.last().text, /^Withdraw \u20a62,100 in test money to 0x[\s\S]*You send exactly \$1\.50\./);
+});
+
+test("adding and withdrawing name the bank first and say it is not in chat yet", async () => {
+  const s = await accepted();
+  await s.say("deposit");
+  assert.match(s.last().text, /^Bank transfer and card: not available in chat yet\.\nCrypto wallet: /);
+  await s.say("withdraw");
+  assert.match(s.last().text, /^Bank account: not available in chat yet\.\nCrypto wallet: tell me how much in US dollars/);
 });

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { AccountIcon } from "@/components/r2/AccountIcons";
 import { Arrow, R2Button, R2Copy, R2Field, R2Figure, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
 import { AddFunds } from "@/components/stage/AddFunds";
+import { MoneyMethods } from "@/components/stage/MoneyMethods";
 import { useMoney } from "@/hooks/useMoney";
+import { withdrawMethods, type MoneyMethod } from "@/lib/agon/add-funds";
 import { outsideWalletCopy } from "@/lib/agon/account-layout";
 import type { AccountView } from "@/lib/agon/account-r2";
 import { amount as dollars, unitFor } from "@/lib/agon/explore-r2";
@@ -76,7 +78,7 @@ function Balance({ wallet, mainnet, signInWallet }: Props) {
         <R2Row href="#limits" tone="attention" icon={<AccountIcon name="sliders" />} title="Spending controls" detail="Lower a limit or freeze spending" />
         <R2Row href="/shop/balance" tone="ok" icon={<AccountIcon name="grid" />} title="Shop balance" detail="See prices in your currency" />
         <R2Row href="#outside" icon={<AccountIcon name="globe" />} title="Outside services" detail={outside} />
-        <R2Row href="#withdraw" icon={<AccountIcon name="send" />} title="Withdraw" detail="Send your balance to a wallet you own" />
+        <R2Row href="#withdraw" icon={<AccountIcon name="send" />} title="Withdraw" detail="To your bank or a crypto wallet" />
       </div>
       <div className="mt-10 grid gap-2">
         <R2Button href="#funds">Add funds <Arrow /></R2Button>
@@ -197,29 +199,51 @@ export function OutsideWallet({ mainnet: loaded, onMainnetChanged }: { mainnet: 
   );
 }
 
-function Withdraw({ wallet }: Props) {
+/// Takes money out: a bank account first, a crypto wallet as the optional way.
+function Withdraw({ wallet, signInWallet }: Props) {
+  const [picked, setPicked] = useState<MoneyMethod["id"] | null>(null);
+  // Only an email account has a sign-in wallet here, and only that one can practise a bank withdrawal.
+  const methods = withdrawMethods(signInWallet ? "circle" : "wallet", wallet.testnet);
+  const method = methods.find((m) => m.id === picked);
+  if (method) return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <h2 className="text-[20px] font-semibold leading-[26px] text-ink">{method.title}</h2>
+      <WithdrawForm key={method.id} wallet={wallet} practiceTo={method.id === "bank" ? signInWallet : null} />
+      <R2Button variant="text" onClick={() => setPicked(null)}>Choose another way</R2Button>
+    </div>
+  );
+  return (
+    <>
+      <MoneyMethods label="Ways to withdraw" methods={methods} onPick={setPicked} />
+      <div className="mt-8"><R2Button variant="text" href="#wallet">Back to balance</R2Button></div>
+    </>
+  );
+}
+
+/// The amount and where it goes. A practice bank withdrawal asks for no bank details: the test money
+/// goes back to the starter money it came from.
+function WithdrawForm({ wallet, practiceTo }: { wallet: StageWallet; practiceTo: string | null }) {
   const { show: n, about } = useMoney();
   const router = useRouter();
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const change = useChange();
   const send = () => change.run(async () => {
-    const out = await requestWithdraw(to.trim(), amount.trim());
+    const out = await requestWithdraw(practiceTo ?? to.trim(), amount.trim());
     if (!out.ok || !out.approvalUrl) return walletRefusalText(out.code, out.max && n(out.max));
     router.push(path(out.approvalUrl));
     return null;
   });
   return (
-    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-      <R2Field label="Wallet address" value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
+    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      {practiceTo ? <R2Notice tone="attention" title="This is practice">No bank is contacted. The test money goes back to your starter money.</R2Notice> : (
+        <R2Field label="Wallet address" value={to} onChange={(e) => setTo(e.target.value)} required pattern="\s*0x[0-9a-fA-F]{40}\s*" title="A full 0x wallet address" placeholder="0x…" autoComplete="off" spellCheck={false} mono />
+      )}
       <R2Field label="Amount in US dollars" value={amount} onChange={(e) => setAmount(e.target.value)} required inputMode="decimal" autoComplete="off" placeholder="0.00"
         hint={[about(amount), wallet.balance === null ? null : `Available ${n(wallet.balance)} ${unitFor(wallet.networkId)}`].filter(Boolean).join("  ·  ") || undefined} />
-      <R2Notice tone="attention" title="Check the address first">It must accept USDC on {wallet.network}. Money sent to the wrong place cannot be returned.</R2Notice>
+      {practiceTo ? null : <R2Notice tone="attention" title="Check the address first">It must accept USDC on {wallet.network}. Money sent to the wrong place cannot be returned.</R2Notice>}
       {change.alert}
-      <div className="mt-5 grid gap-2">
-        <R2Button type="submit" busy={change.busy}>Continue <Arrow /></R2Button>
-        <R2Button variant="text" href="#wallet">Back to balance</R2Button>
-      </div>
+      <R2Button type="submit" busy={change.busy}>Continue <Arrow /></R2Button>
     </form>
   );
 }

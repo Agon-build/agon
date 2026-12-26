@@ -1,6 +1,7 @@
 /// Money in the reader's own currency (owner, 2026-12-25; the rules follow Karwan's).
 /// One figure, in one currency, everywhere. Prices are kept and paid in dollars (USDC on Arc);
 /// this only changes how they read. Without a fresh rate every figure is in dollars.
+/// The site and the server each keep this file, and a backend test keeps the two equal.
 
 export type Rate = { currency: string; perUsd: number; readAt: string };
 export const DOLLARS: Rate = { currency: "USD", perUsd: 1, readAt: "" };

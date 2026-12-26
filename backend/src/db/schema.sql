@@ -2675,6 +2675,15 @@ create table if not exists agon_delivery_email_codes (
   created_at timestamptz not null default now()
 );
 
+-- The currency an account's prices show in (2026-12-26), so emails and Telegram match the site.
+-- picked: chosen from the list, which another device on Automatic must not undo.
+create table if not exists agon_message_currencies (
+  operator   text primary key check (operator ~ '^0x[0-9a-f]{40}$'),
+  currency   text not null check (currency ~ '^[A-Z]{3}$'),
+  picked     boolean not null,
+  updated_at timestamptz not null default now()
+);
+
 -- An Agon account's Telegram chat with the AGON bot, linked from Account through a one-time /start code.
 create table if not exists agon_telegram_links (
   operator  text primary key check (operator ~ '^0x[0-9a-f]{40}$'),

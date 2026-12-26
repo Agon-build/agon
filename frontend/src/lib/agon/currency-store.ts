@@ -78,3 +78,20 @@ export function currencyStore(deps: Deps) {
     isKey: (key: string | null) => key === null || key === CHOICE_KEY,
   };
 }
+
+/// What the account was last told on this device, so the server hears about a currency once.
+export const TOLD_KEY = "agon:currency:told";
+export type Told = { address: string; choice: string | null; currency: string };
+
+/// What to tell the server so emails and Telegram use the currency shown here, or null when there is
+/// nothing new or the currency is not known yet. `now` marks a change the person made, which replaces
+/// what another device saved; without it a currency they picked elsewhere stays.
+export function toTell(state: CurrencyState, address: string, kept: string | null): { told: Told; now: boolean } | null {
+  if (state.status === "loading" || (state.status === "failed" && state.wanted === null)) return null;
+  const told: Told = { address, choice: state.choice, currency: state.wanted ?? "USD" };
+  let last: Partial<Told> | null = null;
+  try { last = JSON.parse(kept ?? "null") as Partial<Told> | null; } catch { /* told again */ }
+  if (last?.address !== address) return { told, now: false };
+  if (last.choice === told.choice && last.currency === told.currency) return null;
+  return { told, now: last.choice !== told.choice };
+}

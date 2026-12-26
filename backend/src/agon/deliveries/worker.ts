@@ -1,4 +1,5 @@
 import { supportHref } from "../../support/link.ts";
+import type { MoneyFor } from "./message-currency.ts";
 import { deliveryForJob, type DeliverableJob, type DeliveryMessage } from "./summary.ts";
 
 export type DeliveryChannel = "bell" | "email" | "telegram";
@@ -36,6 +37,8 @@ export type DeliveryDeps = {
   email?: (to: string, m: DeliveryMessage & { eventKey?: string }) => Promise<void>;
   /** Present only when the AGON bot is set up; rejects when Telegram did not take the message. */
   telegram?: (chatId: string, m: DeliveryMessage & { eventKey?: string }) => Promise<void>;
+  /** Money in the currency each person picked; dollars when absent. */
+  moneyFor?: MoneyFor;
   log?: (m: string) => void;
 };
 
@@ -62,7 +65,7 @@ export async function runDeliveryTick(deps: DeliveryDeps): Promise<{ queued: num
   const rows: Parameters<DeliveryStore["enqueue"]>[0] = [];
   for (const job of await deps.store.finishedJobs(since, 100)) {
     const operator = operatorOf(job.buyerRef);
-    const m = operator ? deliveryForJob(job, deps.siteUrl) : null;
+    const m = operator ? deliveryForJob(job, deps.siteUrl, "message", await deps.moneyFor?.(operator)) : null;
     if (!operator || !m) continue;
     const eventKey = `job:${job.jobId}:${job.state}`;
     rows.push({ ...deliveryForJob(job, deps.siteUrl, "bell")!, eventKey, channel: "bell", operator });

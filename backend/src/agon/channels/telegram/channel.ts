@@ -12,6 +12,7 @@ import type { ChatIntent } from "../chat/intents.ts";
 import type { ChannelStore } from "../types.ts";
 import { createTelegramApi, type TelegramApi } from "./api.ts";
 import { createTelegramWebhook } from "./webhook.ts";
+import type { MoneyFor } from "../../deliveries/message-currency.ts";
 import { LINK_START } from "../../deliveries/telegram-link.ts";
 
 export function createTelegramChannel(deps: {
@@ -36,6 +37,8 @@ export function createTelegramChannel(deps: {
   rate?: (jobId: string, stars: number, raterRefs: string[]) => Promise<RateOutcome>;
   /** The Agon account this chat is linked to for deliveries, if any. */
   operatorOfChat?: (chatId: string) => Promise<string | null>;
+  /** Money in the currency of the account this chat is linked to; dollars when it is linked to none. */
+  moneyFor?: MoneyFor;
 }): { routes: Hono; api: TelegramApi } {
   const now = deps.now ?? (() => new Date());
   const perUser = createRateLimiter({ limit: 20, windowMs: 60_000 });
@@ -74,6 +77,7 @@ export function createTelegramChannel(deps: {
           services: deps.services, channels: deps.channels, channel: "telegram", ownerRefOf: telegramOwnerRef, pepper: deps.pepper,
           classify: deps.classify, off: deps.off, now, pollMs: deps.pollMs, sleep: deps.sleep, limit: (userHash) => perUser(userHash),
           ...(deps.router ? { router: deps.router } : {}), ...(deps.outside ? { outside: deps.outside } : {}),
+          ...(deps.moneyFor && deps.operatorOfChat ? { cash: async () => deps.moneyFor!(await deps.operatorOfChat!(String(u.chatId)).catch(() => null)) } : {}),
           reply: { send: (r) => api.send(u.chatId, r), edit: (id, r) => api.edit(u.chatId, id, r) },
         },
         { userId: u.userId, kind: u.kind, text: u.text },

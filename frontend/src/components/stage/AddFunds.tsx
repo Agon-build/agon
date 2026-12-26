@@ -1,24 +1,22 @@
 "use client";
 import { useState } from "react";
 
-import { AccountIcon } from "@/components/r2/AccountIcons";
-import { ExploreIcon } from "@/components/r2/ExploreIcons";
-import { Arrow, R2Button, R2Copy, R2Field, R2Line, R2Notice, R2Row } from "@/components/r2/ui";
+import { Arrow, R2Button, R2Copy, R2Field, R2Line, R2Notice } from "@/components/r2/ui";
+import { MoneyMethods } from "@/components/stage/MoneyMethods";
 import { useMoney } from "@/hooks/useMoney";
 import { sendErrorText, useUsdcSend } from "@/components/stage/useUsdcSend";
-import { depositMethods, parseAmount, type DepositMethod } from "@/lib/agon/add-funds";
+import { depositMethods, parseAmount, type MoneyMethod } from "@/lib/agon/add-funds";
 import { moneyName } from "@/lib/agon/plain-money";
 import type { StageWallet } from "@/lib/agon/stage-types";
 
 const LINK = "text-[color:var(--r2-action)] underline underline-offset-4";
-const ICON: Record<DepositMethod["id"], React.ReactNode> = { card: <AccountIcon name="receipt" />, bank: <ExploreIcon name="briefcase" />, crypto: <AccountIcon name="layers" /> };
 type Props = { wallet: StageWallet; onDone: () => void; suggested?: string };
 
-/// Adds money to the agent wallet: card or bank first, a crypto wallet as the other way.
+/// Adds money to the agent wallet: bank or card first, a crypto wallet as the optional way.
 export function AddFunds(props: Props) {
   const { path } = useUsdcSend(props.wallet.testnet);
   const methods = depositMethods(path, props.wallet.testnet);
-  const [picked, setPicked] = useState<DepositMethod["id"] | null>(null);
+  const [picked, setPicked] = useState<MoneyMethod["id"] | null>(null);
   const method = methods.find((m) => m.id === picked);
 
   if (method) return (
@@ -28,13 +26,7 @@ export function AddFunds(props: Props) {
       <R2Button variant="text" onClick={() => setPicked(null)}>Choose another way</R2Button>
     </div>
   );
-  return (
-    <ul aria-label="Ways to add funds">
-      {methods.map((m) => (
-        <li key={m.id}><R2Row onClick={m.ready ? () => setPicked(m.id) : undefined} icon={ICON[m.id]} tone={!m.ready ? "waiting" : m.id === "crypto" ? "evidence" : "action"} title={m.title} detail={m.detail} /></li>
-      ))}
-    </ul>
-  );
+  return <MoneyMethods label="Ways to add funds" methods={methods} onPick={setPicked} />;
 }
 
 /// Sends from the account's own wallet to its agent wallet, one at a time.
@@ -64,9 +56,9 @@ function useDeposit({ wallet, onDone, suggested }: Props) {
   return { path, amount, setAmount, atomic, busy, sent, alert, submit };
 }
 
-/// The card or bank steps, on test money. No card or bank details are asked for; the test money
+/// The bank or card steps, on test money. No bank or card details are asked for; the test money
 /// comes from the account's own starter money, so the balance really changes.
-function PracticeDeposit({ method, ...props }: Props & { method: DepositMethod }) {
+function PracticeDeposit({ method, ...props }: Props & { method: MoneyMethod }) {
   const { show, about } = useMoney();
   const d = useDeposit(props);
   const [review, setReview] = useState(false);

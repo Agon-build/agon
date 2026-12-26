@@ -1,7 +1,8 @@
 import type { ChannelStore, ChatChannel } from "../types.ts";
 import type { ReceiptNode } from "../../payments/jobs.ts";
 import type { AskResult, LiveView, StageServices, WalletView } from "../../stage/services.ts";
-import { dollars, inDollars, moneyName } from "../../stage/money.ts";
+import { inUsDollars, type MessageMoney } from "../../stage/message-money.ts";
+import { moneyName } from "../../stage/money.ts";
 import { hashChatUser } from "../../stage/settings.ts";
 import type { Router } from "../../routing/router.ts";
 import { EXAMPLES } from "../../routing/examples.ts";
@@ -29,7 +30,11 @@ export type ConversationDeps = {
   router?: Router;
   /** The Arc mainnet wallet services, used when a wallet command says real money. */
   outside?: StageServices;
+  /** Money in the currency this person picked in the app; dollars when absent. */
+  cash?: () => Promise<MessageMoney>;
 };
+/// One message being answered: every figure in it goes through the same `cash`.
+type Turn = Omit<ConversationDeps, "cash"> & { cash: MessageMoney };
 
 /// The home page's first example, so chat and the site suggest the same job.
 const EXAMPLE = EXAMPLES[0]!.request;
@@ -66,13 +71,27 @@ const FAUCET_LINE = `Free test money: ${FAUCET_URL} (choose USDC on Arc Testnet)
 const faucetButtons = (testnet: boolean): ChatReply["buttons"] => (testnet ? [[{ label: "Get test money", url: FAUCET_URL }]] : undefined);
 
 const isTest = (s: StageServices) => s.network.id === "arc-testnet";
-const balanceLine = (w: WalletView) => `Balance: ${w.balance === null ? "unavailable right now" : `${dollars(w.balance)} in ${moneyName(w.testnet)}`}.`;
+const balanceLine = (w: WalletView, cash: MessageMoney) => `Balance: ${w.balance === null ? "unavailable right now" : `${cash.show(w.balance)} in ${moneyName(w.testnet)}`}.`;
 /// A price with Agon's fee split out, or the one figure when there is no fee.
-const priceLine = (q: { amount: bigint; fee: bigint; total: bigint }, testnet: boolean) =>
-  q.fee > 0n ? `Price ${dollars(q.amount)}, Agon fee ${dollars(q.fee)}, total ${dollars(q.total)} in ${moneyName(testnet)}.` : `Price ${dollars(q.total)} in ${moneyName(testnet)}.`;
-/// Not enough in the wallet: what the job needs and where to send it.
-const topUp = (amount: bigint, address: string, testnet: boolean, network: string): ChatReply => ({
-  text: `This needs ${dollars(amount)} in ${moneyName(testnet)}, and your agent wallet doesn't have enough.\nTo add it, send USDC on ${network} to:\n${address}${testnet ? `\n${FAUCET_LINE}` : ""}\nThen ask again.`,
+const priceLine = (q: { amount: bigint; fee: bigint; total: bigint }, testnet: boolean, cash: MessageMoney) => {
+  const { parts, total } = cash.sum([q.amount, q.fee], q.total);
+  const price = q.fee > 0n ? `Price ${parts[0]}, Agon fee ${parts[1]}, total ${total} in ${moneyName(testnet)}.` : `Price ${cash.show(q.total)} in ${moneyName(testnet)}.`;
+  return [price, cash.exact("You pay exactly", q.total)].filter(Boolean).join(" ");
+};
+/// Bank and card wait for a payment partner. The chat wallet is not the website's wallet, so chat never
+/// sends anyone to the website to pay in.
+const NO_BANK_IN = "Bank transfer and card: not available in chat yet.";
+const NO_BANK_OUT = "Bank account: not available in chat yet.";
+/// Not enough in the wallet: what the job needs and how to add it.
+const topUp = (amount: bigint, address: string, testnet: boolean, network: string, cash: MessageMoney): ChatReply => ({
+  text: [
+    [`This needs ${cash.show(amount)} in ${moneyName(testnet)}, and your agent wallet doesn't have enough.`, cash.exact("That is exactly", amount)].filter(Boolean).join(" "),
+    NO_BANK_IN,
+    `Crypto wallet: send USDC on ${network} to:`,
+    address,
+    ...(testnet ? [FAUCET_LINE] : []),
+    "Then ask again.",
+  ].join("\n"),
   buttons: faucetButtons(testnet),
 });
 
@@ -90,11 +109,11 @@ function terms(): ChatReply {
   };
 }
 
-function welcome(w: WalletView): ChatReply {
+function welcome(w: WalletView, cash: MessageMoney): ChatReply {
   return {
     text: [
       "You're in. Your agent wallet is ready.",
-      balanceLine(w),
+      balanceLine(w, cash),
       "Commands: /balance /deposit /history /leaderboard /limits /freeze /withdraw /help",
       "",
       `Tell me what you need, for example:\n${EXAMPLE}`,
@@ -116,9 +135,9 @@ function help(siteUrl: string): ChatReply {
   };
 }
 
-function progressReply(live: LiveView, amount: string): ChatReply {
-  const head = live.phase === "paying" || live.phase === "quoted" ? `Paying${amount ? ` $${amount}` : ""}...` : "Paid. Working on it...";
-  const lines = live.events.filter((e) => e.kind === "data" || e.kind === "hire" || e.kind === "fail" || e.kind === "refund").map((e) => `- ${inDollars(e.text)}`);
+function progressReply(live: LiveView, amount: string, cash: MessageMoney): ChatReply {
+  const head = live.phase === "paying" || live.phase === "quoted" ? `Paying${amount ? ` ${cash.show(amount)}` : ""}...` : "Paid. Working on it...";
+  const lines = live.events.filter((e) => e.kind === "data" || e.kind === "hire" || e.kind === "fail" || e.kind === "refund").map((e) => `- ${cash.inText(e.text)}`);
   return { text: [head, ...lines].join("\n") };
 }
 
@@ -146,7 +165,7 @@ function finalReply(live: LiveView | null): ChatReply {
   return { text: `The job did not finish: ${why}.\nReceipt: ${live.receiptUrl}`, buttons: [[receipt]] };
 }
 
-async function confirmAndWatch(deps: ConversationDeps, ownerRef: string, code: string): Promise<void> {
+async function confirmAndWatch(deps: Turn, ownerRef: string, code: string): Promise<void> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const jobId = await deps.services.pendingJob(ownerRef);
   let finished = false;
@@ -158,7 +177,7 @@ async function confirmAndWatch(deps: ConversationDeps, ownerRef: string, code: s
     await sleep(deps.pollMs ?? 1500);
     const live = await deps.services.live(jobId).catch(() => null);
     if (!live || live.phase === "quoted") continue;
-    const reply = progressReply(live, amountOf(live));
+    const reply = progressReply(live, amountOf(live), deps.cash);
     if (messageId === null) {
       messageId = await deps.reply.send(reply);
       shown = reply.text;
@@ -183,14 +202,15 @@ async function confirmAndWatch(deps: ConversationDeps, ownerRef: string, code: s
     return;
   }
   if (live) {
-    const reply = progressReply(live, amountOf(live));
+    const reply = progressReply(live, amountOf(live), deps.cash);
     if (messageId === null) await deps.reply.send(reply);
     else if (reply.text !== shown) await deps.reply.edit(messageId, reply);
   }
   await deps.reply.send(finalReply(live));
 }
 
-async function act(deps: ConversationDeps, ownerRef: string, intent: ChatIntent, text = ""): Promise<void> {
+async function act(deps: Turn, ownerRef: string, intent: ChatIntent, text = ""): Promise<void> {
+  const { cash } = deps;
   // Wallet commands act on the test wallet unless the message says real money (or mainnet).
   const s = /\b(?:mainnet|real\s+money)\b/i.test(text) && deps.outside && !["forecast", "confirm", "cancel", "history", "leaderboard", "help", "unknown"].includes(intent.kind) ? deps.outside : deps.services;
   switch (intent.kind) {
@@ -209,33 +229,33 @@ async function act(deps: ConversationDeps, ownerRef: string, intent: ChatIntent,
       return;
     case "balance": {
       const w = await s.wallet(ownerRef);
-      await deps.reply.send({ text: `${balanceLine(w)} Left today: ${dollars(w.leftToday)} of ${dollars(w.dailyCap)}. Up to ${dollars(w.perHireCap)} per hire.${w.frozen ? " Frozen." : ""}` });
+      await deps.reply.send({ text: [`${balanceLine(w, cash)} Left today: ${cash.show(w.leftToday)} of ${cash.show(w.dailyCap)}. Up to ${cash.show(w.perHireCap)} per hire.${w.frozen ? " Frozen." : ""}`, w.balance === null ? null : cash.exact("You hold exactly", w.balance)].filter(Boolean).join("\n") });
       return;
     }
     case "deposit": {
       const w = await s.wallet(ownerRef);
-      await deps.reply.send({ text: `To add ${w.testnet ? "test money" : "money"}, send USDC on ${w.network} to:\n${w.address}\nIt stays yours; you can withdraw any time.${w.testnet ? `\n${FAUCET_LINE}` : ""}`, buttons: faucetButtons(w.testnet) });
+      await deps.reply.send({ text: `${NO_BANK_IN}\nCrypto wallet: to add ${w.testnet ? "test money" : "money"}, send USDC on ${w.network} to:\n${w.address}\nIt stays yours; you can withdraw any time.${w.testnet ? `\n${FAUCET_LINE}` : ""}`, buttons: faucetButtons(w.testnet) });
       return;
     }
     case "limits": {
       if (intent.perHire === null && intent.daily === null) {
         const w = await s.wallet(ownerRef);
-        await deps.reply.send({ text: `Up to ${dollars(w.perHireCap)} per hire and ${dollars(w.dailyCap)} per day. To lower them, reply for example: limits 0.20 per hire 1 per day` });
+        await deps.reply.send({ text: `Up to ${cash.show(w.perHireCap)} per hire and ${cash.show(w.dailyCap)} per day. To lower them, reply in US dollars, for example: limits 0.20 per hire 1 per day` });
         return;
       }
       const out = await s.lowerLimits(ownerRef, { ...(intent.perHire !== null ? { perHireCap: intent.perHire } : {}), ...(intent.daily !== null ? { dailyCap: intent.daily } : {}) });
       if (!out.ok) {
-        const ceiling = s.network.id === "arc" ? "$0.25 per hire and $1.00 per day" : "$0.50 per hire and $2.00 per day";
+        const ceiling = s.network.id === "arc" ? `${cash.show("0.25")} per hire and ${cash.show("1.00")} per day` : `${cash.show("0.50")} per hire and ${cash.show("2.00")} per day`;
         await deps.reply.send({ text: out.code === "above_current" ? `Limits can only be lowered here. To raise them, up to ${ceiling}, open Account on ${s.siteUrl}.` : out.code === "above_default" ? `Limits can only be lowered here, up to ${ceiling}.` : "Those limits did not work. Try: limits 0.20 per hire" });
         return;
       }
       const w = await s.wallet(ownerRef);
-      await deps.reply.send({ text: `Done. Up to ${dollars(w.perHireCap)} per hire and ${dollars(w.dailyCap)} per day.` });
+      await deps.reply.send({ text: `Done. Up to ${cash.show(w.perHireCap)} per hire and ${cash.show(w.dailyCap)} per day.` });
       return;
     }
     case "history": {
       const items = await s.history(ownerRef, 5);
-      await deps.reply.send({ text: items.length === 0 ? "No asks yet." : ["Your recent asks:", ...items.map((i) => `- ${i.question ?? "Agent job"} (${i.state}, $${i.price}) ${i.receiptUrl}`)].join("\n") });
+      await deps.reply.send({ text: items.length === 0 ? "No asks yet." : ["Your recent asks:", ...items.map((i) => `- ${i.question ?? "Agent job"} (${i.state}, ${cash.show(i.price)}) ${i.receiptUrl}`)].join("\n") });
       return;
     }
     case "leaderboard": {
@@ -259,13 +279,13 @@ async function act(deps: ConversationDeps, ownerRef: string, intent: ChatIntent,
     }
     case "withdraw": {
       if (!intent.to || !intent.amount) {
-        await deps.reply.send({ text: "Tell me how much and where, for example: withdraw 1.50 to 0x..." });
+        await deps.reply.send({ text: `${NO_BANK_OUT}\nCrypto wallet: tell me how much in US dollars, and where. For example: withdraw 1.50 to 0x...` });
         return;
       }
       const out = await s.requestWithdraw(ownerRef, intent.to, intent.amount);
       await deps.reply.send(out.ok
-        ? { text: `Withdraw ${dollars(intent.amount)} in ${moneyName(isTest(s))} to ${intent.to}, sent as USDC on ${s.network.label}. Approve it in your browser; the link works once, for 15 minutes.`, buttons: [[{ label: "Approve in browser", url: out.approvalUrl }]] }
-        : { text: out.code === "above_withdrawable" && out.max ? `You can withdraw up to $${out.max} now. The rest pays Agon fees you owe.` : "That withdrawal did not work. Check the amount and the address." });
+        ? { text: `Withdraw ${cash.show(intent.amount)} in ${moneyName(isTest(s))} to ${intent.to}, sent as USDC on ${s.network.label}. ${cash.converted ? `${cash.exact("You send exactly", intent.amount)} ` : ""}Approve it in your browser; the link works once, for 15 minutes.`, buttons: [[{ label: "Approve in browser", url: out.approvalUrl }]] }
+        : { text: out.code === "above_withdrawable" && out.max ? `You can withdraw up to ${cash.show(out.max)} now. The rest pays Agon fees you owe.` : "That withdrawal did not work. Check the amount and the address." });
       return;
     }
     case "help":
@@ -282,7 +302,10 @@ async function act(deps: ConversationDeps, ownerRef: string, intent: ChatIntent,
 
 /// One inbound chat message, from any channel. The raw user id is used only
 /// to compute the hash and is never stored.
-export async function handleChatMessage(deps: ConversationDeps, inbound: ChatInbound): Promise<void> {
+export async function handleChatMessage(given: ConversationDeps, inbound: ChatInbound): Promise<void> {
+  const cash = given.cash ? await given.cash() : inUsDollars();
+  const credited = (r: ChatReply): ChatReply => ({ ...r, text: cash.credited(r.text) });
+  const deps: Turn = { ...given, cash, reply: { send: (r) => given.reply.send(credited(r)), edit: (id, r) => given.reply.edit(id, credited(r)) } };
   const userHash = hashChatUser(deps.pepper, deps.channel, inbound.userId);
   const ownerRef = deps.ownerRefOf(userHash);
   if (deps.limit && !deps.limit(userHash)) {
@@ -298,7 +321,7 @@ export async function handleChatMessage(deps: ConversationDeps, inbound: ChatInb
   if (account.termsVersion !== CHAT_TERMS_VERSION) {
     if (inbound.kind === "tap" && inbound.text === "terms:accept") {
       await deps.channels.acceptTerms(deps.channel, userHash, CHAT_TERMS_VERSION, deps.now());
-      await deps.reply.send(welcome(await deps.services.wallet(ownerRef)));
+      await deps.reply.send(welcome(await deps.services.wallet(ownerRef), cash));
     } else {
       await deps.reply.send(terms());
     }
@@ -313,7 +336,8 @@ export async function handleChatMessage(deps: ConversationDeps, inbound: ChatInb
 
 /// Any request that is not a forecast or a wallet command: Agon picks the best
 /// fair-priced agent across Agon and Circle and quotes it with the fee shown.
-async function routeTask(deps: ConversationDeps, ownerRef: string, text: string): Promise<void> {
+async function routeTask(deps: Turn, ownerRef: string, text: string): Promise<void> {
+  const { cash } = deps;
   const router = deps.router!;
   const routed = await router.route(ownerRef, text);
   if (routed.kind === "lead") {
@@ -337,7 +361,7 @@ async function routeTask(deps: ConversationDeps, ownerRef: string, text: string)
       return;
     }
     if (q.code === "insufficient_balance" && "depositAddress" in q) {
-      await deps.reply.send(topUp(q.amount, q.depositAddress, q.network !== "arc", q.network === "arc" ? "Arc mainnet" : "Arc Testnet"));
+      await deps.reply.send(topUp(q.amount, q.depositAddress, q.network !== "arc", q.network === "arc" ? "Arc mainnet" : "Arc Testnet", cash));
       return;
     }
     const why: Record<string, string> = {
@@ -349,13 +373,13 @@ async function routeTask(deps: ConversationDeps, ownerRef: string, text: string)
     await deps.reply.send({ text: why[q.code] ?? "That service is not available right now. Try again in a moment." });
     return;
   }
-  const price = priceLine(q, q.testnet);
+  const price = priceLine(q, q.testnet, cash);
   const sent = Object.entries(q.input).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ");
   const outsideNote = pick.source === "circle" ? `\n${OUTSIDE_PAYMENT_NOTE}` : "";
   if (q.step === "confirm_code" && q.code) {
     await deps.reply.send({
-      text: `${pick.name} (${inDollars(pick.reason)}).\n${price}\nSending: ${sent || "your request"}${outsideNote}\nReply YES ${q.code} to pay. Expires in 5 min.`,
-      buttons: [[{ label: `Pay ${dollars(q.total)}`, data: `yes:${q.code}` }, { label: "Cancel", data: "cancel" }]],
+      text: `${pick.name} (${cash.inText(pick.reason)}).\n${price}\nSending: ${sent || "your request"}${outsideNote}\nReply YES ${q.code} to pay. Expires in 5 min.`,
+      buttons: [[{ label: `Pay ${cash.show(q.total)}`, data: `yes:${q.code}` }, { label: "Cancel", data: "cancel" }]],
     });
     return;
   }
@@ -363,24 +387,25 @@ async function routeTask(deps: ConversationDeps, ownerRef: string, text: string)
 }
 
 /// The Lead agent's quote in chat, the same whether the classifier or the router found the forecast.
-async function sendLeadQuote(deps: ConversationDeps, s: StageServices, ownerRef: string, question: string, quote: AskResult): Promise<void> {
+async function sendLeadQuote(deps: Turn, s: StageServices, ownerRef: string, question: string, quote: AskResult): Promise<void> {
+  const { cash } = deps;
   if (quote.ok && quote.step === "confirm_code") {
     await deps.reply.send({
-      text: `${quote.providerLabel} will forecast this. ${priceLine(quote, isTest(s))}\nQuestion: ${question}\nReply YES ${quote.code} to pay. Expires in 5 min.`,
-      buttons: [[{ label: `Pay ${dollars(quote.total)}`, data: `yes:${quote.code}` }, { label: "Cancel", data: "cancel" }]],
+      text: `${quote.providerLabel} will forecast this. ${priceLine(quote, isTest(s), cash)}\nQuestion: ${question}\nReply YES ${quote.code} to pay. Expires in 5 min.`,
+      buttons: [[{ label: `Pay ${cash.show(quote.total)}`, data: `yes:${quote.code}` }, { label: "Cancel", data: "cancel" }]],
     });
     return;
   }
   if (quote.ok) {
     const wallet = await s.wallet(ownerRef);
     await deps.reply.send({
-      text: `This costs ${dollars(quote.total)} in ${moneyName(isTest(s))}, over your per-hire limit of ${dollars(wallet.perHireCap)}. Approve it in your browser; the link works once, for 15 minutes.`,
+      text: `This costs ${cash.show(quote.total)} in ${moneyName(isTest(s))}, over your per-hire limit of ${cash.show(wallet.perHireCap)}. Approve it in your browser; the link works once, for 15 minutes.`,
       buttons: [[{ label: "Approve in browser", url: quote.approvalUrl }]],
     });
     return;
   }
   if (quote.code === "insufficient_balance") {
-    await deps.reply.send(topUp(quote.amount ?? 0n, quote.depositAddress ?? "", isTest(s), s.network.label));
+    await deps.reply.send(topUp(quote.amount ?? 0n, quote.depositAddress ?? "", isTest(s), s.network.label, cash));
     return;
   }
   if (quote.code === "which_market" && quote.detail) {
@@ -388,7 +413,7 @@ async function sendLeadQuote(deps: ConversationDeps, s: StageServices, ownerRef:
     return;
   }
   const reasons: Record<string, string> = {
-    over_your_max: `This costs ${dollars(quote.amount ?? 0n)} in total, more than the maximum you gave.`,
+    over_your_max: `This costs ${cash.show(quote.amount ?? 0n)} in total, more than the maximum you gave.`,
     invalid_question: "Ask a full question, between 8 and 300 characters.",
     frozen: "Your wallet is frozen. Reply unfreeze to get an approval link.",
     payments_off: "Payments are paused right now. Try again shortly.",

@@ -1,7 +1,8 @@
 import type { AgonNetworkId } from "../network.ts";
 import { formatUsdc } from "../payments/bargain.ts";
 import { ANSWER_WARNING, scanAnswer } from "../safety/answer-scan.ts";
-import { dollars, moneyName } from "../stage/money.ts";
+import { inUsDollars, type MessageMoney } from "../stage/message-money.ts";
+import { moneyName } from "../stage/money.ts";
 /// What a person is told when their hire finishes: a title and one short paragraph in plain words,
 /// written by code from the stored result (no model), and the page to open.
 
@@ -81,17 +82,17 @@ function answerText(name: string, r: Record<string, unknown>): string | null {
 }
 
 /// Where the message is read. The bell keeps "You paid 0.30 USDC": the site finds that figure and shows
-/// it in the reader's own currency. Email and Telegram cannot, so they say "$0.30 in test money".
+/// it in the reader's own currency. Email and Telegram cannot, so `cash` writes it in that currency for them.
 export type DeliveryPlace = "bell" | "message";
 
-export function deliveryForJob(job: DeliverableJob, siteUrl: string, place: DeliveryPlace = "message"): DeliveryMessage | null {
+export function deliveryForJob(job: DeliverableJob, siteUrl: string, place: DeliveryPlace = "message", cash: MessageMoney = inUsDollars()): DeliveryMessage | null {
   // Only the job the person paid for; the agents it hired report through it.
   if (job.depth !== 0) return null;
   const site = siteUrl.replace(/\/+$/, "");
   const receipt = `${site}/r/${job.jobId}`;
   const name = job.providerLabel;
   const r = rec(job.result);
-  const paid = job.charged === false ? "Nothing was charged." : place === "bell" ? `You paid ${formatUsdc(job.priceAtomic)} USDC.` : `You paid ${dollars(job.priceAtomic)} in ${moneyName(job.network === "arc-testnet")}.`;
+  const paid = job.charged === false ? "Nothing was charged." : place === "bell" ? `You paid ${formatUsdc(job.priceAtomic)} USDC.` : cash.credited(`You paid ${cash.show(job.priceAtomic)} in ${moneyName(job.network === "arc-testnet")}.`);
 
   if (job.state === "delivered") {
     if (typeof r.watchId === "string" && Array.isArray(r.markets)) {

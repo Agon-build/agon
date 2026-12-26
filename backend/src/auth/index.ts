@@ -59,7 +59,9 @@ import { PostgresDeliveryEmails } from "../agon/deliveries/delivery-email.ts";
 import { sendEmail } from "../email/client.js";
 import { deliveryCodeEmail } from "../agon/deliveries/email.ts";
 import { PostgresDeliveryStore } from "../agon/deliveries/store.ts";
+import { moneyFor, PostgresMessageCurrencies } from "../agon/deliveries/message-currency.ts";
 import { PostgresTelegramLinks } from "../agon/deliveries/telegram-link.ts";
+import { rateReader } from "../agon/stage/rates.ts";
 import { callModel } from "../runners/llm/client.js";
 import { formatUsdc } from "../agon/payments/bargain.ts";
 import { checkStage, startStageMonitor } from "../agon/stage/monitor.ts";
@@ -905,7 +907,10 @@ if (agonSeason) {
 // reason as the season routes. `agonPayments.hire` is what channels call.
 const stage = resolveStageSettings(process.env);
 for (const problem of stage.problems) console.error(`[stage] ${problem}`);
-const agonPayments = startPaymentsRuntime({ season: agonSeason, blockedProviders: () => stage.settings.providerBlocklist, siteUrl: stage.settings.siteUrl, telegramBotToken: stage.settings.telegram?.botToken ?? null });
+// Emails and Telegram write money in the currency the person sees on the site.
+const messageCurrencies = new PostgresMessageCurrencies(pool);
+const messageMoneyFor = moneyFor({ currencies: messageCurrencies, rate: rateReader(), log: (m) => console.warn(`[stage] ${m}`) });
+const agonPayments = startPaymentsRuntime({ moneyFor: messageMoneyFor, season: agonSeason, blockedProviders: () => stage.settings.providerBlocklist, siteUrl: stage.settings.siteUrl, telegramBotToken: stage.settings.telegram?.botToken ?? null });
 const telegramLinks = new PostgresTelegramLinks(pool);
 // User ratings from paid work: stored per job under the job's provider ref, read into the score's paid part.
 const ratingsStore = new PostgresRatingsStore(pool);
@@ -1019,7 +1024,7 @@ if (agonPayments) {
   app.route("/agon/app/deliveries", createDeliveryRoutes({
     requireAuth, links: telegramLinks, emailOf: (operator) => new PostgresDeliveryStore(pool).emailOf(operator),
     accountEmailOf: (operator) => new PostgresDeliveryStore(pool).accountEmailOf(operator),
-    emails: new PostgresDeliveryEmails(pool),
+    emails: new PostgresDeliveryEmails(pool), currencies: messageCurrencies,
     ...(deliveryFrom ? { sendCode: (to: string, code: string) => sendEmail({ to, ...deliveryCodeEmail(code), from: deliveryFrom }) } : {}),
     emailOn: Boolean(process.env.AGON_DELIVERY_EMAIL_FROM?.trim()), botUsername: stage.settings.telegram?.botUsername ?? null,
   }));
@@ -1044,6 +1049,7 @@ if (agonPayments) {
       linkDelivery: (code, chatId) => telegramLinks.claimCode(code, chatId, new Date()),
       rate: (jobId, stars, refs) => agonRatings!.rate(jobId, refs, stars),
       operatorOfChat: (chatId) => telegramLinks.operatorOfChat(chatId),
+      moneyFor: messageMoneyFor,
     });
     app.route("/agon/telegram", telegram.routes);
     console.log(`[stage] Telegram channel on @${stage.settings.telegram.botUsername}`);

@@ -26,6 +26,7 @@ import { sendEmail } from "../../email/client.js";
 import { bellNotice, messageEmail } from "../deliveries/messages.ts";
 import { rateButtons, ratableJobOf } from "../channels/telegram/rate-tap.ts";
 import { PostgresDeliveryStore } from "../deliveries/store.ts";
+import type { MoneyFor } from "../deliveries/message-currency.ts";
 import { startDeliveryWorker } from "../deliveries/worker.ts";
 import { createTelegramApi } from "../channels/telegram/api.ts";
 import { stableUuid } from "../playground/seasons/committer.ts";
@@ -104,6 +105,8 @@ export function startPaymentsRuntime(input: {
   siteUrl?: string;
   /** The AGON bot, for deliveries to linked Telegram chats. */
   telegramBotToken?: string | null;
+  /** Money in the currency each person picked, for emails and Telegram. */
+  moneyFor?: MoneyFor;
 }): PaymentsRuntime | null {
   try {
     const resolved = resolvePaymentSettings(input.env ?? process.env);
@@ -286,6 +289,7 @@ export function startPaymentsRuntime(input: {
       const deliveryFrom = (input.env ?? process.env).AGON_DELIVERY_EMAIL_FROM?.trim() || null;
       const agonBot = input.telegramBotToken ? createTelegramApi({ token: input.telegramBotToken, log: (m) => console.warn(`[deliveries] ${m}`) }) : null;
       startDeliveryWorker({
+        ...(input.moneyFor ? { moneyFor: input.moneyFor } : {}),
         store: new PostgresDeliveryStore(pool), siteUrl: input.siteUrl, now: () => new Date(), log: (m) => console.log(`[deliveries] ${m}`),
         bell: (operator, m) => notify(operator, bellNotice(m)),
         email: deliveryFrom ? (to, m) => sendEmail({ to, ...messageEmail(m, config.auth.jwtSecret), from: deliveryFrom }) : undefined,

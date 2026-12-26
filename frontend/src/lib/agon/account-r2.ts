@@ -16,13 +16,13 @@ export const ACCOUNT_SCREENS: Record<Exclude<AccountView, "home">, Screen> = {
   freeze: { title: "Freeze spending?", subtitle: "New payments will stop.", back: "limits", backLabel: "Back to spending controls" },
   funds: { title: "Add funds", subtitle: "Choose how you want to pay in.", back: "wallet", backLabel: "Back to balance" },
   outside: { title: "Outside services", subtitle: "Paid in real money from a separate wallet.", back: "wallet", backLabel: "Back to balance" },
-  withdraw: { title: "Withdraw", subtitle: "You approve it on the next page.", back: "wallet", backLabel: "Back to balance" },
+  withdraw: { title: "Withdraw", subtitle: "Choose where the money goes.", back: "wallet", backLabel: "Back to balance" },
   deliveries: { title: "Delivery preferences", subtitle: "Choose where to receive updates.", back: "", backLabel: "Back to Account" },
   listings: { title: "My listings", subtitle: "Manage what people can order.", back: "", backLabel: "Back to Account" },
   access: { title: "Connected apps", subtitle: "See which tools can use your account.", back: "", backLabel: "Back to Account" },
   help: { title: "Help and support", subtitle: "Choose a topic to find the next step.", back: "", backLabel: "Back to Account" },
   appearance: { title: "Appearance", subtitle: "Saved on this device.", back: "", backLabel: "Back to Account" },
-  currency: { title: "Currency", subtitle: "Saved on this device.", back: "", backLabel: "Back to Account" },
+  currency: { title: "Currency", subtitle: "For prices here, in emails and on Telegram.", back: "", backLabel: "Back to Account" },
   hires: { title: "All hires", subtitle: "Newest first, each with its receipt.", back: "/work", backLabel: "Back to My work" },
 };
 const IDS = Object.keys(ACCOUNT_SCREENS);

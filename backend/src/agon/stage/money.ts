@@ -1,5 +1,3 @@
-import { formatUsdc } from "../payments/bargain.ts";
-
 const MAX_USER_AMOUNT = 1_000_000_000_000n; // one million USDC in base units
 
 /// Parses an amount a person typed ("0.50", "$0.5", "0.30 USDC") into USDC
@@ -15,10 +13,5 @@ export function parseUsdc(text: string): bigint | null {
   return value > 0n && value <= MAX_USER_AMOUNT ? value : null;
 }
 
-/// How a message names money: dollars, and whether they are test or real. The currency and the
-/// network are named only where someone sends or withdraws from a crypto wallet.
-export const dollars = (atomic: bigint): string => `$${formatUsdc(atomic)}`;
+/// Which money a message means. The amount itself is written by message-money.ts.
 export const moneyName = (testnet: boolean): "test money" | "real money" => (testnet ? "test money" : "real money");
-
-/// A line written elsewhere with "0.0085 USDC" in it, for a message: "$0.0085".
-export const inDollars = (text: string): string => text.replace(/\$?(\d+(?:\.\d+)?) USDC\b/g, "$$$1");

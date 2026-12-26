@@ -106,10 +106,10 @@ test("the guide says what is true about price, fee, limits and both kinds of mon
   assert.match(HIRE_STEPS.map((s) => s.body).join(" "), /does not rank them/);
 });
 
-test("card and bank deposits and pay on delivery are named as coming, never as working", () => {
+test("bank and card payments and pay on delivery are named as coming, never as working", () => {
   assert.equal(GUIDE_SECTIONS.find((s) => s.id === "roadmap")!.label, "Coming next");
   const next = docs.NEXT.map((n) => n.title).join(" ");
-  assert.match(next, /card or bank/);
+  assert.match(next, /bank or card/);
   assert.match(next, /paid on delivery/);
   const today = guideStrings().filter((t) => !docs.NEXT.some((n) => n.title === t || n.body === t)).join(" ");
   assert.doesNotMatch(today, /\bcard\b|\bbank\b|held until the work/i);

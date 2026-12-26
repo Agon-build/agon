@@ -1,6 +1,8 @@
 import { Hono, type MiddlewareHandler } from "hono";
 
+import { isCurrency } from "../stage/currency.ts";
 import type { DeliveryEmails } from "./delivery-email.ts";
+import type { MessageCurrencies } from "./message-currency.ts";
 import type { TelegramLinks } from "./telegram-link.ts";
 
 /// Account's Deliveries section: where finished work is sent, and connecting Telegram.
@@ -17,6 +19,8 @@ export function createDeliveryRoutes(deps: {
   emailOn: boolean;
   /** The AGON bot's username, when the bot is set up. */
   botUsername: string | null;
+  /** The currency emails and Telegram messages show. */
+  currencies?: Pick<MessageCurrencies, "save">;
   now?: () => Date;
 }): Hono {
   const app = new Hono<{ Variables: { address: string } }>();
@@ -69,6 +73,15 @@ export function createDeliveryRoutes(deps: {
     if (!deps.emails) return c.json({ error: "email_off" }, 503);
     await deps.emails.remove(c.get("address").toLowerCase());
     return c.json({ removed: true });
+  });
+
+  // The site says which currency it shows this account, so messages use the same one.
+  app.post("/currency", async (c) => {
+    if (!deps.currencies) return c.json({ error: "currency_off" }, 503);
+    const body = (await c.req.json().catch(() => null)) as { currency?: unknown; picked?: unknown; now?: unknown } | null;
+    if (!isCurrency(body?.currency)) return c.json({ error: "unknown_currency" }, 400);
+    await deps.currencies.save(c.get("address").toLowerCase(), { currency: body.currency, picked: body.picked === true, now: body.now === true }, now());
+    return c.json({ saved: true });
   });
 
   app.post("/telegram", async (c) => {

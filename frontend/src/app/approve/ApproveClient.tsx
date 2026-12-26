@@ -72,6 +72,7 @@ export function ApproveClient() {
   }
 
   const done = result?.ok === true;
+  const starter = me?.walletKind === "circle" ? me.address : null;
   const charge = exact(done ? "You approved exactly" : "You approve exactly", approvalAmount(view.rows));
   const spent = error !== null && SPENT.has(error);
   const hireFailed = live?.phase === "failed" || live?.phase === "refunded";
@@ -88,7 +89,7 @@ export function ApproveClient() {
           <R2Notice tone="waiting" title="Check before you approve">{approvalExpiry(view.action, view.expiresAt)}</R2Notice>
         )}
         <dl className="mt-6">
-          {approvalRows(approvalMoney(view.rows, rate), view.action, view.testnet).map((row) => (
+          {approvalRows(approvalMoney(view.rows, rate), view.action, view.testnet, starter).map((row) => (
             <R2Line key={row.label} strong={row.label === "Total"} divider={row.label === "Total"} label={row.label}
               value={<span className={`block max-w-[30ch] ${row.label === "To" ? "break-all" : "break-words"}`}>{row.value}</span>} />
           ))}

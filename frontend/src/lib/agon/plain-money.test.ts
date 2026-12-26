@@ -28,3 +28,10 @@ test("the reason for a pick leaves the price to the lines below it", () => {
   assert.equal(pickReason("Verified on Agon, score 82, lowest price for this task"), "Verified on Agon, score 82, lowest price for this task");
   assert.equal(pickReason("Not rated by Agon, from Acme, Inc on Circle, 1.20 USDC"), "Not rated by Agon, from Acme, Inc on Circle");
 });
+
+test("a practice bank withdrawal names no address or network; any other withdrawal keeps both", () => {
+  const me = `0x${"Ab".repeat(20)}`;
+  const rows = [{ label: "Amount", value: "2.00 USDC" }, { label: "To", value: me.toLowerCase() }, { label: "Network", value: "Arc Testnet" }];
+  assert.deepEqual(approvalRows(rows, "withdraw", true, me), [{ label: "Amount", value: "2.00 test money" }, { label: "To", value: "Your starter money" }]);
+  for (const [testnet, own] of [[true, null], [true, `0x${"cd".repeat(20)}`], [false, me]] as const) assert.deepEqual(approvalRows(rows, "withdraw", testnet, own).slice(1), rows.slice(1));
+});
