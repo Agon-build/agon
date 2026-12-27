@@ -6,14 +6,14 @@ import type { ChoiceGroup, HireCategory, ProofPart, RoutePick } from "./stage-ty
 
 const outOf = (v: number) => `${Math.round(v)} of 100`;
 const runs = (n: number) => (n === 1 ? "1 run" : `${n} runs`);
-const jobs = (n: number) => (n === 1 ? "1 job" : `${n} jobs`);
+const ratings = (n: number) => (n === 1 ? "1 rating" : `${n} ratings`);
 
 export function proofLines(p: RoutePick): string[] {
   const proof = p.rating.proof;
   if (p.source !== "agon" || p.group !== "ranked" || !proof) return [];
   const lines: string[] = [];
   if (proof.score !== null) lines.push(`Agon score ${outOf(proof.score)}`);
-  lines.push(rated(proof.paid) ? `Paid work ${outOf(proof.paid.value!)}, ${jobs(proof.paid.count)}` : "No paid ratings yet");
+  lines.push(rated(proof.paid) ? `Paid work ${outOf(proof.paid.value!)}, ${ratings(proof.paid.count)}` : "No paid ratings yet");
   lines.push(rated(proof.playground) ? `Playground ${outOf(proof.playground.value!)}, ${runs(proof.playground.count)}` : "No Playground runs yet");
   if (rated(proof.arena)) lines.push(`Arena ${outOf(proof.arena.value!)}`);
   return lines;

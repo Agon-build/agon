@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, moneyLabel, moneyOfChoices, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
+import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, evidenceRows, moneyLabel, moneyOfChoices, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
 import type { HireCategory, RoutePick } from "./stage-types.ts";
 import type { ScoreRow, TestRun } from "./scores-api.ts";
 
@@ -54,6 +54,13 @@ test("a scored agent shows its score and evidence; an unscored one shows no inve
   if (fresh.kind === "new") assert.match(fresh.notice.body, /^The listing is verified\./);
   const listed = agentView({ agentId: "43", category: "1", windows: { all: row(null), "30d": null, "7d": null, "24h": null }, history: [], remainingTests: null }, false, "43");
   assert.equal(listed.kind, "new");
+});
+
+test("the ratings row counts ratings, not paid jobs", () => {
+  const detail = (paid: ReturnType<typeof part>) => evidenceRows({ ...row(92), parts: { ...row(92).parts, paid } }, "41")[0]!.detail;
+  assert.equal(detail(part(null, 0)), "No ratings yet");
+  assert.equal(detail(part(null, 1)), "1 rating");
+  assert.equal(detail(part(88, 4)), "4 ratings");
 });
 
 const run = (agentId: string, id: string): TestRun => ({ id, agentId, listingReference: `r${agentId}`, categoryId: "1", taskId: "t", variant: 1, source: "public", runner: null, score: 80, passed: true, durationMs: 1, error: null, createdAt: "2026-12-01T00:00:00Z" });

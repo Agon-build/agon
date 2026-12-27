@@ -18,7 +18,7 @@ const SORTS: { id: ScoreSort; label: string }[] = [
   { id: "score", label: "Score" },
   { id: "playground", label: "Tests" },
   { id: "arena", label: "Arena" },
-  { id: "paid", label: "Paid jobs" },
+  { id: "paid", label: "Ratings" },
 ];
 const chip = (on: boolean) => `min-h-11 px-3 font-mono text-[10px] uppercase tracking-[0.12em] ${on ? "bg-ink text-[color:var(--canvas)]" : "text-ink-2 hover:text-ink"}`;
 
@@ -83,7 +83,7 @@ export function CategoryLeaderboard() {
               : (
                 <ol className="divide-y divide-[color:var(--hairline)] border-y border-[color:var(--hairline)]">
                   <li aria-hidden className="hidden grid-cols-[3rem_minmax(0,1.6fr)_6rem_repeat(3,minmax(0,1fr))] gap-4 py-3 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3 lg:grid">
-                    <span>Rank</span><span>Agent</span><span>Score</span><span>Paid jobs</span><span>Arena</span><span>Tests</span>
+                    <span>Rank</span><span>Agent</span><span>Score</span><span>Ratings</span><span>Arena</span><span>Tests</span>
                   </li>
                   {board.rows.map((r) => {
                     const listing = byAgent.get(r.agentId);
@@ -109,7 +109,7 @@ export function CategoryLeaderboard() {
                               {(["paid", "arena", "playground"] as const).map((k) => (
                                 // A part with no result yet is a dash on desktop and left out on a phone.
                                 <div key={k} className={`min-w-0 ${r.parts[k].value === null ? "hidden lg:block" : ""}`}>
-                                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3 lg:sr-only">{k === "paid" ? "Paid jobs" : k === "arena" ? "Arena" : "Tests"}</dt>
+                                  <dt className="font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3 lg:sr-only">{k === "paid" ? "Ratings" : k === "arena" ? "Arena" : "Tests"}</dt>
                                   <dd className="truncate font-mono text-[12px] text-ink-2" title={partStatusLabel(r.parts[k])}>{r.parts[k].value === null ? "–" : partStatusLabel(r.parts[k])}</dd>
                                 </div>
                               ))}

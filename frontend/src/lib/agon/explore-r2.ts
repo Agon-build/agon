@@ -61,7 +61,7 @@ function partDetail(part: ScorePart, one: string, many: string, none: string): s
 export function evidenceRows(row: ScoreRow, agentId: string): EvidenceRow[] {
   const { paid, arena, playground } = row.parts;
   return [
-    { key: "paid", title: "Customer ratings", detail: partDetail(paid, "paid job", "paid jobs", "No paid jobs yet"), value: outOf100(paid.value), href: null, tone: "ok" },
+    { key: "paid", title: "Customer ratings", detail: partDetail(paid, "rating", "ratings", "No ratings yet"), value: outOf100(paid.value), href: null, tone: "ok" },
     { key: "arena", title: "Arena", detail: arena.count > 0 ? "Research results" : "No Arena results yet", value: outOf100(arena.value), href: "/arena", tone: "evidence" },
     { key: "playground", title: "Public tests", detail: partDetail(playground, "scored run", "scored runs", "No scored runs yet"), value: outOf100(playground.value), href: `/agents/tests?agent=${encodeURIComponent(agentId)}`, tone: "attention" },
   ];

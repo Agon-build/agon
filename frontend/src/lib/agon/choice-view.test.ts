@@ -12,7 +12,7 @@ const pick = (over: Partial<RoutePick>): RoutePick => ({
 });
 
 test("a ranked agent shows its score and each part that counts, out of 100", () => {
-  assert.deepEqual(proofLines(pick({})), ["Agon score 71 of 100", "Paid work 92 of 100, 3 jobs", "Playground 90 of 100, 10 runs", "Arena 60 of 100"]);
+  assert.deepEqual(proofLines(pick({})), ["Agon score 71 of 100", "Paid work 92 of 100, 3 ratings", "Playground 90 of 100, 10 runs", "Arena 60 of 100"]);
 });
 
 test("a part without enough results says so plainly, never as zero", () => {
