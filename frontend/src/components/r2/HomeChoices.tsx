@@ -83,7 +83,7 @@ function Arrow() {
 /// The folded-paper fan used for tasks and the Arena (never to imply a verified provider).
 /// It is one drawing in both themes, so its colours are its own and not theme tokens.
 const FAN = [["#2B1D4F", 6], ["#6240D8", 6], ["#A78BFA", 6], ["#E6DCFF", 5]] as const;
-const BLADES = FAN.flatMap(([fill, n]) => Array.from({ length: n }, () => fill));
+export const BLADES = FAN.flatMap(([fill, n]) => Array.from({ length: n }, () => fill));
 export function FoldedFan({ className = "h-24 w-32 shrink-0" }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="8 2 122 96" className={className}>

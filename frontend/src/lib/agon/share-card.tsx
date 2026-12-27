@@ -6,7 +6,7 @@ import { LANDING } from "./landing";
 
 /// The picture shown when an Agon link is shared. It is drawn at build time. The renderer
 /// reads no CSS variables, so these are the light R2 values from tokens.css.
-const CANVAS = "#FCFBFA", INK = "#211C21", MUTED = "#696269", MARK = "#BF154D", PANEL = "#F1EDFF";
+const CANVAS = "#FCFBFA", INK = "#211C21", MUTED = "#696269", MARK = "#FF87AE", PANEL = "#F1EDFF";
 const FAN = [["#2B1D4F", 6], ["#6240D8", 6], ["#A78BFA", 6], ["#E6DCFF", 5]] as const;
 const BLADES = FAN.flatMap(([fill, n]) => Array.from({ length: n }, () => fill));
 
@@ -21,12 +21,12 @@ export async function agonShareCard(size: { width: number; height: number }) {
           <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
             <svg width="56" height="56" viewBox="0 0 32 32">
               <polygon points="0,0 26,0 32,6 32,32 0,32" fill={MARK} />
-              <polygon points="3,28 8,28 14,9 11,9" fill={CANVAS} />
-              <polygon points="21,9 18,9 24,28 29,28" fill={CANVAS} />
-              <rect x="8" y="19" width="16" height="3" fill={CANVAS} />
+              <polygon points="3,28 8,28 14,9 11,9" fill={INK} />
+              <polygon points="21,9 18,9 24,28 29,28" fill={INK} />
+              <rect x="8" y="19" width="16" height="3" fill={INK} />
               <rect x="14.5" y="19" width="3" height="3" fill={MARK} />
             </svg>
-            <div style={{ fontSize: 38, letterSpacing: 3 }}>AGON</div>
+            <div style={{ fontSize: 46, fontWeight: 700, letterSpacing: -1.4 }}>Agon</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 88, lineHeight: 1.04, fontWeight: 700, letterSpacing: -3 }}>{LANDING.title}</div>

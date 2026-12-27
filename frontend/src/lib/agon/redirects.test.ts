@@ -416,3 +416,11 @@ test("the choices in an open dropdown set both their colours", () => {
   const css = readFileSync(new URL("../../styles/tokens.css", import.meta.url), "utf8");
   assert.match(css, /select option, select optgroup \{ background-color: var\(--canvas\); color: var\(--ink\); \}/);
 });
+
+test("the tab icon, the header logo and the share picture use the same Agon mark", () => {
+  const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+  for (const file of ["app/icon.svg", "components/redesign/ProductMark.tsx", "lib/agon/share-card.tsx"]) {
+    assert.match(read(file), /#FF87AE/, file);
+    assert.match(read(file), /#211C21/, file);
+  }
+});

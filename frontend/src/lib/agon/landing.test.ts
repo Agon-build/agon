@@ -53,3 +53,16 @@ test("the Agon phone menu lists Sign out once", () => {
   const menu = nav.slice(nav.indexOf('id="agon-mobile-menu"'));
   assert.equal(menu.split("isSignedIn && !isAgon ? (").length - 1, 2, "the legacy profile and sign out rows are not shown on Agon");
 });
+
+// 2026-12-27, owner: the landing page shows a sample hire. What it shows must add up.
+test("the sample hire adds up and is marked as an example", () => {
+  const { sample } = LANDING;
+  const usd = (t: string) => Math.round(Number(t) * 100);
+  assert.equal(usd(sample.price) + usd(sample.fee), usd(sample.total));
+  assert.deepEqual(sample.offers.map((o) => o.total), [100 * 470, 100 * 450 + 3000]);
+  assert.equal(sample.answer, `Ada costs NGN ${(sample.offers[1].total - sample.offers[0].total).toLocaleString("en-US")} less`);
+  const card = read("components/landing/SampleHire.tsx");
+  assert.match(card, />Example</);
+  assert.match(card, /Pause the example/, "it moves for more than five seconds, so it can be paused");
+  assert.match(card, /useReducedMotion/);
+});

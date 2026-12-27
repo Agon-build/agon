@@ -80,7 +80,7 @@ ${DARK}</style>
   <tr><td style="padding:0 4px 20px;">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr>
       <td style="vertical-align:middle;"><img src="${MARK_URL}" width="28" height="28" alt="" style="display:block;border:0;width:28px;height:28px;"></td>
-      <td class="a-ink" style="vertical-align:middle;padding-left:10px;font-family:${C.sans};font-size:20px;line-height:1;letter-spacing:1.6px;color:${C.ink};">AGON</td>
+      <td class="a-ink" style="vertical-align:middle;padding-left:10px;font-family:${C.sans};font-size:23px;font-weight:700;line-height:1;letter-spacing:-0.7px;color:${C.ink};">Agon</td>
     </tr></table>
   </td></tr>
   <tr><td class="a-card" bgcolor="${C.surface}" style="background:${C.surface};border:1px solid ${C.edge};border-radius:20px;padding:28px 20px;">

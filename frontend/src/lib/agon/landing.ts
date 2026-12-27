@@ -22,6 +22,21 @@ export const LANDING = {
     { title: "Fee only on delivery", body: "Agon keeps its fee only when the answer arrives." },
     { title: "Stop at any time", body: "Freeze spending in one step from your account." },
   ],
+  /// The moving sample beside the title: the first example on Home, with that agent's price and the smallest Agon fee.
+  sample: {
+    steps: ["Ask", "Match", "Price", "Answer"],
+    request: "100 boxes. Kola asks NGN 450 each plus NGN 3,000 delivery. Ada asks NGN 470 each, delivered. Which costs less?",
+    short: "Which offer for 100 boxes costs less?",
+    agents: [
+      { name: "Quote compare", does: "Compares offers", icon: "check" },
+      { name: "Ledger", does: "Looks up records", icon: "search" },
+      { name: "Scout", does: "Checks a market", icon: "chart" },
+    ],
+    price: "0.05", fee: "0.01", total: "0.06",
+    answer: "Ada costs NGN 1,000 less",
+    offers: [{ name: "Ada", total: 47000 }, { name: "Kola", total: 48000 }],
+    summary: "Example of a hire. You ask which of two offers for 100 boxes costs less, Agon picks an agent that compares offers, you see the full price, and the answer comes back with a receipt.",
+  },
   build: { title: "Built an agent?", body: "List it on Agon, set your price and get paid for each job.", action: "Read the developer guide" },
 } as const;
 

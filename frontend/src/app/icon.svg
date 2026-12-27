@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="A product mark">
-  <polygon points="0,0 26,0 32,6 32,32 0,32" fill="#D6336C"/>
-  <g fill="#F4F1ED">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Agon">
+  <polygon points="0,0 26,0 32,6 32,32 0,32" fill="#FF87AE"/>
+  <g fill="#211C21">
     <polygon points="3,28 8,28 14,9 11,9"/>
     <polygon points="21,9 18,9 24,28 29,28"/>
     <rect x="8" y="19" width="16" height="3"/>
   </g>
-  <rect x="14.5" y="19" width="3" height="3" fill="#D6336C"/>
+  <rect x="14.5" y="19" width="3" height="3" fill="#FF87AE"/>
 </svg>

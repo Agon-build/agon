@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { CATEGORY_ICON, ExploreIcon } from "@/components/r2/ExploreIcons";
-import { FoldedFan } from "@/components/r2/HomeChoices";
+import { SampleHire } from "@/components/landing/SampleHire";
 import { Arrow, R2Button, R2Row } from "@/components/r2/ui";
 import { useAuth } from "@/hooks/useAuth";
 import type { CategoryRow } from "@/lib/agon/explore-r2";
@@ -15,7 +15,7 @@ import { getCategories } from "@/lib/agon/stage";
 const FOOT = "inline-flex min-h-11 items-center rounded-[12px] px-3 text-[15px] text-[color:var(--r2-muted)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]";
 
 /// The landing page: the first thing a signed-out visitor sees. No Figma frame draws it, so it is
-/// built from the shared R2 pieces and the folded fan from Home.
+/// built from the shared R2 pieces and a sample hire that moves.
 export function WelcomeStory() {
   const { me } = useAuth();
   const [rows, setRows] = useState<CategoryRow[] | null>(null);
@@ -43,9 +43,7 @@ export function WelcomeStory() {
             <div className="mt-8 max-w-[520px]">{start}</div>
             <p className="mt-4 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{LANDING.note}</p>
           </div>
-          <div aria-hidden className="relative h-[220px] overflow-hidden rounded-[28px] bg-[color:var(--r2-evidence-surface)] md:h-[340px] lg:h-[420px]">
-            <FoldedFan className="absolute left-1/2 top-1/2 h-[190px] w-[242px] -translate-x-1/2 -translate-y-1/2 md:h-[300px] md:w-[381px]" />
-          </div>
+          <SampleHire />
         </section>
 
         <Block id="how" title="How it works">
