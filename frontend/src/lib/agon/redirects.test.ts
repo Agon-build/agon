@@ -56,14 +56,9 @@ test("specific market paths come before the catch-all, and no destination is its
   assert.ok(AGON_REDIRECTS.every((r) => r.permanent === false));
 });
 
-test("the home page is the intro over Hire and every stage page uses the shared header", () => {
+test("the home page is Hire and every stage page uses the shared header", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  assert.match(read("app/page.tsx"), /<IntroGate>[\s\S]*<HireClient \/>[\s\S]*<\/IntroGate>/);
-  const gate = read("components/agon/IntroGate.tsx");
-  assert.match(gate, /AgonIntro/);
-  assert.doesNotMatch(gate, /sessionStorage/, "the intro opens every visit, not once per session");
-  assert.doesNotMatch(read("components/agon/AgonIntro.tsx"), /SKIP INTRO|agon-startup-skip/, "Enter is the only way out");
-  assert.match(gate, /intro"\) === "1"/);
+  assert.match(read("app/page.tsx"), /<HireClient \/>/);
   assert.match(read("components/stage/StageShell.tsx"), /<TopNav/);
   assert.doesNotMatch(read("components/stage/StageShell.tsx"), /const NAV =/);
   assert.match(read("components/redesign/TopNav.tsx"), /AGON_NAV/);

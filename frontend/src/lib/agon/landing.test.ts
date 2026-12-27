@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import { copyProblems } from "./docs-content.ts";
-import { introDestination, LANDING, landingRows, logoDestination } from "./landing.ts";
+import { LANDING, landingRows, logoDestination } from "./landing.ts";
 import { isAgonPublicRoute } from "./routes.ts";
 import type { HireCategory } from "./stage-types.ts";
 
@@ -32,19 +32,10 @@ test("what can be hired comes from the backend, and prediction markets never lea
   assert.deepEqual(landingRows([]), []);
 });
 
-test("Enter Agon and the mark in the header open the landing page", () => {
-  assert.equal(introDestination(), "/welcome");
+test("the mark in the header opens the landing page", () => {
   assert.equal(logoDestination(true), "/welcome");
   assert.equal(logoDestination(false), "/");
   assert.match(read("components/redesign/TopNav.tsx"), /<Link href=\{logoDestination\(isAgon\)\}/);
-});
-
-// 2026-11-08: Enter showed Hire for a moment before the welcome story loaded.
-test("Enter keeps the intro up until the landing page replaces it", () => {
-  const gate = read("components/agon/IntroGate.tsx");
-  const enter = gate.slice(gate.indexOf("function enter()"));
-  assert.doesNotMatch(enter.slice(0, enter.indexOf("}") + 1), /setPhase\("hidden"\)/, "Hire must not show while /welcome loads");
-  assert.match(gate, /router\.prefetch\(introDestination\(\)\)/);
 });
 
 // 2026-11-10: the phone menu listed Sign out twice and the profile under it.

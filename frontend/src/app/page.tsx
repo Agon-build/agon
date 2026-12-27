@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { IntroGate } from "@/components/agon/IntroGate";
 import { HireClient } from "@/components/stage/HireClient";
 import { shopIsFrontDoor } from "@/lib/agon/shop-home";
 
@@ -13,9 +12,7 @@ export default function Home() {
   if (shopIsFrontDoor(process.env.NEXT_PUBLIC_AGON_SHOP_HOME)) redirect("/shop");
   return (
     <Suspense fallback={null}>
-      <IntroGate>
-        <HireClient />
-      </IntroGate>
+      <HireClient />
     </Suspense>
   );
 }

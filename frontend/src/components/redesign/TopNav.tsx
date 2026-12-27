@@ -12,7 +12,7 @@ import { WalletBalanceChip } from "@/components/redesign/WalletBalanceChip";
 import { ArcRunMark } from "@/components/redesign/ArcRunMark";
 import { AgonMark } from "@/components/redesign/AgonMark";
 import { logoDestination } from "@/lib/agon/landing";
-import { markEntered } from "@/lib/agon/intro-cards";
+import { markEntered } from "@/lib/agon/intro";
 import { NotificationBell } from "@/components/redesign/NotificationBell";
 import { LiveMissionBanner } from "@/components/redesign/LiveMissionBanner";
 import { ThemeToggle } from "@/components/redesign/ThemeToggle";

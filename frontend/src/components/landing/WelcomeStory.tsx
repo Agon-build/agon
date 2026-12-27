@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { AgonIntro } from "@/components/agon/AgonIntro";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { CATEGORY_ICON, ExploreIcon } from "@/components/r2/ExploreIcons";
 import { SampleHire } from "@/components/landing/SampleHire";
@@ -18,6 +19,9 @@ const FOOT = "inline-flex min-h-11 items-center rounded-[12px] px-3 text-[15px] 
 /// built from the shared R2 pieces and a sample hire that moves.
 export function WelcomeStory() {
   const { me } = useAuth();
+  // The title and the sample hire start again as the opening parts, so nothing plays behind it.
+  const [opened, setOpened] = useState(false);
+  const scene = opened ? "opened" : "first";
   const [rows, setRows] = useState<CategoryRow[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -34,16 +38,17 @@ export function WelcomeStory() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
+      <AgonIntro onOpen={() => setOpened(true)} />
       <AppHeader />
       <main className="mx-auto w-full max-w-[1200px] px-[22px] pb-16 pt-8 md:px-10 md:pt-14">
         <section className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] lg:gap-14">
-          <div className="agon-rise">
+          <div key={`title-${scene}`} className="agon-rise">
             <h1 className="text-balance text-[44px] font-bold leading-[46px] tracking-[-0.03em] text-ink md:text-[68px] md:leading-[70px]">{LANDING.title}</h1>
             <p className="mt-5 text-pretty text-[18px] leading-[27px] text-[color:var(--r2-muted)] md:text-[20px] md:leading-[30px]">{LANDING.lead}</p>
             <div className="mt-8 max-w-[520px]">{start}</div>
             <p className="mt-4 text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{LANDING.note}</p>
           </div>
-          <SampleHire />
+          <SampleHire key={`sample-${scene}`} />
         </section>
 
         <Block id="how" title="How it works">

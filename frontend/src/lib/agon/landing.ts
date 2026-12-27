@@ -46,11 +46,6 @@ export function landingRows(categories: HireCategory[]): CategoryRow[] {
   return [...rows.filter((r) => r.id !== "prediction"), ...rows.filter((r) => r.id === "prediction")];
 }
 
-/// Where Enter Agon on the intro goes.
-export function introDestination(): "/welcome" {
-  return "/welcome";
-}
-
 /// Where the mark in the header goes: the landing page on Agon, home elsewhere.
 export function logoDestination(isAgon: boolean): "/welcome" | "/" {
   return isAgon ? "/welcome" : "/";

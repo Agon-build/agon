@@ -609,3 +609,37 @@ html.stage-mode { font-size: 125%; }
 @keyframes agon-rise { from { opacity: 0; transform: translateY(24px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
 .agon-rise { animation: agon-rise 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .agon-rise { animation: none; } }
+
+/* The opening over the landing page (components/agon/AgonIntro.tsx). Times match lib/agon/intro.ts. */
+.agon-intro {
+  --intro-open: 2400ms;
+  --intro-part: 900ms;
+  --intro-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: agon-intro-gone 1ms linear calc(var(--intro-open) + var(--intro-part)) both;
+}
+.agon-intro-side { position: absolute; top: 0; bottom: 0; width: 50.2%; background: var(--r2-evidence-surface); }
+.agon-intro-left { left: 0; animation: agon-intro-left var(--intro-part) cubic-bezier(0.76, 0, 0.24, 1) var(--intro-open) both; }
+.agon-intro-right { right: 0; animation: agon-intro-right var(--intro-part) cubic-bezier(0.76, 0, 0.24, 1) var(--intro-open) both; }
+.agon-intro-glow { position: absolute; width: min(70vw, 760px); aspect-ratio: 1; border-radius: 50%; }
+.agon-intro-glow-a { background: radial-gradient(closest-side, #FF87AE, transparent); animation: agon-intro-glow-a calc(var(--intro-open) + 300ms) var(--intro-ease) both; }
+.agon-intro-glow-b { background: radial-gradient(closest-side, #A78BFA, transparent); animation: agon-intro-glow-b calc(var(--intro-open) + 300ms) var(--intro-ease) both; }
+.agon-intro-mark { position: absolute; display: inline-flex; }
+.agon-intro-small { animation: agon-intro-small 1500ms var(--intro-ease) both; }
+.agon-intro-large { animation: agon-intro-large 1500ms var(--intro-ease) both; }
+.agon-intro-logo { zoom: 2.2; animation: agon-intro-logo calc(var(--intro-open) + 300ms) var(--intro-ease) both; }
+@keyframes agon-intro-gone { to { visibility: hidden; } }
+@keyframes agon-intro-left { to { transform: translateX(-101%); } }
+@keyframes agon-intro-right { to { transform: translateX(101%); } }
+@keyframes agon-intro-glow-a { from { opacity: 0; transform: translate(-40vw, 20vh) scale(0.6); } 40%, 90% { opacity: 0.5; } to { opacity: 0; transform: translate(-6vw, 0) scale(1.15); } }
+@keyframes agon-intro-glow-b { from { opacity: 0; transform: translate(40vw, -20vh) scale(0.6); } 40%, 90% { opacity: 0.5; } to { opacity: 0; transform: translate(6vw, 0) scale(1.15); } }
+@keyframes agon-intro-small { from { opacity: 0; transform: translate(-150px, -70px) rotate(-12deg) scale(0.6); } 20% { opacity: 1; } 70% { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.9); } }
+@keyframes agon-intro-large { from { opacity: 0; transform: translate(150px, 70px) rotate(12deg) scale(0.6); } 20% { opacity: 1; } 70% { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.84); } }
+@keyframes agon-intro-logo { from, 40% { opacity: 0; transform: scale(0.8); } 58%, 91% { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.06); } }
+html[data-agon-entered] .agon-intro { display: none; }
+@media (prefers-reduced-motion: reduce) { .agon-intro { display: none; } }
