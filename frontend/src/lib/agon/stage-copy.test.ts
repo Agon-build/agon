@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CHOICES_COPY, KIND_LABEL, approvalFailureText, askRefusalText, confirmFailureText, failureText, hireHeading, showConfirmError } from "./stage-copy.ts";
+import { CHOICES_COPY, KIND_LABEL, approvalFailureText, askRefusalText, refusalNote, confirmFailureText, failureText, hireHeading, showConfirmError } from "./stage-copy.ts";
 
 test("every refusal a person can hit has a plain sentence", () => {
   assert.equal(askRefusalText("insufficient_balance", "0.30"), "Your agent wallet needs 0.30 for this hire.");
@@ -91,4 +91,17 @@ test("a service that cannot be paid on Arc is named as the service, not the Lead
   const text = askRefusalText("service_terms_mismatch");
   assert.doesNotMatch(text, /lead agent/i);
   assert.match(text, /Nothing was charged/);
+});
+
+// 2026-12-27, owner: flag requests Agon must not take, before any agent or price is shown.
+test("a request Agon does not take says so and that nothing was charged", () => {
+  const text = askRefusalText("not_allowed");
+  assert.match(text, /does not take/);
+  assert.match(text, /Nothing was charged/);
+});
+
+test("a refused request about self-harm adds a line about getting help, and no other area does", () => {
+  assert.match(refusalNote("self_harm") ?? "", /someone you trust/);
+  assert.equal(refusalNote("fraud"), null);
+  assert.equal(refusalNote(undefined), null);
 });

@@ -1,3 +1,4 @@
+import type { UseScreen } from "../safety/use-policy.ts";
 import { assertPublicHttpsDestination } from "../manifest-inspector.ts";
 import type { Visibility } from "../visibility.ts";
 import type { CatalogEntry, RouteSource } from "./catalog.ts";
@@ -78,6 +79,8 @@ export function startRouting(deps: {
   startLoops?: boolean;
   /** What is hidden (AGON_HIDE_POLYMARKET); unset hides nothing. */
   visibility?: Visibility;
+  /** The check for requests Agon does not take (safety/use-policy.ts); unset checks nothing. */
+  screen?: UseScreen;
 }): Router {
   const visibility = deps.visibility;
   let cache: { at: number; rows: AgonListingLite[] } | null = null;
@@ -106,6 +109,7 @@ export function startRouting(deps: {
     // While Polymarket is hidden, no request is matched to a Polymarket market.
     ...(visibility?.polymarketHidden ? {} : { findMarket: (text: string) => findLiveMarket(text, new Date()), readEvent: createEventReader() }),
     hiddenCategories: visibility?.hiddenCategories,
+    screen: deps.screen,
     feeBps: deps.feeBps,
     feeMin: deps.feeMin,
     feeAddress: { "arc-testnet": deps.testnetFeeAddress, arc: deps.outside?.feeAddress ?? null },

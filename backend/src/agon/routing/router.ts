@@ -15,6 +15,7 @@ import { eventLinkIn, marketInText, outcomeIn, outcomeQuestion, type EventMarket
 import { ALL_AGON, ALL_CIRCLE, type Intent } from "./intent.ts";
 import { groupCandidates, rankCandidates, type Groups, type Ranked } from "./rank.ts";
 import { examplesFrom, type Example } from "./examples.ts";
+import type { UseArea, UseVerdict } from "../safety/use-policy.ts";
 import { categoriesOf, categoryForKind, circleFits, HIRE_CATEGORIES, hireCategory, type HireCategoryId } from "./categories.ts";
 
 type NetworkId = "arc-testnet" | "arc";
@@ -31,6 +32,8 @@ export type RouteResult =
   | { kind: "lead"; ask?: AskResult }
   | { kind: "pick"; routeId: string; intent: Intent; pick: Ranked; alternatives: Ranked[]; sources: { id: string; status: "ok" | "unavailable" }[] }
   | { kind: "none"; sources: { id: string; status: "ok" | "unavailable" }[] }
+  /** The request is one Agon does not take (safety/use-policy.ts). Nothing was searched or quoted. */
+  | { kind: "refused"; code: "not_allowed"; area: UseArea }
   | { kind: "choices"; routeId: string; category: HireCategoryId; groups: Groups; sources: { id: string; status: "ok" | "unavailable" }[] };
 
 export type RouteQuote =
@@ -96,12 +99,19 @@ export function createRouter(deps: {
   leadEntry?: () => Promise<CatalogEntry | null>;
   /** Hire categories not offered (AGON_HIDE_POLYMARKET hides Prediction markets); a request in one is looked for in research. */
   hiddenCategories?: ReadonlySet<HireCategoryId>;
+  /** Reads a request, or a person's answer to a service's question, for work Agon does not take. Unset means no check. */
+  screen?: (text: string) => Promise<UseVerdict>;
   now?: () => Date;
   newId?: () => string;
 }) {
   const now = deps.now ?? (() => new Date());
   const hidden = deps.hiddenCategories ?? new Set<HireCategoryId>();
   const offeredCategory = (c: HireCategoryId): HireCategoryId => (hidden.has(c) ? "research" : c);
+  // A check that cannot be made stops nothing: the hired agent and the answer scan still stand behind it.
+  const refusal = async (text: string): Promise<{ kind: "refused"; code: "not_allowed"; area: UseArea } | null> => {
+    const verdict = deps.screen && text.trim() ? await deps.screen(text).catch((): UseVerdict => ({ allowed: true })) : null;
+    return verdict && !verdict.allowed ? { kind: "refused", code: "not_allowed", area: verdict.area } : null;
+  };
   // A direct route is one the person picked themselves; it carries no routing fee.
   const routes = new Map<string, { ownerRef: string; text: string; intent: Intent; entries: Ranked[]; expiresAt: number; direct?: boolean; lead?: string; browse?: boolean }>();
   const down = new Map<string, number>();
@@ -166,7 +176,9 @@ export function createRouter(deps: {
     /// choices is the web's Hire: three groups in one category for the person to choose
     /// from, the Lead included as a card, and nothing quoted until they choose.
     async route(ownerRef: string, text: string, opts: { quoteLead?: boolean; choices?: boolean; category?: HireCategoryId } = {}): Promise<RouteResult> {
-      const intent = await deps.readIntent(text);
+      // The check and the reading run side by side, so checking costs no extra wait.
+      const [refused, intent] = await Promise.all([refusal(text), deps.readIntent(text)]);
+      if (refused) return refused;
       if (opts.choices) {
         const first = offeredCategory(opts.category ?? categoryForKind(intent.kind));
         let category = first;
@@ -269,7 +281,9 @@ export function createRouter(deps: {
     },
 
     /// The person chose this agent from its page: no reading, no ranking, no routing fee.
-    async direct(ownerRef: string, reference: string, text: string): Promise<Extract<RouteResult, { kind: "pick" | "lead" }> | { kind: "not_hireable" }> {
+    async direct(ownerRef: string, reference: string, text: string): Promise<Extract<RouteResult, { kind: "pick" | "lead" | "refused" }> | { kind: "not_hireable" }> {
+      const refused = await refusal(text);
+      if (refused) return refused;
       const entry = deps.directEntry ? await deps.directEntry(reference) : null;
       if (!entry) return { kind: "not_hireable" };
       // The Lead runs its own hire, with its data purchases and forecaster.
@@ -297,6 +311,9 @@ export function createRouter(deps: {
       if (!route || route.ownerRef !== ownerRef || route.expiresAt <= now().getTime()) return { ok: false, code: "route_expired" };
       const entry = route.entries.find((e) => e.reference === reference);
       if (!entry) return { ok: false, code: "route_expired" };
+      // What the person typed in answer to a question is read like the request itself.
+      const typed = Object.values(given ?? {}).filter((v): v is string => typeof v === "string").join("\n");
+      if (await refusal(typed)) return { ok: false, code: "not_allowed" };
       // The Lead runs its own hire, with its data purchases and forecaster.
       if (route.lead === reference) {
         // Browsing typed no question, so the Lead asks for one first.

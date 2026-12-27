@@ -8,7 +8,8 @@ import type { HomeShortcut, HomeTask } from "@/lib/agon/home-r2";
 import type { HireCategoryId } from "@/lib/agon/stage-types";
 
 /// R2 Home on phones: the two equal ways in. "Hire an agent" moves focus to the request box above; it never sends anything.
-export function HomeChoices() {
+/// While AI model replies are off, the second way in is the list of agents.
+export function HomeChoices({ models }: { models: boolean }) {
   const focusRequest = () => {
     const box = document.getElementById("ask-question") as HTMLTextAreaElement | null;
     box?.focus();
@@ -23,12 +24,12 @@ export function HomeChoices() {
         </span>
         <span className="mt-3 text-[17px] font-semibold leading-[22px] text-ink">Hire an agent</span>
       </button>
-      <Link href="/models" className="r2-press flex min-h-[86px] flex-col justify-between rounded-[16px] bg-[color:var(--r2-soft)] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
+      <Link href={models ? "/models" : "/agents"} className="r2-press flex min-h-[86px] flex-col justify-between rounded-[16px] bg-[color:var(--r2-soft)] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
         <span className="flex items-center justify-between text-[color:var(--r2-evidence)]">
           <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8Z" /><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" /></svg>
           <span className="text-[color:var(--r2-muted)]"><Arrow /></span>
         </span>
-        <span className="mt-3 text-[17px] font-semibold leading-[22px] text-ink">Use a model</span>
+        <span className="mt-3 text-[17px] font-semibold leading-[22px] text-ink">{models ? "Use a model" : "Explore agents"}</span>
       </Link>
     </div>
   );

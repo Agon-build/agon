@@ -44,13 +44,14 @@ const CATEGORY: Record<string, { title: string; icon: HomeIcon; tone: Tone }> = 
 };
 
 /// The four shortcuts wide screens show: the drawn ones that work today, then other categories.
-export function homeShortcuts(categories: HireCategory[], services: ShopShelfService[]): HomeShortcut[] {
+/// `models`: whether AI model replies are open; while they are off nothing points at them.
+export function homeShortcuts(categories: HireCategory[], services: ShopShelfService[], models: boolean): HomeShortcut[] {
   const category = (id: string): HomeShortcut[] => CATEGORY[id] && categories.some((c) => c.id === id)
     ? [{ key: id, ...CATEGORY[id]!, category: id as HireCategoryId }] : [];
   return [
     ...category("research"),
     ...(isOpen(services, "product-photos") ? [{ key: "photos", title: "Product photos", icon: "photo", tone: "attention", href: "/shop/order/product-photos" } as const] : []),
-    { key: "models", title: "Use a model", icon: "model", tone: "action", href: "/models" } as const,
+    ...(models ? [{ key: "models", title: "Use a model", icon: "model", tone: "action", href: "/models" } as const] : []),
     ...(isOpen(services, "books") ? [{ key: "books", title: "Bookkeeping", icon: "receipt", tone: "ok", href: "/shop/order/books" } as const] : []),
     ...Object.keys(CATEGORY).filter((id) => id !== "research").flatMap(category),
   ].slice(0, 4);

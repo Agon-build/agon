@@ -20,6 +20,7 @@ import { TopUpPanel } from "@/components/stage/TopUpPanel";
 import { TaskBrief } from "@/components/stage/TaskBrief";
 import { briefFor, dayOf, homeShortcuts, homeTasks, type HomeExample } from "@/lib/agon/home-r2";
 import { getShelf } from "@/lib/agon/shop-api";
+import { getOffer } from "@/lib/agon/model-api";
 import type { ShopShelfService } from "@/lib/agon/shop-shelf";
 import { ArenaCard, HomeChoices, HomeShortcuts, TryTasks } from "@/components/r2/HomeChoices";
 import { useLiveJob } from "@/components/stage/useLiveJob";
@@ -33,7 +34,7 @@ import { hireStart, type HireStart } from "@/lib/agon/hire-start";
 import { canAfford, DEFAULT_MAX, overLimit } from "@/lib/agon/hire-panel";
 import { hasFee, mainnetInView, mergeAnswers, sourcesNote } from "@/lib/agon/route-view";
 import { clarifyFor, moneyOfChoices, unitFor } from "@/lib/agon/explore-r2";
-import { askRefusalText, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
+import { askRefusalText, refusalNote, CHOICES_COPY, confirmFailureText, hireHeading, showConfirmError } from "@/lib/agon/stage-copy";
 import type { AskResponse, ChoiceGroups, HireCategory, HireCategoryId, HistoryItem, RoutePick, RouteSourceStatus, StageConfig, StageWallet } from "@/lib/agon/stage-types";
 import { receiptRowText } from "@/lib/agon/receipt-r2";
 import { currentHires, hireItem } from "@/lib/agon/my-work";
@@ -83,6 +84,9 @@ export function HireClient() {
   // Home offers a shop service only while it takes orders.
   const [services, setServices] = useState<ShopShelfService[]>([]);
   useEffect(() => { getShelf(null).then((s) => setServices(s.services)).catch(() => setServices([])); }, []);
+  // AI model replies can be off; nothing on Home points at them until the backend says they are open.
+  const [models, setModels] = useState(false);
+  useEffect(() => { getOffer().then((o) => setModels(o.available)).catch(() => setModels(false)); }, []);
   // Null until the examples load, so the page does not change shape twice.
   const [examples, setExamples] = useState<HomeExample[] | null>(null);
   useEffect(() => { getExamples().then(setExamples); }, []);
@@ -164,7 +168,7 @@ export function HireClient() {
         else if (quote.ok) setMode({ kind: "quote", question, quote });
         else setMode({ kind: "refused", question, typed, category, code: quote.code ?? "network_unavailable", amount: quote.amount });
       } else {
-        setMode({ kind: "refused", question, typed, category, code: routed.code });
+        setMode({ kind: "refused", question, typed, category, code: routed.code, note: refusalNote(routed.area) });
       }
       refreshWallet();
     } catch (e) {
@@ -373,13 +377,13 @@ export function HireClient() {
         {start ? (
           // R2 Home (frames home 41:1093 / 38:89, home768 41:5394 / 38:4128, home1440 41:1243 / 38:3631).
           <div className="mx-auto mt-6 max-w-[1000px] sm:mt-10">
-            <h1 className="text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink lg:text-[53px] lg:leading-[58px]">Find an agent or use a model</h1>
+            <h1 className="text-[39px] font-bold leading-[42px] tracking-[-0.02em] text-ink lg:text-[53px] lg:leading-[58px]">{models ? "Find an agent or use a model" : "Find an agent for the job"}</h1>
             <div className="mt-6">
               <Composer key={filled} disabled={mode.kind === "quoting"} signedIn={canAct} draft={draft} limit={limit} onLimit={setLimit} onSubmit={(q) => void ask(q)} />
             </div>
             {mode.kind === "quoting" ? <p role="status" className="mt-4 text-sm text-ink-2">{CHOICES_COPY.loading}</p> : null}
-            <HomeChoices />
-            <HomeShortcuts items={homeShortcuts(categories, services)} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
+            <HomeChoices models={models} />
+            <HomeShortcuts items={homeShortcuts(categories, services, models)} disabled={mode.kind === "quoting" || !canAct} onPick={(id) => browse(id)} />
             <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] md:mt-4 md:items-start ${alone ? "" : "md:grid-cols-[minmax(0,1fr)_310px] md:gap-x-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-16"}`}>
               <div className="md:order-2 md:mt-8"><ArenaCard wide={alone} /></div>
               <div className="min-w-0">
@@ -437,6 +441,7 @@ export function HireClient() {
                       {askRefusalText(mode.code, mode.amount && show(mode.amount))}
                       {mode.note ? <span className="mt-2 block text-[13px] leading-[18px] text-[color:var(--r2-muted)]">{mode.note}</span> : null}
                     </R2Notice>
+                    {mode.code === "not_allowed" ? <div className="mt-2"><R2Inline href="/acceptable-use">See what Agon does not take</R2Inline></div> : null}
                     {mode.code === "unauthorized" && !me ? <div className="mt-4"><LoginButton /></div> : null}
                     <div className="mt-6 grid gap-2">
                       {mode.back ? <R2Button onClick={() => setMode(mode.back!.choices ?? { ...mode.back!, busy: false })}>{mode.back.choices ? "Compare agents" : "Back"} <Arrow /></R2Button> : null}
@@ -523,6 +528,7 @@ function runTitle(phase: string | undefined): string {
 function refusalTitle(code: string): string {
   if (code === "unauthorized") return "Sign in to continue";
   if (code === "no_match") return "No agent for this yet";
+  if (code === "not_allowed") return "Request not taken";
   if (code === "over_your_max") return "Over your limit";
   if (code === "over_per_payment" || code === "over_daily") return "Payment declined";
   return "Nothing was charged";

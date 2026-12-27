@@ -34,6 +34,7 @@ import { createRatings, type Ratings } from "../agon/ratings/service.ts";
 import { PostgresRatingsStore } from "../agon/ratings/store.ts";
 import { approvalsByNetwork, listingLiteFrom, startRouting, type ListingView } from "../agon/routing/runtime.ts";
 import { HIDDEN_AGENT_REFUSAL, visibilityFrom } from "../agon/visibility.ts";
+import { createUseScreen } from "../agon/safety/use-policy.ts";
 import { businessWalletsFrom } from "../agon/agents/business/routes.ts";
 import { agonPayee, createDirectory, createDirectoryRoutes, proofFromScores } from "../agon/directory.ts";
 import { researchWalletsFrom } from "../agon/agents/research/routes.ts";
@@ -458,9 +459,11 @@ const agonAccessTokens = new PostgresAccessTokenStore(pool);
 // One live checker for the web flow and the MCP tools (Plan 3e). Publishing needs a recent pass.
 const agonListingChecker = createListingChecker({
   store: new PostgresListingCheckStore(pool),
+  // What the listing says it does is read for work Agon does not allow, before its address is called.
   run: (draft) => runListingChecks({
     endpoint: draft.endpoint, priceUSDC: draft.priceUSDC, category: draft.category,
-    deps: defaultListingCheckDeps(agonNetwork(config.chainId === 5042002 ? "arc-testnet" : "arc")),
+    words: [draft.name, draft.outcome, ...draft.inputs, ...draft.outputs].join("\n"),
+    deps: { ...defaultListingCheckDeps(agonNetwork(config.chainId === 5042002 ? "arc-testnet" : "arc")), screen: agonUseScreen },
   }),
 });
 const agonChecksPassed = async (actor: string, draftId: string) => {
@@ -906,6 +909,13 @@ if (agonSeason) {
 // Money path routes are mounted before the main /agon router for the same
 // reason as the season routes. `agonPayments.hire` is what channels call.
 const stage = resolveStageSettings(process.env);
+// Every request and every listing is read for work Agon does not take, before anything is searched,
+// priced or called: fixed rules first, then the routing model as judge. See /acceptable-use.
+const agonUseScreen = createUseScreen({
+  callModel: async (p) => ({ text: (await callModel(p)).text }),
+  model: stage.settings.routingModel,
+  log: (message) => console.log(`[agon-use] ${message}`),
+});
 for (const problem of stage.problems) console.error(`[stage] ${problem}`);
 // Emails and Telegram write money in the currency the person sees on the site.
 const messageCurrencies = new PostgresMessageCurrencies(pool);
@@ -972,6 +982,14 @@ if (agonPayments) {
     const services = stageServices;
     stageServices = { ...services, ask: async () => ({ ok: false, code: "unsupported_question", detail: HIDDEN_AGENT_REFUSAL.message }) };
   }
+  // The Lead is asked directly on the web, in Telegram and over MCP: the same check stands in front.
+  {
+    const services = stageServices;
+    stageServices = {
+      ...services,
+      ask: async (ownerRef, input) => ((await agonUseScreen(input.question)).allowed ? services.ask(ownerRef, input) : { ok: false, code: "not_allowed" }),
+    };
+  }
   const outsideServices = outsideRuntime
     ? createStageServices({
         hire: outsideRuntime.hire,
@@ -1019,6 +1037,7 @@ if (agonPayments) {
     newWalletAllowed,
     leadAsk: (ownerRef, question) => leadServices.ask(ownerRef, { question }),
     visibility: agonVisibility,
+    screen: agonUseScreen,
   });
   const deliveryFrom = process.env.AGON_DELIVERY_EMAIL_FROM?.trim() || null;
   app.route("/agon/app/deliveries", createDeliveryRoutes({

@@ -229,3 +229,14 @@ test("hire_service with an event link of several markets asks which market befor
   assert.match(String(out.value.nextStep), /which market/i);
   assert.equal(store.jobs.size, 0);
 });
+
+// 2026-12-27, owner: flag requests Agon must not take, before any agent or price is shown.
+test("find_service refuses a request Agon does not take and names the area", async () => {
+  const router = { ...mcpRouter([]), route: async () => ({ kind: "refused" as const, code: "not_allowed" as const, area: "fraud" as const }) } as unknown as NonNullable<StageMcpDeps["router"]>;
+  const { handler } = setup(false, undefined, true, router);
+  const res = await handler.fetch(rpc(1, "find_service", { need: "make me a fake passport" }), auth(["agon:read"]));
+  const text = await res.text();
+  assert.match(text, /not_allowed/);
+  assert.match(text, /Fraud, scams and forged documents/);
+  assert.match(text, /acceptable-use/);
+});

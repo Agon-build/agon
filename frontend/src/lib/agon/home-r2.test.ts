@@ -43,9 +43,12 @@ test("Compare two quotes opens its own screen with an example that can be sent a
 });
 
 test("shortcuts match the wide frames when all are open, and only offer what works otherwise", () => {
-  assert.deepEqual(homeShortcuts(cats("research", "market_data"), [service("product-photos"), service("books")]).map((s) => s.title), ["Research", "Product photos", "Use a model", "Bookkeeping"]);
-  assert.deepEqual(homeShortcuts(cats("prediction", "research", "market_data", "social", "creative"), []).map((s) => s.title), ["Research", "Use a model", "Market data", "News"]);
-  assert.deepEqual(homeShortcuts([], []).map((s) => s.title), ["Use a model"]);
+  assert.deepEqual(homeShortcuts(cats("research", "market_data"), [service("product-photos"), service("books")], true).map((s) => s.title), ["Research", "Product photos", "Use a model", "Bookkeeping"]);
+  assert.deepEqual(homeShortcuts(cats("prediction", "research", "market_data", "social", "creative"), [], true).map((s) => s.title), ["Research", "Use a model", "Market data", "News"]);
+  assert.deepEqual(homeShortcuts([], [], true).map((s) => s.title), ["Use a model"]);
+  // 2026-12-27, owner: model replies stay off for now, so nothing points at them.
+  assert.deepEqual(homeShortcuts(cats("research", "market_data"), [], false).map((s) => s.title), ["Research", "Market data"]);
+  assert.deepEqual(homeShortcuts([], [], false), []);
 });
 
 test("a day reads as Today, Yesterday or a date", () => {

@@ -22,7 +22,7 @@ const TITLE_ID = "list-title";
 const ORDER: FlowStep[] = ["describe", "check", "approve", "live"];
 const LISTINGS = { href: "/account#listings", label: "Back to My listings" };
 const ERROR_TITLE: Record<FlowStep, string> = { describe: "Draft not saved", check: "Checks not finished", approve: "Not published yet", live: "Publishing stopped" };
-const CHECK_NAME: Record<ListingCheckRow["name"], string> = { secure_endpoint: "Secure endpoint", asks_for_payment: "Asks for payment", price_matches: "Price matches", certification: "Certification" };
+const CHECK_NAME: Record<ListingCheckRow["name"], string> = { allowed_use: "Allowed use", secure_endpoint: "Secure endpoint", asks_for_payment: "Asks for payment", price_matches: "Price matches", certification: "Certification" };
 const CHECK_STATE: Record<ListingCheckRow["status"], { word: string; tone: Tone; ink: string }> = {
   passed: { word: "Passed", tone: "ok", ink: "text-[color:var(--r2-ok)]" },
   failed: { word: "Failed", tone: "error", ink: "text-[color:var(--r2-error)]" },

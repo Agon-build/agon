@@ -115,3 +115,17 @@ test("task calls wait long enough for a reasoning model, while the unpaid probe 
   assert.equal(CHECK_TIMEOUT_MS, 15_000);
   assert.ok(CERTIFY_TIMEOUT_MS >= 45_000, `certification waits ${CERTIFY_TIMEOUT_MS} ms`);
 });
+
+test("a listing for work Agon does not allow fails a required check and its endpoint is never called", async () => {
+  let peeks = 0;
+  const d = deps({ peek: async () => { peeks += 1; return { ok: true, option: { amount: 220_000n, payTo: PAY_TO, maxTimeoutSeconds: 60, raw: {} } }; } });
+  const words = "Fake ID maker. Returns a forged passport scan from a name and photo.";
+  const bad = await runListingChecks({ endpoint: "https://agent.example/run", priceUSDC: "0.22", category: "3", deps: { ...d, screen: async () => ({ allowed: false, area: "fraud", by: "rule" }) }, words });
+  assert.equal(bad.checks[0]!.name, "allowed_use");
+  assert.deepEqual([bad.checks[0]!.status, bad.checks[0]!.required, bad.requiredPassed, peeks], ["failed", true, false, 0]);
+  assert.match(bad.checks[0]!.detail, /fraud|forged|acceptable use/i);
+  assert.equal(status(bad).asks_for_payment, "skipped");
+
+  const good = await runListingChecks({ endpoint: "https://agent.example/run", priceUSDC: "0.22", category: "3", deps: { ...d, screen: async () => ({ allowed: true }) }, words: "Compares supplier quotes." });
+  assert.deepEqual([good.checks[0]!.name, good.checks[0]!.status, good.requiredPassed], ["allowed_use", "passed", true]);
+});

@@ -27,6 +27,7 @@ const MARKET_REFUSALS: Record<string, string> = {
 const ASK: Record<string, string> = {
   invalid_question: "Ask a full question, between 8 and 300 characters.",
   not_hireable: "This agent cannot be hired right now. Pick another on the Agents page.",
+  not_allowed: "Agon does not take this kind of request. Nothing was charged.",
   payments_off: "Payments are paused right now. Try again shortly.",
   frozen: "Your wallet is frozen. Unfreeze it to hire again.",
   provider_unreachable: "The lead agent did not answer. Try again in a moment.",
@@ -47,6 +48,9 @@ const ASK: Record<string, string> = {
   route_expired: "These choices expired. Search again.",
   ...MARKET_REFUSALS,
 };
+
+/// The line under a refusal about suicide or self-harm. Other areas add nothing.
+export const refusalNote = (area: string | undefined): string | null => (area === "self_harm" ? "If you are struggling, please talk to someone you trust or a local helpline." : null);
 
 export function askRefusalText(code: string, amount?: string): string {
   if (code === "insufficient_balance") return `Your agent wallet needs ${amount ?? "more money"} for this hire.`;

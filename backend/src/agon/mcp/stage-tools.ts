@@ -12,6 +12,7 @@ import { operatorOwnerRef } from "../stage/settings.ts";
 import type { BudgetClaim, BudgetLedger } from "../access-tokens.ts";
 import { BUDGET_REFUSALS, createOwnerQueue, mayHaveCharged, reserveBudget, type BudgetQuote } from "./budget-hire.ts";
 import { ANSWER_WITHHELD, UNTRUSTED_NOTE, scanAnswer } from "../safety/answer-scan.ts";
+import { notAllowedDetail } from "../safety/use-policy.ts";
 import { budgetOf, failure, requireActor, result } from "./tool-results.ts";
 
 export type StageMcpDeps = {
@@ -114,6 +115,7 @@ export function registerStageTools(server: McpServer, authInfo: () => AuthInfo |
       if (typeof who !== "string") return who;
       if (!quoteLimit(who)) return failure("rate_limited", "Too many requests. Wait a minute.");
       const routed = await deps.router.route(operatorOwnerRef(who), need, { quoteLead: false });
+      if (routed.kind === "refused") return failure("not_allowed", notAllowedDetail(routed.area, deps.services.siteUrl));
       if (routed.kind === "pick") {
         return result({
           routeId: routed.routeId, pick: rankedJson(routed.pick), alternatives: routed.alternatives.map(rankedJson), sources: routed.sources,

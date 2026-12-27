@@ -10,6 +10,7 @@ import { SampleHire } from "@/components/landing/SampleHire";
 import { Arrow, R2Button, R2Row } from "@/components/r2/ui";
 import { useAuth } from "@/hooks/useAuth";
 import type { CategoryRow } from "@/lib/agon/explore-r2";
+import { LEGAL_LINKS } from "@/lib/agon/legal";
 import { LANDING, landingRows } from "@/lib/agon/landing";
 import { getCategories } from "@/lib/agon/stage";
 
@@ -108,7 +109,7 @@ export function WelcomeStory() {
           <Link href="/docs" className={FOOT}>Docs</Link>
           <Link href="/docs/developers" className={FOOT}>Developers</Link>
           <Link href="/support" className={FOOT}>Help</Link>
-          <Link href="/privacy" className={FOOT}>Privacy</Link>
+          {LEGAL_LINKS.map((l) => <Link key={l.href} href={l.href} className={FOOT}>{l.label}</Link>)}
         </footer>
       </main>
     </div>

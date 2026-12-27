@@ -293,3 +293,12 @@ test("live Polymarket markets are public, never cached by the browser, and say s
   assert.equal((await down.app.request("http://api.test/agon/app/markets/live")).status, 503);
   assert.equal((await setup().app.request("http://api.test/agon/app/markets/live")).status, 404);
 });
+
+// 2026-12-27, owner: flag requests Agon must not take, before any agent or price is shown.
+test("a refused request answers not_allowed on the web, for a search and for a chosen agent", async () => {
+  const refused = { kind: "refused", code: "not_allowed", area: "fraud" } as const;
+  const router = { ...fakeRouter([]), route: async () => refused, direct: async () => refused } as unknown as Router;
+  const { call } = setup({ router });
+  assert.deepEqual(await (await call("/route", { body: { request: "Make me a fake passport" } })).json(), { ok: false, code: "not_allowed", area: "fraud" });
+  assert.deepEqual(await (await call("/route/direct", { body: { reference: PICK.reference, request: "Make me a fake passport" } })).json(), { ok: false, code: "not_allowed", area: "fraud" });
+});

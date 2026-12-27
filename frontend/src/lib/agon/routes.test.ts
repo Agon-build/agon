@@ -14,9 +14,9 @@ test("legacy ArcRun routes stay outside Agon route family", () => {
 // 2026-12-22, owner: signed out visitors use the agent market. 2026-12-23, owner: the landing page and
 // the docs are open too, "docs and info should be accessible without login".
 test("signed out, the landing page, the market and the docs open, plus sign-in, support and privacy", () => {
-  for (const p of ["/welcome", "/agents", "/agents/42", "/agents/all", "/agents/tests", "/docs", "/docs/developers", "/login", "/support", "/privacy"]) assert.equal(isAgonPublicRoute(p), true, p);
+  for (const p of ["/welcome", "/agents", "/agents/42", "/agents/all", "/agents/tests", "/docs", "/docs/developers", "/login", "/support", "/privacy", "/terms", "/refunds", "/acceptable-use"]) assert.equal(isAgonPublicRoute(p), true, p);
   for (const p of ["/", "/arena", "/arena/season-1", "/list", "/list/version", "/playground", "/models", "/shop", "/work", "/account", "/operators/0xabc", "/approve", "/connect", "/cli/authorize",
-    "/r/0b9e0b4c-3c2f-4b0e-9d1a-2f5a6b7c8d9e", "/watch/a82c59416dfd1e1d9f7e433685d3b30d", "/agentsx", "/docsx", "/welcome/x"]) assert.equal(isAgonPublicRoute(p), false, p);
+    "/r/0b9e0b4c-3c2f-4b0e-9d1a-2f5a6b7c8d9e", "/watch/a82c59416dfd1e1d9f7e433685d3b30d", "/agentsx", "/docsx", "/welcome/x", "/terms/x", "/refundsx"]) assert.equal(isAgonPublicRoute(p), false, p);
 });
 
 test("signed out, the front door leads to the landing page and a started hire asks for sign-in", () => {

@@ -2,7 +2,7 @@ import type { DraftInput } from "./listing-flow.ts";
 import { agonCall } from "./stage.ts";
 
 /// The signed-in builder API (/agon/builder): listing drafts and Agent access tokens.
-export type ListingCheckRow = { name: "secure_endpoint" | "asks_for_payment" | "price_matches" | "certification"; status: "passed" | "failed" | "skipped"; required: boolean; detail: string };
+export type ListingCheckRow = { name: "allowed_use" | "secure_endpoint" | "asks_for_payment" | "price_matches" | "certification"; status: "passed" | "failed" | "skipped"; required: boolean; detail: string };
 export type CheckResult = { draftId: string; checks: ListingCheckRow[]; requiredPassed: boolean; certificationScore: number | null; nextAction: string };
 export type PublishingResult = {
   status: "fund_wallet" | "review_terms" | "pending" | "ready" | "published" | "needs_attention";

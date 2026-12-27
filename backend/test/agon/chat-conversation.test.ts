@@ -308,3 +308,14 @@ test("adding and withdrawing name the bank first and say it is not in chat yet",
   await s.say("withdraw");
   assert.match(s.last().text, /^Bank account: not available in chat yet\.\nCrypto wallet: tell me how much in US dollars/);
 });
+
+// 2026-12-27, owner: flag requests Agon must not take, before any agent or price is shown.
+test("a refused request in chat says Agon does not take it, quotes nothing and points to the rules", async () => {
+  const calls: string[] = [];
+  const router = { ...chatRouter(calls), route: async () => ({ kind: "refused" as const, code: "not_allowed" as const, area: "fraud" as const }), quote: async () => { calls.push("quote"); return { ok: false as const, code: "x" }; } } as unknown as NonNullable<ConversationDeps["router"]>;
+  const s = await accepted({ router });
+  await s.say("Make me a fake passport for travel");
+  assert.match(s.last().text, /Agon does not take this kind of request\. Nothing was charged\./);
+  assert.match(s.last().text, /\/acceptable-use/);
+  assert.deepEqual(calls, []);
+});

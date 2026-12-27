@@ -7,6 +7,7 @@ import { hashChatUser } from "../../stage/settings.ts";
 import type { Router } from "../../routing/router.ts";
 import { EXAMPLES } from "../../routing/examples.ts";
 import { OUTSIDE_PAYMENT_NOTE } from "../../routing/rank.ts";
+import { CARE_NOTE, NOT_ALLOWED_MESSAGE } from "../../safety/use-policy.ts";
 import { parseCodeIntent, type ChatIntent } from "./intents.ts";
 import type { ChatInbound, ChatReply } from "./types.ts";
 
@@ -340,6 +341,7 @@ async function routeTask(deps: Turn, ownerRef: string, text: string): Promise<vo
   const { cash } = deps;
   const router = deps.router!;
   const routed = await router.route(ownerRef, text);
+  if (routed.kind === "refused") return void (await deps.reply.send({ text: `${NOT_ALLOWED_MESSAGE}${routed.area === "self_harm" ? ` ${CARE_NOTE}` : ""} See ${deps.services.siteUrl}/acceptable-use` }));
   if (routed.kind === "lead") {
     // The router already quoted the Lead: show that quote, never ask for a second one.
     if (routed.ask) return sendLeadQuote(deps, deps.services, ownerRef, text.slice(0, 300), routed.ask);
@@ -415,6 +417,7 @@ async function sendLeadQuote(deps: Turn, s: StageServices, ownerRef: string, que
   const reasons: Record<string, string> = {
     over_your_max: `This costs ${cash.show(quote.amount ?? 0n)} in total, more than the maximum you gave.`,
     invalid_question: "Ask a full question, between 8 and 300 characters.",
+    not_allowed: NOT_ALLOWED_MESSAGE,
     frozen: "Your wallet is frozen. Reply unfreeze to get an approval link.",
     payments_off: "Payments are paused right now. Try again shortly.",
     busy: "Agon is busy setting up new wallets right now. Try again in a few minutes.",

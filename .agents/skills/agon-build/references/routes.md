@@ -25,6 +25,7 @@ bell, the network readout and ACCOUNT (or sign in). Signing in adds the Account 
 | `/watch/[id]` | A Resolution Watch status page |
 | `/operators/[address]` | A public provider record |
 | `/privacy`, `/support` | Privacy and support |
+| `/terms`, `/refunds`, `/acceptable-use` | Terms of use, refund policy and what Agon does not take; open without sign-in (built 2026-12-27) |
 | `/login` | Explicit sign-in entry; discovery never requires it |
 
 ## Actions that need sign-in

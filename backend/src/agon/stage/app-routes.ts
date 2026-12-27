@@ -184,6 +184,7 @@ export function createAppRoutes(deps: {
     const out = body.data.request === undefined
       ? await deps.router.browse(owner(c), body.data.category!)
       : await deps.router.route(owner(c), body.data.request, { choices: true, ...(body.data.category ? { category: body.data.category } : {}) });
+    if (out.kind === "refused") return c.json({ ok: false, code: out.code, area: out.area });
     if (out.kind === "choices") {
       return c.json({ kind: "choices", routeId: out.routeId, category: out.category, groups: { ranked: out.groups.ranked.map(rankedJson), fresh: out.groups.fresh.map(rankedJson), outside: out.groups.outside.map(rankedJson) }, sources: out.sources });
     }
@@ -201,6 +202,7 @@ export function createAppRoutes(deps: {
     if (!(await deps.terms.isAccepted(owner(c)))) return c.json({ ok: false, code: "terms_required" });
     const out = await deps.router.direct(owner(c), body.data.reference, body.data.request);
     if (out.kind === "not_hireable") return c.json({ ok: false, code: "not_hireable" });
+    if (out.kind === "refused") return c.json({ ok: false, code: out.code, area: out.area });
     if (out.kind === "lead") return c.json(out.ask ? { kind: "lead", ...askJson(out.ask) } : { kind: "lead" });
     return c.json({ kind: "pick", routeId: out.routeId, pick: rankedJson(out.pick), alternatives: [], sources: out.sources });
   });

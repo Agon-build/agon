@@ -56,7 +56,7 @@ export type RouteResponse =
   | { kind: "pick"; routeId: string; pick: RoutePick; alternatives: RoutePick[]; sources: RouteSourceStatus[] }
   | { kind: "none"; sources: RouteSourceStatus[] }
   | { kind: "choices"; routeId: string; category: HireCategoryId; groups: ChoiceGroups; sources: RouteSourceStatus[] }
-  | { kind?: undefined; ok: false; code: string };
+  | { kind?: undefined; ok: false; code: string; area?: string };
 export type ConfirmResponse = { ok: true; jobId: string; amount: string; txHash: string | null } | { ok: false; code: string; jobId?: string; detail?: string };
 export type HistoryItem = { jobId: string; question: string | null; agent?: string | null; state: string; price: string; createdAt: string; receiptUrl: string };
 export type ApprovalView = {

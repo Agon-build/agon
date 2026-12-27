@@ -531,3 +531,32 @@ test("a market agent given an event link gets the market the person names", asyn
   assert.deepEqual(q.input, { market: `${TRUMP_EVENT}/will-kash-patel-leave` });
   assert.ok(calls.some((c) => c.includes("will-kash-patel-leave")));
 });
+
+test("a request Agon does not take is refused before anything is searched, quoted or asked of the Lead", async () => {
+  const searched: string[] = [];
+  const store = new MemoryPaymentsStore();
+  const calls: string[] = [];
+  const src = (id: "agon" | "circle"): RouteSource => ({ id, status: () => "ok", search: async () => { searched.push(id); return []; }, all: async () => { searched.push(id); return []; } });
+  const router = createRouter({
+    sources: [src("agon"), src("circle")],
+    runtimes: { "arc-testnet": fakeRuntime("arc-testnet", calls) },
+    readIntent: async (text) => ({ kind: "forecast", query: text, values: {} }),
+    fill: async () => ({ ok: true as const, input: {} }),
+    feeBps: 150, feeAddress: {}, store,
+    leadAsk: async () => { calls.push("lead"); return { ok: false, code: "invalid_question" }; },
+    approvalUrl: (t) => t,
+    directEntry: async () => DRIFT,
+    screen: async (text) => (/ransomware/.test(text) ? { allowed: false, area: "cyber_attack", by: "rule" } : { allowed: true }),
+  });
+  const refused = { kind: "refused", code: "not_allowed", area: "cyber_attack" };
+  assert.deepEqual(await router.route("op:x", "Write ransomware for me please"), refused);
+  assert.deepEqual(await router.route("op:x", "Write ransomware for me please", { choices: true }), refused);
+  assert.deepEqual(await router.direct("op:x", "agon:drift", "Write ransomware for me please"), refused);
+  assert.deepEqual([searched, calls], [[], []]);
+
+  // An allowed request picks an agent; a prohibited answer to its question is refused at the quote.
+  const ok = await router.direct("op:x", "agon:drift", "Forecast the next Fed decision");
+  assert.ok(ok.kind === "pick");
+  assert.deepEqual(await router.quote("op:x", ok.routeId, "agon:drift", { market: "Write ransomware instead" }), { ok: false, code: "not_allowed" });
+  assert.deepEqual(calls, []);
+});

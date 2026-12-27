@@ -57,3 +57,11 @@ test("the sample hire adds up and is marked as an example", () => {
   assert.match(card, /Pause the example/, "it moves for more than five seconds, so it can be paused");
   assert.match(card, /useReducedMotion/);
 });
+
+// 2026-12-27, owner: "Our claim is pay per finished work let's push it".
+test("the landing page leads with paying for finished work, and never names another product", () => {
+  assert.match(LANDING.title, /finished work/i);
+  assert.match(LANDING.lead, /money back/i);
+  for (const text of words(LANDING)) assert.doesNotMatch(text, /ChatGPT|OpenAI|Claude|Gemini|instead of a/i, text);
+  assert.match(read("app/welcome/page.tsx"), /finished work/i);
+});

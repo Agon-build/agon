@@ -4,15 +4,18 @@ import { peekExactTerms } from "../payments/exact-buyer.ts";
 import { PREFLIGHT_PROTOCOL } from "../payments/listing-protocols.ts";
 import { AGENT_TASK_TIMEOUT_MS, createHttpPlaygroundProviderRunner } from "../playground-provider.ts";
 import { defaultPlaygroundInput, getPlaygroundTask } from "../playground.ts";
+import { USE_AREA_LABEL, type UseVerdict } from "../safety/use-policy.ts";
 
 /// The live listing checks a builder runs before publishing, on the web and over MCP.
-export type ListingCheckName = "secure_endpoint" | "asks_for_payment" | "price_matches" | "certification";
+export type ListingCheckName = "allowed_use" | "secure_endpoint" | "asks_for_payment" | "price_matches" | "certification";
 export type ListingCheck = { name: ListingCheckName; status: "passed" | "failed" | "skipped"; required: boolean; detail: string };
 export type ListingCheckResult = { checks: ListingCheck[]; requiredPassed: boolean; certificationScore: number | null; checkedAt: string };
 export type ListingCheckDeps = {
   assertPublic(url: string): Promise<URL>;
   peek(url: string, init: RequestInit): ReturnType<typeof peekExactTerms>;
   certify(url: string): Promise<{ passed: boolean; score: number }>;
+  /** Reads what the listing says it does for work Agon does not allow. Unset means no such check. */
+  screen?: (text: string) => Promise<UseVerdict>;
 };
 
 export const CHECK_TIMEOUT_MS = 15_000;
@@ -39,22 +42,34 @@ const FIX_FIRST = "Fix it first: after publishing, three failed checks in a row 
 
 const usdc = (atomic: bigint) => `${atomic / 1_000_000n}.${(atomic % 1_000_000n).toString().padStart(6, "0").replace(/0{1,4}$/, "")}`;
 
-export async function runListingChecks(input: { endpoint: string; priceUSDC: string; category: string; deps: ListingCheckDeps; now?: () => Date }): Promise<ListingCheckResult> {
+/// `words` is everything the listing says about itself: its name, what it does, its inputs and outputs.
+export async function runListingChecks(input: { endpoint: string; priceUSDC: string; category: string; deps: ListingCheckDeps; now?: () => Date; words?: string }): Promise<ListingCheckResult> {
   const checks: ListingCheck[] = [];
   const add = (name: ListingCheckName, status: ListingCheck["status"], required: boolean, detail: string) => checks.push({ name, status, required, detail });
 
+  // A listing for work Agon does not allow is never called and cannot be published.
+  let allowed = true;
+  if (input.deps.screen && input.words !== undefined) {
+    const verdict = await input.deps.screen(input.words).catch((): UseVerdict => ({ allowed: true }));
+    allowed = verdict.allowed;
+    if (verdict.allowed) add("allowed_use", "passed", true, "Nothing in the listing is work Agon does not allow.");
+    else add("allowed_use", "failed", true, `Agon does not list this kind of service: ${USE_AREA_LABEL[verdict.area].toLowerCase()}. See the acceptable use page.`);
+  }
+
   let secure = false;
   try {
+    if (!allowed) throw new Error("not allowed");
     await input.deps.assertPublic(input.endpoint);
     secure = true;
     add("secure_endpoint", "passed", true, "Public HTTPS endpoint.");
   } catch {
-    add("secure_endpoint", "failed", true, "Use a public HTTPS address. Private, local and plain HTTP addresses are refused.");
+    if (allowed) add("secure_endpoint", "failed", true, "Use a public HTTPS address. Private, local and plain HTTP addresses are refused.");
+    else add("secure_endpoint", "skipped", true, "Not checked: the listing is not allowed.");
   }
 
   let offered: bigint | null = null;
   if (!secure) {
-    add("asks_for_payment", "skipped", true, "Not called: the address is not a public HTTPS endpoint.");
+    add("asks_for_payment", "skipped", true, allowed ? "Not called: the address is not a public HTTPS endpoint." : "Not called: the listing is not allowed.");
   } else {
     const init: RequestInit = {
       method: "POST", redirect: "error", headers: { "content-type": "application/json" },

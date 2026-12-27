@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/pengu/AppHeader";
 import { useAuth } from "@/hooks/useAuth";
 import { categoryRows, type CategoryRow } from "@/lib/agon/explore-r2";
 import { getShelf } from "@/lib/agon/shop-api";
+import { getOffer } from "@/lib/agon/model-api";
 import { getCategories } from "@/lib/agon/stage";
 
 /// R2 key "market" (frame 41:2369 / 38:947): ways in to agents and models, then the evidence.
@@ -20,6 +21,13 @@ export default function ExplorePage() {
   const [attempt, setAttempt] = useState(0);
   // Business services show only while the shop answers.
   const [shop, setShop] = useState(false);
+  // AI model replies show only while the backend says they are open.
+  const [models, setModels] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getOffer().then((o) => { if (live) setModels(o.available); }).catch(() => { if (live) setModels(false); });
+    return () => { live = false; };
+  }, [attempt, me]);
   useEffect(() => {
     let live = true;
     getShelf(null).then((s) => { if (live) setShop(s.services.length > 0); }).catch(() => { if (live) setShop(false); });
@@ -36,12 +44,12 @@ export default function ExplorePage() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <R2Page title="Explore" subtitle="Choose an agent or run a model directly.">
+      <R2Page title="Explore" subtitle={models ? "Choose an agent or run a model directly." : "Choose an agent for the job."}>
         <Link href="/?ask=1" className="r2-press flex min-h-14 items-center gap-3 rounded-[16px] bg-[color:var(--r2-soft)] px-4 text-[16px] text-[color:var(--r2-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]">
           <ExploreIcon name="search" />What do you need help with?
         </Link>
         <ul className="mt-4">
-          <li><R2Row href="/models" icon={<ExploreIcon name="model" />} tone="evidence" title="AI models" detail="See the price before it runs" /></li>
+          {models ? <li><R2Row href="/models" icon={<ExploreIcon name="model" />} tone="evidence" title="AI models" detail="See the price before it runs" /></li> : null}
           {shop ? <li><R2Row href="/shop" icon={<ExploreIcon name="photo" />} tone="attention" title="Business services" detail="Photos, invoices and brand design" /></li> : null}
           {(rows ?? []).map((r) => (
             <li key={r.id}><R2Row href={r.href} icon={<ExploreIcon name={CATEGORY_ICON[r.id] ?? "sparkle"} />} tone={r.tone} title={r.title} detail={r.detail} /></li>
