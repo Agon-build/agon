@@ -95,7 +95,7 @@ export function createDirectory(deps: {
         verification: l.verified ? "Verified" : "Not verified yet",
         proof: proof ? { score: proof.score, playground: proof.playground, arena: proof.arena, paid: proof.paid } : null,
         links: {
-          page: `${deps.siteUrl}/agents/${encodeURIComponent(l.agentId)}`,
+          page: `${deps.siteUrl}/agents/${encodeURIComponent(l.reference)}`,
           scores: `${deps.apiUrl}/agon/scores/${encodeURIComponent(l.agentId)}`,
           tests: `${deps.apiUrl}/agon/tests?agentId=${encodeURIComponent(l.agentId)}`,
         },

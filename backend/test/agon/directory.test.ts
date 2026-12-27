@@ -43,7 +43,7 @@ test("the directory lists every listed agent with what a caller needs to call an
     call: { method: "POST", url: "https://api.agon.surf/agon/agents/specialists/scout", payment: "x402 exact, USDC" },
     payTo: SCOUT_PAY, status: "Listed", verification: "Verified",
     proof: { score: 82, playground: PROOF.playground, arena: PROOF.arena, paid: PROOF.paid },
-    links: { page: "https://agon.surf/agents/5", scores: "https://api.agon.surf/agon/scores/5", tests: "https://api.agon.surf/agon/tests?agentId=5" },
+    links: { page: "https://agon.surf/agents/5042002%3A0x11%3A5", scores: "https://api.agon.surf/agon/scores/5", tests: "https://api.agon.surf/agon/tests?agentId=5" },
   });
   const other = d.agents[1]!;
   assert.deepEqual([other.payTo, other.verification, other.proof, other.category], [null, "Not verified yet", null, { id: "42", name: null }], "an agent Agon does not run names its payee in its own 402");
