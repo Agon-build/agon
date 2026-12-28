@@ -9,11 +9,20 @@ import type { ArenaRaw, ArenaRound, ArenaSeason, TrackDef } from "./types.ts";
 /// Public Arena pages for every track. A round's questions, true answers and the
 /// agents' answers leave the server only once the round is committed on Arc, so
 /// nothing here can help an agent answer a round that is still open.
+/// A season that was replaced stays readable with ?season=<id>.
 
-export type ArenaTrackSource = { def: Pick<TrackDef, "id" | "label" | "categoryId">; season: ArenaSeason | null; raw(): Promise<ArenaRaw | null> };
+export type ArenaTrackSource = { def: Pick<TrackDef, "id" | "label" | "categoryId">; season: ArenaSeason | null;
+  /** One season's rounds and answers. */
+  raw(seasonId: bigint): Promise<ArenaRaw | null>;
+  /** Every season of the track, newest first. */
+  seasons(): Promise<ArenaSeason[]>;
+};
 
 const ROUND = /^\d{1,6}$/;
+const SEASON = /^\d{1,12}$/;
 const EXCERPT_SHOWN = 500;
+/// More than a season has: 28 daily rounds.
+const ROUNDS_SHOWN = 60;
 
 const seasonView = (s: ArenaSeason) => ({ seasonId: s.seasonId.toString(), network: s.network, explorer: agonNetwork(s.network).explorer, commitsAddress: s.commitsAddress, startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), roundHours: s.roundHours });
 const roundView = (r: ArenaRound) => ({
@@ -31,31 +40,46 @@ export function createArenaRoutes(deps: { tracks: ArenaTrackSource[] }) {
   const find = (id: string) => deps.tracks.find((t) => t.def.id === id) ?? null;
   const head = (t: ArenaTrackSource) => ({ id: t.def.id, label: t.def.label, categoryId: t.def.categoryId, open: t.season !== null, season: t.season ? seasonView(t.season) : null });
 
+  /// Seasons that began before the one now set. A season set to start later is not listed.
+  const before = (seasons: ArenaSeason[], than: ArenaSeason | null) =>
+    seasons.filter((s) => s.seasonId !== than?.seasonId && (!than || s.startsAt < than.startsAt));
+  /// The track and the season asked for: the current one, or an earlier one named by ?season=.
+  const pick = async (id: string, asked: string | undefined): Promise<{ track: ArenaTrackSource; season: ArenaSeason | null; earlier: ArenaSeason[] } | { error: string; status: 400 | 404 }> => {
+    const track = find(id);
+    if (!track) return { error: "track_not_found", status: 404 };
+    if (asked !== undefined && !SEASON.test(asked)) return { error: "invalid_season", status: 400 };
+    const earlier = before(await track.seasons(), track.season);
+    if (asked === undefined || track.season?.seasonId === BigInt(asked)) return { track, season: track.season, earlier };
+    const season = earlier.find((s) => s.seasonId === BigInt(asked));
+    return season ? { track, season, earlier: before(earlier, season) } : { error: "season_not_found", status: 404 };
+  };
+
   app.get("/tracks", (c) => c.json({ tracks: deps.tracks.map(head) }));
 
   app.get("/tracks/:track", async (c) => {
-    const track = find(c.req.param("track"));
-    if (!track) return c.json({ error: "track_not_found" }, 404);
-    const raw = await track.raw();
-    if (!raw) return c.json({ ...head(track), ranked: false, rows: [], rounds: [] });
+    const at = await pick(c.req.param("track"), c.req.query("season"));
+    if ("error" in at) return c.json({ error: at.error }, at.status);
+    const top = { ...head({ ...at.track, season: at.season }), earlier: at.earlier.map((s) => ({ seasonId: s.seasonId.toString(), startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString() })) };
+    const raw = at.season ? await at.track.raw(at.season.seasonId) : null;
+    if (!raw) return c.json({ ...top, ranked: false, rows: [], rounds: [] });
     const board = arenaLeaderboard(raw);
-    return c.json({ ...head(track), ranked: board.ranked, rows: board.rows, rounds: [...raw.rounds].reverse().slice(0, 10).map(roundView) });
+    return c.json({ ...top, ranked: board.ranked, rows: board.rows, rounds: [...raw.rounds].reverse().slice(0, ROUNDS_SHOWN).map(roundView) });
   });
 
   app.get("/tracks/:track/rounds", async (c) => {
-    const track = find(c.req.param("track"));
-    if (!track) return c.json({ error: "track_not_found" }, 404);
-    const limit = Math.max(1, Math.min(Number(c.req.query("limit") ?? 20) || 20, 60));
-    const raw = await track.raw();
+    const at = await pick(c.req.param("track"), c.req.query("season"));
+    if ("error" in at) return c.json({ error: at.error }, at.status);
+    const limit = Math.max(1, Math.min(Number(c.req.query("limit") ?? 20) || 20, ROUNDS_SHOWN));
+    const raw = at.season ? await at.track.raw(at.season.seasonId) : null;
     return c.json({ rounds: raw ? [...raw.rounds].reverse().slice(0, limit).map(roundView) : [] });
   });
 
   app.get("/tracks/:track/rounds/:round", async (c) => {
-    const track = find(c.req.param("track"));
-    if (!track) return c.json({ error: "track_not_found" }, 404);
+    const at = await pick(c.req.param("track"), c.req.query("season"));
+    if ("error" in at) return c.json({ error: at.error }, at.status);
     if (!ROUND.test(c.req.param("round"))) return c.json({ error: "invalid_round" }, 400);
     const n = BigInt(c.req.param("round"));
-    const raw = await track.raw();
+    const raw = at.season ? await at.track.raw(at.season.seasonId) : null;
     const round = raw?.rounds.find((r) => r.round === n);
     if (!raw || !round) return c.json({ error: "round_not_found" }, 404);
     const entrants = raw.entrants.filter((e) => e.round === n).map((e) => ({ agentId: e.agentId, listingReference: e.listingReference, name: e.name, firstParty: e.firstParty, status: e.status }));

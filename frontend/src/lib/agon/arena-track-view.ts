@@ -6,7 +6,9 @@ export type TrackRow = {
   medianMs: number | null; ranked: boolean; rank: number | null; note: "over_price" | "cannot_take" | null;
 };
 export type TrackRoundSummary = { round: number; state: "open" | "sent" | "committing" | "committed" | "skipped"; openedAt: string; root?: string | null; count?: number | null; tx?: string | null; committedAt?: string | null };
-export type TrackBoard = { id: string; label: string; categoryId: string; open: boolean; season: TrackSeason | null; ranked: boolean; rows: TrackRow[]; rounds: TrackRoundSummary[] };
+/// A season that ran before this one. A server without the list leaves it out.
+export type EarlierSeason = { seasonId: string; startsAt: string; endsAt: string };
+export type TrackBoard = { id: string; label: string; categoryId: string; open: boolean; season: TrackSeason | null; ranked: boolean; rows: TrackRow[]; rounds: TrackRoundSummary[]; earlier?: EarlierSeason[] };
 export type TrackTask = { taskId: string; family: string; question: string; valueType: string; truth: string; void: boolean };
 export type TrackAnswer = { taskId: string; agentId: string; outcome: "delivered" | "refused" | "failed" | "timeout" | "void"; score: number | null; durationMs: number | null; excerpt: string | null };
 export type TrackRound = TrackRoundSummary & { entrants: { agentId: string; listingReference?: string; name: string; firstParty: boolean; status: "entered" | "over_price" | "cannot_take" }[]; tasks?: TrackTask[]; answers?: TrackAnswer[] };

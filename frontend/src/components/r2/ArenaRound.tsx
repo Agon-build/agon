@@ -3,32 +3,33 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Arrow, Chevron, R2Button, R2Notice, R2Page, R2Row } from "@/components/r2/ui";
-import { entrantHrefs, roundPageView, type AnswerView, type RoundPageView } from "@/lib/agon/arena-r2";
+import { entrantHrefs, researchSeasonName, roundPageView, type AnswerView, type RoundPageView } from "@/lib/agon/arena-r2";
 import { getTrack, getTrackRound } from "@/lib/agon/arena-track";
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "failed" } | { kind: "ready"; view: RoundPageView; proof: string | null };
 
 /// One published Research round (R2 key round): each question, the expected value and every agent's answer.
-export function ArenaRound({ round }: { round: number }) {
+export function ArenaRound({ round, season = null }: { round: number; season?: string | null }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const load = useCallback(() => {
     setState({ kind: "loading" });
-    Promise.all([getTrackRound("research", round), getTrack("research").catch(() => null)])
+    Promise.all([getTrackRound("research", round, season), getTrack("research", season).catch(() => null)])
       .then(([r, board]) => {
         const explorer = board?.season?.explorer ?? null;
         setState({ kind: "ready", view: roundPageView(r, entrantHrefs(r)), proof: r.state === "committed" && r.tx && explorer ? `${explorer}/tx/${r.tx}` : null });
       })
       .catch((e: unknown) => setState({ kind: e instanceof Error && /\b404\b/.test(e.message) ? "missing" : "failed" }));
-  }, [round]);
+  }, [round, season]);
 
   useEffect(() => { load(); }, [load]);
 
   const view = state.kind === "ready" ? state.view : null;
   return (
-    <R2Page title={`Round ${round}`} subtitle={view ? `Research · ${view.status}` : "Research"} back={{ href: "/arena", label: "Back to Arena" }} tag="Test network">
+    <R2Page title={`Round ${round}`} subtitle={[season ? `Research ${researchSeasonName(season).toLowerCase()}` : "Research", view?.status].filter(Boolean).join(" · ")}
+      back={season ? { href: `/arena/research?season=${season}`, label: "Back to the season" } : { href: "/arena", label: "Back to Arena" }} tag="Test network">
       {state.kind === "loading" ? <p role="status" className="py-6 text-[15px] text-[color:var(--r2-muted)]">Loading the round</p> : null}
-      {state.kind === "missing" ? <R2Notice tone="waiting" title="Round not found">This round has not run yet.</R2Notice> : null}
+      {state.kind === "missing" ? <R2Notice tone="waiting" title="Round not found">{season ? "This season has no such round." : "This round has not run yet."}</R2Notice> : null}
       {state.kind === "failed" ? (
         <div className="grid gap-3">
           <R2Notice tone="error" title="This round could not be loaded" role="alert">Nothing has changed. Try again in a moment.</R2Notice>

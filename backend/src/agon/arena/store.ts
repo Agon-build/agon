@@ -10,6 +10,8 @@ export type Claim = "claimed" | "busy" | "stale";
 
 export interface ArenaStore {
   ensureSeason(season: ArenaSeason): Promise<ArenaSeason>;
+  /** Every season a track has had, newest first. */
+  seasonsOf(trackId: string): Promise<ArenaSeason[]>;
   /** Creates the round with its tasks and entrants in one step. False when the round already exists. */
   openRound(round: { seasonId: bigint; round: bigint; opensAt: Date }, tasks: ArenaTask[], entrants: Entrant[]): Promise<boolean>;
   getRound(seasonId: bigint, round: bigint): Promise<ArenaRound | null>;
@@ -67,6 +69,11 @@ export class PostgresArenaStore implements ArenaStore {
     );
     const { rows } = await this.pool.query<SeasonRow>("select * from agon_arena_seasons where season_id = $1", [season.seasonId.toString()]);
     return toSeason(rows[0]!);
+  }
+
+  async seasonsOf(trackId: string): Promise<ArenaSeason[]> {
+    const { rows } = await this.pool.query<SeasonRow>("select * from agon_arena_seasons where track_id = $1 order by starts_at desc, season_id desc", [trackId]);
+    return rows.map(toSeason);
   }
 
   async openRound(round: { seasonId: bigint; round: bigint; opensAt: Date }, tasks: ArenaTask[], entrants: Entrant[]): Promise<boolean> {

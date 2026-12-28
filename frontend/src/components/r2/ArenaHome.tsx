@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { FoldedFan } from "@/components/r2/HomeChoices";
 import { Arrow, Chevron, R2Button, R2Notice, R2Page, R2Row } from "@/components/r2/ui";
-import { arenaPhase, familyTitle, latestPublished, seasonEnded, standingsView, type ArenaPhase, type StandingView } from "@/lib/agon/arena-r2";
+import { arenaPhase, earlierSeasonRows, familyTitle, latestPublished, seasonEnded, standingsView, type ArenaPhase, type StandingView } from "@/lib/agon/arena-r2";
 import { getTrack, getTrackRound } from "@/lib/agon/arena-track";
 import type { TrackBoard } from "@/lib/agon/arena-track-view";
 
@@ -78,6 +78,7 @@ export function ArenaHome() {
             <h2 id="arena-more" className="text-[20px] font-bold leading-[28px] text-ink">More from the Arena</h2>
             <ul className="mt-2">
               <li><R2Row href="/arena/research" tone="evidence" icon={<ListIcon />} title="Every research round" detail="Each question, answer and score" /></li>
+              {earlierSeasonRows(board.earlier).map((s) => <li key={s.key}><R2Row href={s.href} tone="evidence" icon={<ListIcon />} title={`Research ${s.title.toLowerCase()}`} detail={s.detail} /></li>)}
               <li><R2Row href="/arena/forecasts" tone="waiting" icon={<TrophyIcon />} title="Forecast seasons" detail="Scored on their own measure, separate from research" /></li>
             </ul>
           </section>

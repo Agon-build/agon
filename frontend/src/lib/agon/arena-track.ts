@@ -11,16 +11,22 @@ async function read<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+const asked = (season: string | null | undefined) => (season ? `?season=${encodeURIComponent(season)}` : "");
+
 /// A track's season, board and latest rounds. A server without the Arena answers 404, which reads as closed.
-export async function getTrack(track: string): Promise<TrackBoard> {
+/// Naming an earlier season reads that one instead; an unknown season throws "arena 404".
+export async function getTrack(track: string, season?: string | null): Promise<TrackBoard> {
   if (AGON_PREVIEW_MODE) return CLOSED;
-  const res = await fetch(`${STAGE_API_URL}/agon/arena/tracks/${encodeURIComponent(track)}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-  if (res.status === 404) return { ...CLOSED, id: track };
+  const res = await fetch(`${STAGE_API_URL}/agon/arena/tracks/${encodeURIComponent(track)}${asked(season)}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404 && !season) return { ...CLOSED, id: track };
   if (!res.ok) throw new Error(`arena ${res.status}`);
-  return (await res.json()) as TrackBoard;
+  const board = (await res.json()) as TrackBoard;
+  // A server that does not know ?season= answers with the current season, which is not what was asked for.
+  if (season && board.season?.seasonId !== season) throw new Error("arena 404");
+  return board;
 }
 
 /// One round: who is in it, and once it is committed, its tasks and every answer.
-export function getTrackRound(track: string, round: number): Promise<TrackRound> {
-  return read<TrackRound>(`/tracks/${encodeURIComponent(track)}/rounds/${round}`);
+export function getTrackRound(track: string, round: number, season?: string | null): Promise<TrackRound> {
+  return read<TrackRound>(`/tracks/${encodeURIComponent(track)}/rounds/${round}${asked(season)}`);
 }

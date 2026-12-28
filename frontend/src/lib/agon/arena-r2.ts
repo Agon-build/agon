@@ -1,6 +1,6 @@
 /// What the R2 Arena pages show, as plain values (agon-ui: Arena shows evidence).
 /// Components render these and decide nothing. Data comes from the Research track API.
-import { RANKED_TASKS, rowView, seconds, type TrackAnswer, type TrackBoard, type TrackRound, type TrackRoundSummary, type TrackRow, type TrackTask } from "./arena-track-view.ts";
+import { RANKED_TASKS, rowView, seconds, type EarlierSeason, type TrackAnswer, type TrackBoard, type TrackRound, type TrackRoundSummary, type TrackRow, type TrackTask } from "./arena-track-view.ts";
 
 export const RANKED_AGENTS = 3;
 
@@ -96,9 +96,10 @@ const STATUS: Record<TrackRound["state"], string> = { committed: "Published", co
 const ROUND_TONE: Record<TrackRound["state"], AnswerTone> = { committed: "ok", committing: "attention", sent: "attention", open: "evidence", skipped: "waiting" };
 export type RoundRow = { key: number; title: string; detail: string; tone: AnswerTone; href: string | null };
 /// Every Research round, newest first. Only a published round has a page worth opening.
-export function roundRows(rounds: TrackRoundSummary[]): RoundRow[] {
+/// An earlier season's rounds keep that season in their address: round numbers start again each season.
+export function roundRows(rounds: TrackRoundSummary[], season: string | null = null): RoundRow[] {
   return rounds.map((r) => ({
-    key: r.round, title: `Round ${r.round}`, tone: ROUND_TONE[r.state], href: r.state === "committed" ? `/arena/rounds/${r.round}` : null,
+    key: r.round, title: `Round ${r.round}`, tone: ROUND_TONE[r.state], href: r.state === "committed" ? `/arena/rounds/${r.round}${season ? `?season=${season}` : ""}` : null,
     detail: [STATUS[r.state], DATE.format(new Date(r.openedAt)), r.state === "committed" && r.count ? `${r.count} ${r.count === 1 ? "answer" : "answers"}` : ""].filter(Boolean).join(" \u00b7 "),
   }));
 }
@@ -156,4 +157,17 @@ export function entrantHrefs(round: Pick<TrackRound, "entrants">): Record<string
 }
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const RESEARCH_BASE = 20_000;
+/// Research seasons are numbered from 20001, so 20001 is Season 1.
+export const researchSeasonName = (id: string): string => `Season ${Number(id) > RESEARCH_BASE ? Number(id) - RESEARCH_BASE : id}`;
+export type EarlierRow = { key: string; title: string; detail: string; href: string };
+export const earlierSeasonRows = (seasons: EarlierSeason[] | undefined): EarlierRow[] =>
+  (seasons ?? []).map((s) => ({
+    key: s.seasonId, title: researchSeasonName(s.seasonId), href: `/arena/research?season=${s.seasonId}`,
+    detail: `${DATE.format(new Date(s.startsAt))} to ${DATE.format(new Date(s.endsAt))}`,
+  }));
+/// ?season= as a season id, or null when it is not one.
+export const seasonFromSearch = (value: string | null | undefined): string | null => (value && /^[1-9]\d{0,8}$/.test(value) ? value : null);
+/// The round number in the address. A season starts at round 0.
+export const roundFromPath = (value: string): number | null => (/^(0|[1-9]\d{0,5})$/.test(value) ? Number(value) : null);
 export const seasonEnded = (endsAt: string): string => `Ended ${DATE.format(new Date(endsAt))}`;

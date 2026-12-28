@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { answerValue, arenaPhase, entrantHrefs, entrantRows, expectedLabel, familyTitle, latestPublished, roundPageView, roundRows, standingsView } from "./arena-r2.ts";
+import { answerValue, arenaPhase, earlierSeasonRows, entrantHrefs, entrantRows, expectedLabel, familyTitle, latestPublished, researchSeasonName, roundFromPath, roundPageView, roundRows, seasonFromSearch, standingsView } from "./arena-r2.ts";
 import type { TrackBoard, TrackRound, TrackRow } from "./arena-track-view.ts";
 
 const season = { seasonId: "20001", network: "arc-testnet", explorer: "https://explorer.testnet.arc.io", commitsAddress: "0x1", startsAt: "2026-11-12T12:00:00.000Z", endsAt: "2026-12-10T12:00:00.000Z", roundHours: 24 };
@@ -105,4 +105,29 @@ test("the rounds list opens published rounds only", () => {
 test("the agents list gives the usual time and why one is left out", () => {
   const rows = entrantRows([row({}), row({ ranked: false, rank: null, scored: 6 }), row({ note: "over_price", ranked: false, rank: null, mean: null, scored: 0, medianMs: null })]);
   assert.deepEqual(rows.map((r) => [r.score, r.detail]), [["90.0", "Built by Agon \u00b7 30 tasks \u00b7 Usually 3.9 s"], ["90.0", "Built by Agon. 6 of 15 tasks \u00b7 Usually 3.9 s"], ["\u2013", "Built by Agon. Priced above the Arena limit"]]);
+});
+
+test("an earlier season's rounds open that season, not the one running", () => {
+  const rounds = [{ round: 0, state: "committed" as const, openedAt: "2026-11-12T14:00:00.000Z", count: 9 }];
+  assert.equal(roundRows(rounds, "20001")[0]!.href, "/arena/rounds/0?season=20001");
+  assert.equal(roundRows(rounds)[0]!.href, "/arena/rounds/0");
+});
+
+test("earlier seasons are named in order with their dates", () => {
+  assert.deepEqual([researchSeasonName("20001"), researchSeasonName("20002"), researchSeasonName("7")], ["Season 1", "Season 2", "Season 7"]);
+  assert.deepEqual(earlierSeasonRows([{ seasonId: "20001", startsAt: season.startsAt, endsAt: season.endsAt }]), [
+    { key: "20001", title: "Season 1", detail: "12 Nov 2026 to 10 Dec 2026", href: "/arena/research?season=20001" },
+  ]);
+  assert.deepEqual(earlierSeasonRows(undefined), [], "a server without the list shows none");
+});
+
+test("only a plain season number is read from the address", () => {
+  assert.equal(seasonFromSearch("20001"), "20001");
+  for (const bad of [null, undefined, "", "abc", "0", "-1", "1e4", "9".repeat(12)]) assert.equal(seasonFromSearch(bad), null, String(bad));
+});
+
+test("the first round of a season is round 0 and has a page", () => {
+  assert.equal(roundFromPath("0"), 0);
+  assert.equal(roundFromPath("27"), 27);
+  for (const bad of ["", "00", "07", "-1", "1.5", "abc", "12345678"]) assert.equal(roundFromPath(bad), null, bad);
 });

@@ -24,6 +24,10 @@ export class MemoryArenaStore implements ArenaStore {
     return { ...this.seasons.get(key)! };
   }
 
+  async seasonsOf(trackId: string): Promise<ArenaSeason[]> {
+    return [...this.seasons.values()].filter((s) => s.trackId === trackId).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime()).map((s) => ({ ...s }));
+  }
+
   async openRound(round: { seasonId: bigint; round: bigint; opensAt: Date }, tasks: ArenaTask[], entrants: Entrant[]): Promise<boolean> {
     const key = this.rk(round.seasonId, round.round);
     if (this.rounds.has(key)) return false;

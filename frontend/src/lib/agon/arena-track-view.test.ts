@@ -34,8 +34,8 @@ test("a row says why an agent is unranked or left out", () => {
 test("the Research rounds page renders what the view returns, and a published round opens its own page", () => {
   const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
   const research = read("app/arena/research/ResearchClient.tsx");
-  for (const fn of ["trackStatusLine(", "roundRows(", "entrantRows(", "getTrack(\"research\")"]) assert.ok(research.includes(fn), `Research uses ${fn}`);
-  assert.match(read("app/arena/research/page.tsx"), /<ResearchClient \/>/);
+  for (const fn of ["trackStatusLine(", "roundRows(", "entrantRows(", "earlierSeasonRows(", "getTrack(\"research\", season)"]) assert.ok(research.includes(fn), `Research uses ${fn}`);
+  assert.match(read("app/arena/research/page.tsx"), /<ResearchClient key=\{id \?\? "current"\} season=\{id\} \/>/);
   // The Arena home leads to both.
   const home = read("components/r2/ArenaHome.tsx");
   assert.match(home, /href="\/arena\/forecasts"/);

@@ -139,11 +139,20 @@ export function startArena(deps: {
     ? { seasonId: settings.seasonId, trackId: track.id, network: deps.network, commitsAddress: deps.commitsAddress, startsAt: settings.startsAt, endsAt: settings.endsAt, roundHours: 24 }
     : null;
 
-  let cached: { at: number; raw: ArenaRaw | null } | null = null;
-  const raw = async (): Promise<ArenaRaw | null> => {
-    if (!season) return null;
-    if (!cached || Date.now() - cached.at >= RAW_TTL_MS) cached = { at: Date.now(), raw: await deps.store.raw(season.seasonId) };
-    return cached.raw;
+  // One entry per season of this track, so reading an old season never evicts the current one.
+  const cached = new Map<bigint, { at: number; raw: ArenaRaw | null }>();
+  const rawOf = async (seasonId: bigint): Promise<ArenaRaw | null> => {
+    const hit = cached.get(seasonId);
+    if (hit && Date.now() - hit.at < RAW_TTL_MS) return hit.raw;
+    const fresh = { at: Date.now(), raw: await deps.store.raw(seasonId) };
+    cached.set(seasonId, fresh);
+    return fresh.raw;
+  };
+  const raw = async (): Promise<ArenaRaw | null> => (season ? rawOf(season.seasonId) : null);
+  let known: { at: number; seasons: ArenaSeason[] } | null = null;
+  const seasons = async (): Promise<ArenaSeason[]> => {
+    if (!known || Date.now() - known.at >= RAW_TTL_MS) known = { at: Date.now(), seasons: await deps.store.seasonsOf(track.id) };
+    return known.seasons;
   };
 
   // A round asks for the listings once per hire; one read serves them all.
@@ -171,7 +180,7 @@ export function startArena(deps: {
 
   return {
     settings,
-    routes: createArenaRoutes({ tracks: [{ def: track, season, raw }] }),
+    routes: createArenaRoutes({ tracks: [{ def: track, season, raw: rawOf, seasons }] }),
     async trackArena(categoryId, since, until) {
       if (!season || categoryId !== track.categoryId) return undefined;
       const data = await raw();

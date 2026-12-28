@@ -48,6 +48,17 @@ for (const { name, make } of stores) {
     assert.equal(await store.raw(999_999n), null);
   });
 
+  test(`${name}: a track's seasons are listed newest first, without other tracks`, async () => {
+    const { store, id } = await fresh();
+    const trackId = `list-${name}`;
+    const older = { ...seasonOf(id + 5_000n), trackId };
+    const newer = { ...seasonOf(id + 6_000n), trackId, startsAt: new Date("2026-12-29T12:00:00Z"), endsAt: new Date("2027-01-26T12:00:00Z") };
+    await store.ensureSeason(older);
+    await store.ensureSeason(newer);
+    assert.deepEqual(await store.seasonsOf(trackId), [newer, older]);
+    assert.deepEqual(await store.seasonsOf("no-such-track"), []);
+  });
+
   test(`${name}: a round opens once, with its tasks and entrants`, async () => {
     const { store, id } = await fresh();
     assert.equal(await store.getRound(id, 0n), null);

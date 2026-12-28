@@ -34,7 +34,7 @@ async function world() {
     committer: { commit: async () => ({ txHash: `0x${"b".repeat(64)}` as Hex, blockTime: new Date(state.now.getTime() + 60_000), circleTxId: "c" }) },
     now: () => state.now, shuffle: (items) => items, alert: () => {},
   };
-  const app = createArenaRoutes({ tracks: [{ def: track, season, raw: () => store.raw(20001n) }] });
+  const app = createArenaRoutes({ tracks: [{ def: track, season, raw: (id) => store.raw(id), seasons: () => store.seasonsOf("research") }] });
   const get = async (path: string) => { const res = await app.request(path); return { status: res.status, headers: res.headers, body: (await res.json()) as Record<string, any>, text: JSON.stringify(await app.request(path).then((r) => r.json())) }; };
   return { store, state, deps, get };
 }
@@ -126,6 +126,56 @@ test("the board is unranked until three agents have fifteen scored tasks", async
   assert.deepEqual(body.rounds.map((r: { round: number }) => r.round), [4, 3, 2, 1, 0]);
 });
 
+const next: ArenaSeason = { ...season, seasonId: 20002n, startsAt: new Date("2026-12-29T12:00:00Z"), endsAt: new Date("2027-01-26T12:00:00Z") };
+
+test("a season that has been replaced stays readable by its id", async () => {
+  const w = await world();
+  await openDueRound(w.deps);
+  await sendRound(w.deps, 0n);
+  assert.equal(await closeRound(w.deps, 0n), "committed");
+  await w.store.ensureSeason(next);
+  await w.store.ensureSeason({ ...season, seasonId: 555n, trackId: "coding" });
+  const app = createArenaRoutes({ tracks: [{ def: track, season: next, raw: (id) => w.store.raw(id), seasons: () => w.store.seasonsOf("research") }] });
+  const get = async (path: string) => { const res = await app.request(path); return { status: res.status, body: (await res.json()) as Record<string, any> }; };
+
+  const now = (await get("/tracks/research")).body;
+  assert.equal(now.season.seasonId, "20002");
+  assert.deepEqual(now.rounds, []);
+  assert.deepEqual(now.earlier, [{ seasonId: "20001", startsAt: season.startsAt.toISOString(), endsAt: season.endsAt.toISOString() }]);
+
+  const old = (await get("/tracks/research?season=20001")).body;
+  assert.equal(old.season.seasonId, "20001");
+  assert.deepEqual(old.earlier, []);
+  assert.deepEqual(old.rounds.map((r: { round: number }) => r.round), [0]);
+  assert.deepEqual(old.rows.map((r: { agentId: string; scored: number }) => [r.agentId, r.scored]), [["1", 3], ["2", 3], ["3", 3], ["4", 0]]);
+  assert.equal((await get("/tracks/research/rounds?season=20001")).body.rounds.length, 1);
+  assert.equal((await get("/tracks/research/rounds/0?season=20001")).body.answers.length, 9);
+  // The same round number in the season now running has not happened.
+  assert.equal((await get("/tracks/research/rounds/0")).status, 404);
+  // Naming the running season is the same as naming none.
+  assert.equal((await get("/tracks/research?season=20002")).body.season.seasonId, "20002");
+
+  for (const path of ["/tracks/research", "/tracks/research/rounds", "/tracks/research/rounds/0"]) {
+    for (const id of ["20003", "555", "0"]) assert.deepEqual(await get(`${path}?season=${id}`), { status: 404, body: { error: "season_not_found" } }, `${path} ${id}`);
+    for (const id of ["abc", "-1", "9".repeat(30)]) assert.equal((await get(`${path}?season=${id}`)).status, 400, `${path} ${id}`);
+  }
+});
+
+test("a full season's rounds all come with the track", async () => {
+  const w = await world();
+  for (let n = 0n; n < 28n; n += 1n) await w.store.openRound({ seasonId: 20001n, round: n, opensAt: season.startsAt }, [], []);
+  const { body } = await w.get("/tracks/research");
+  assert.equal(body.rounds.length, 28);
+  assert.deepEqual([body.rounds[0].round, body.rounds[27].round], [27, 0]);
+});
+
+test("a season set to start later is never offered as an earlier one", async () => {
+  const w = await world();
+  await w.store.ensureSeason(next);
+  assert.deepEqual((await w.get("/tracks/research")).body.earlier, []);
+  assert.equal((await w.get("/tracks/research?season=20002")).status, 404);
+});
+
 test("with the Arena switched off the track is shown as closed and nothing runs", async () => {
   const logs: string[] = [];
   const make = (env: Record<string, string | undefined>) => startArena({
@@ -144,7 +194,7 @@ test("with the Arena switched off the track is shown as closed and nothing runs"
   assert.deepEqual(logs, []);
   const list = (await (await off.routes.request("/tracks")).json()) as { tracks: unknown[] };
   assert.deepEqual(list.tracks, [{ id: "research", label: "Research", categoryId: "1", open: false, season: null }]);
-  assert.deepEqual(await (await off.routes.request("/tracks/research")).json(), { id: "research", label: "Research", categoryId: "1", open: false, season: null, ranked: false, rows: [], rounds: [] });
+  assert.deepEqual(await (await off.routes.request("/tracks/research")).json(), { id: "research", label: "Research", categoryId: "1", open: false, season: null, earlier: [], ranked: false, rows: [], rounds: [] });
   // No track covers Research while it is off, so the score keeps what it had.
   assert.equal(await off.trackArena("1", null, null), undefined);
   assert.equal(await off.board("research", 10), null);
@@ -160,4 +210,25 @@ test("with the Arena switched off the track is shown as closed and nothing runs"
   assert.equal(await on.trackArena("1", null, null), null);
   assert.equal(await on.trackArena("3", null, null), undefined);
   assert.equal(await on.board("coding", 10), null);
+});
+
+test("the running service reads earlier seasons from its store, and an earlier one never feeds the score", async () => {
+  const w = await world();
+  await openDueRound(w.deps);
+  await sendRound(w.deps, 0n);
+  await closeRound(w.deps, 0n);
+  await w.store.ensureSeason(next);
+  const arena = startArena({
+    env: { AGON_ARENA_RESEARCH: "on", AGON_ARENA_SEED: "a-long-enough-test-seed", AGON_ARENA_RESEARCH_SEASON_ID: "20002", AGON_ARENA_RESEARCH_STARTS_AT: "2026-12-29T12:00:00Z" },
+    store: w.store, network: "arc-testnet", commitsAddress: season.commitsAddress, committer: w.deps.committer,
+    payments: { quoteHire: async () => { throw new Error("must not quote"); }, confirmHire: async () => { throw new Error("must not pay"); } },
+    buyerAddress: async () => season.commitsAddress, listings: async () => [], firstParty: () => false,
+    chain: { latest: async () => 1n, block: async () => null }, markets: { candidates: async () => [], record: async () => null },
+    safe: async () => true, alert: () => {}, log: () => {}, startLoop: false,
+  });
+  const read = async (path: string) => (await (await arena.routes.request(path)).json()) as Record<string, any>;
+  assert.deepEqual((await read("/tracks/research")).earlier.map((s: { seasonId: string }) => s.seasonId), ["20001"]);
+  assert.equal((await read("/tracks/research?season=20001")).rounds.length, 1);
+  assert.equal((await read("/tracks/research")).rounds.length, 0, "the two seasons are never mixed");
+  assert.deepEqual(await arena.board("research", 10), []);
 });
