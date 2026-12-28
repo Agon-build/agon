@@ -382,10 +382,11 @@ test("the Lead quote does not claim a best-rated forecaster while no forecaster 
   assert.doesNotMatch(card, /best-rated/i);
 });
 
-// 2026-12-23: the landing page is the front door again, so it carries the same header as every page.
-test("the landing page uses the shared header", () => {
+// 2026-12-28: the approved landing page has its own header; every app page keeps the shared one.
+test("the landing page has its own header and the app keeps the shared one", () => {
   const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
-  assert.match(read("components/landing/WelcomeStory.tsx"), /<AppHeader \/>/);
+  assert.match(read("components/landing/WelcomeStory.tsx"), /<LandingHeader \/>/);
+  for (const f of ["app/agents/all/page.tsx", "app/login/page.tsx"]) assert.match(read(f), /<AppHeader \/>/, f);
   assert.doesNotMatch(read("components/redesign/TopNav.tsx"), /\bbare\b/);
 });
 

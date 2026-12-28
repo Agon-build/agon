@@ -12,7 +12,7 @@ test("the opening plays once in a browser session, before the landing page", () 
   assert.equal(introPlays({ entered: false, forced: false }), true, "a first visit sees it");
   assert.equal(introPlays({ entered: true, forced: false }), false, "a reload or a return does not");
   assert.equal(introPlays({ entered: true, forced: true }), true, "?intro=1 plays it again");
-  assert.match(read("components/landing/WelcomeStory.tsx"), /<AgonIntro onOpen=/);
+  assert.match(read("components/landing/HeroMotion.tsx"), /<AgonIntro onOpen=\{play\} \/>/, "the hero moves as the opening parts");
   for (const page of ["app/page.tsx", "app/developers/page.tsx"]) assert.doesNotMatch(read(page), /Intro/, "it never covers Home or a paid job");
 });
 
@@ -20,13 +20,6 @@ test("the opening is only the animation: no cards, no button and no words to rea
   const intro = read("components/agon/AgonIntro.tsx");
   assert.doesNotMatch(intro, /<button|<section|<p\b|INTRO_CARDS/);
   assert.match(intro, /aria-hidden className="agon-intro"/);
-});
-
-// Two parts with one key left the first title on the page beside the new one.
-test("the title and the sample hire start again under their own keys", () => {
-  const keys = [...read("components/landing/WelcomeStory.tsx").matchAll(/key=\{(`[^`]*\$\{scene\}`|scene)\}/g)].map((m) => m[1]);
-  assert.equal(keys.length, 2);
-  assert.equal(new Set(keys).size, 2);
 });
 
 test("the opening keeps the same times in the script and the stylesheet, under five seconds", () => {
@@ -62,6 +55,6 @@ test("having entered Agon is remembered for the browser session, through a reloa
 });
 
 test("any Agon page counts as having entered, through the shared header", () => {
-  assert.ok(read("components/landing/WelcomeStory.tsx").includes("<AppHeader />"));
+  assert.ok(read("components/landing/LandingHeader.tsx").includes("markEntered()"), "the landing page has its own header");
   assert.ok(read("components/redesign/TopNav.tsx").includes("markEntered()"));
 });

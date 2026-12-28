@@ -10,6 +10,7 @@ import { Composer } from "@/components/stage/Composer";
 import { RatePanel } from "@/components/stage/RatePanel";
 import { Pager } from "@/components/redesign/Pager";
 import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { SoonServices } from "@/components/r2/SoonServices";
 import { Arrow, Chevron, R2Button, R2Inline, R2Notice, R2Row, R2Section } from "@/components/r2/ui";
 import { QuoteCard } from "@/components/stage/QuoteCard";
 import { RouteCard } from "@/components/stage/RouteCard";
@@ -428,6 +429,7 @@ export function HireClient() {
             ) : null}
             <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 ${hasPanel && listed ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""}`}>
               <div className="min-w-0">
+                {mode.kind === "choices" || (mode.kind === "refused" && mode.code === "no_match") ? <SoonServices text={mode.question} how="request" /> : null}
                 {listed ? (
                   <ChoiceList
                     category={listed.category} categories={categories} groups={listed.groups} sources={listed.sources} busy={listed.busy || (mode.kind === "routed" && mode.busy)} selected={selected} limit={limit} onLimit={setLimit}

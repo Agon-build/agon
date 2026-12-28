@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AgentGroups } from "@/components/r2/AgentGroups";
 import { ExploreIcon } from "@/components/r2/ExploreIcons";
+import { SoonServices } from "@/components/r2/SoonServices";
 import { R2Button, R2Inline, R2Notice, R2Page } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { agentCounts, isPaused } from "@/lib/agon/agents-layout";
@@ -161,6 +162,8 @@ export default function AllAgentsPage() {
             </div>
           ) : null}
         </section>
+
+        <SoonServices text={query} how="search" />
 
         {failed ? (
           <div className="mt-6 grid gap-2">
