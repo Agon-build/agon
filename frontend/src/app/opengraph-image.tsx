@@ -1,10 +1,11 @@
 import { ImageResponse } from "next/og";
+import { LANDING } from "@/lib/agon/landing";
 import { agonShareCard } from "@/lib/agon/share-card";
 import { IS_AGON_DEPLOYMENT, PRODUCT_TITLE } from "@/lib/product";
 
 /// The picture shown when a link to the site is shared, 1200x630. Agon draws its own card
 /// (lib/agon/share-card.tsx); the one below is only for ArcRun builds.
-export const alt = PRODUCT_TITLE;
+export const alt = IS_AGON_DEPLOYMENT ? `Agon: ${LANDING.hero.title.join(" ")}` : PRODUCT_TITLE;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

@@ -4,49 +4,71 @@ import { ImageResponse } from "next/og";
 
 import { LANDING } from "./landing";
 
-/// The picture shown when an Agon link is shared. It is drawn at build time. The renderer
-/// reads no CSS variables, so these are the light R2 values from tokens.css.
-const CANVAS = "#FCFBFA", INK = "#211C21", MUTED = "#696269", MARK = "#FF87AE", PANEL = "#F1EDFF";
-const FAN = [["#2B1D4F", 6], ["#6240D8", 6], ["#A78BFA", 6], ["#E6DCFF", 5]] as const;
-const BLADES = FAN.flatMap(([fill, n]) => Array.from({ length: n }, () => fill));
+/// The picture shown when an Agon link is shared: the top of the landing page (/welcome) at
+/// 1200x630, with its own words and paper shapes. It is drawn at build time. The renderer reads no
+/// CSS variables, so these are the day values from components/landing/landing.module.css.
+const CANVAS = "#FFFAF5", INK = "#201B21", SOFT = "#51474F", LABEL = "#67535B", TICKET = "#FF80AB", ON_TICKET = "#221922";
 
-const font = (name: string) => readFile(join(process.cwd(), "node_modules/geist/dist/fonts/geist-sans", name));
+const root = (...path: string[]) => join(process.cwd(), ...path);
+const font = (path: string) => readFile(root("node_modules/geist/dist/fonts", path));
+const picture = (svg: string | Buffer) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+const shape = async (name: string) => picture(await readFile(root("public/landing", `${name}.svg`)));
+
+const wash = (id: string, color: string, opacity: number) =>
+  `<radialGradient id="${id}"><stop stop-color="${color}" stop-opacity="${opacity}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+const WASHES = picture(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs>${wash("a", "#FFC2D0", 0.73)}${wash("b", "#FFB17C", 0.55)}${wash("c", "#CFA6FF", 0.57)}</defs>` +
+    `<ellipse cx="588" cy="200" rx="648" ry="378" fill="url(#a)"/><ellipse cx="60" cy="419" rx="408" ry="336" fill="url(#b)"/><ellipse cx="1176" cy="343" rx="384" ry="336" fill="url(#c)"/></svg>`,
+);
+
+/// Words set apart by hand: the renderer spaces them unevenly at this size. A word after a Y sits
+/// closer, because the Y leaves its own gap.
+const spaced = (text: string) => text.split(" ").map((word, i, all) => <span key={i} style={{ marginLeft: all[i - 1]?.endsWith("Y") ? -14 : 0 }}>{word}</span>);
 
 export async function agonShareCard(size: { width: number; height: number }) {
-  const [regular, bold] = await Promise.all([font("Geist-Regular.ttf"), font("Geist-Bold.ttf")]);
+  const [heavy, medium, mono, fan, helix, seal] = await Promise.all([
+    font("geist-sans/Geist-UltraBlack.ttf"), font("geist-sans/Geist-Medium.ttf"), font("geist-mono/GeistMono-Medium.ttf"),
+    shape("fan"), shape("helix"), shape("seal"),
+  ]);
+  const { label, title, copy } = LANDING.hero;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: CANVAS, fontFamily: "Geist", color: INK }}>
-        <div style={{ width: 760, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "64px 0 64px 72px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-            <svg width="56" height="56" viewBox="0 0 32 32">
-              <polygon points="0,0 26,0 32,6 32,32 0,32" fill={MARK} />
-              <polygon points="3,28 8,28 14,9 11,9" fill={INK} />
-              <polygon points="21,9 18,9 24,28 29,28" fill={INK} />
-              <rect x="8" y="19" width="16" height="3" fill={INK} />
-              <rect x="14.5" y="19" width="3" height="3" fill={MARK} />
-            </svg>
-            <div style={{ fontSize: 46, fontWeight: 700, letterSpacing: -1.4 }}>Agon</div>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 88, lineHeight: 1.04, fontWeight: 700, letterSpacing: -3 }}>{LANDING.title}</div>
-            <div style={{ marginTop: 28, fontSize: 32, lineHeight: 1.35, color: MUTED }}>{LANDING.lead}</div>
-          </div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>agon.surf</div>
+      <div style={{ position: "relative", width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", background: CANVAS, fontFamily: "Geist", color: INK }}>
+        <img alt="" src={WASHES} width={1200} height={630} style={{ position: "absolute", left: 0, top: 0 }} />
+        <img alt="" src={fan} width={391} height={506} style={{ position: "absolute", left: -200, top: 118 }} />
+        <img alt="" src={helix} width={425} height={512} style={{ position: "absolute", left: 1024, top: 58 }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 58 }}>
+          <svg width="46" height="46" viewBox="0 0 32 32">
+            <polygon points="0,0 26,0 32,6 32,32 0,32" fill={INK} />
+            <polygon points="3,28 8,28 14,9 11,9" fill={CANVAS} />
+            <polygon points="21,9 18,9 24,28 29,28" fill={CANVAS} />
+            <rect x="8" y="19" width="16" height="3" fill={CANVAS} />
+            <rect x="14.5" y="19" width="3" height="3" fill={INK} />
+          </svg>
+          <div style={{ fontFamily: "Campaign", fontSize: 40, letterSpacing: -2 }}>Agon</div>
         </div>
-        <div style={{ width: 440, height: "100%", display: "flex", alignItems: "center", justifyContent: "center", paddingLeft: 40 }}>
-          <div style={{ width: 340, height: 470, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 40, background: PANEL }}>
-            <svg width="300" height="236" viewBox="8 2 122 96">
-              <path d="M76 70 122 29 130 26V64Z" fill="#E6DCFF" />
-              <path d="M76 70 130 64V96L76 79Z" fill="#CEC3E4" />
-              {BLADES.map((fill, i) => (
-                <path key={i} d="M75 70 71.2 11Q71.2 8 75 8 78.8 8 78.8 11Z" transform={`rotate(${i * 7 - 108.5} 75 70)`} fill={fill} stroke="#FFFFFF" strokeWidth="0.7" />
-              ))}
-            </svg>
-          </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 40, fontFamily: "Mono", fontSize: 20, letterSpacing: 1.9, color: LABEL }}>
+          <img alt="" src={seal} width={18} height={18} />
+          {label.toUpperCase()}
+          <img alt="" src={seal} width={18} height={18} />
         </div>
+        <div style={{ display: "flex", gap: 18, marginTop: 22, fontFamily: "Campaign", fontSize: 110, lineHeight: 1, letterSpacing: -5.3 }}>{spaced(title[0].toUpperCase())}</div>
+        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 730, height: 122, marginTop: 14, transform: "rotate(-3.1deg)" }}>
+          <svg width="730" height="122" viewBox="0 0 730 122" style={{ position: "absolute", left: 0, top: 0 }}>
+            <polygon points="0,0 702,0 730,29 730,122 0,122" fill={TICKET} />
+          </svg>
+          <div style={{ display: "flex", gap: 18, fontFamily: "Campaign", fontSize: 104, lineHeight: 1, letterSpacing: -5, color: ON_TICKET }}>{spaced(title[1].toUpperCase())}</div>
+        </div>
+        <div style={{ display: "flex", gap: 9, marginTop: 40, fontSize: 32, letterSpacing: -0.9, color: SOFT }}>{spaced(`${copy[1]} ${copy[2]}`)}</div>
       </div>
     ),
-    { ...size, fonts: [{ name: "Geist", data: regular, weight: 400 }, { name: "Geist", data: bold, weight: 700 }] },
+    {
+      ...size,
+      fonts: [
+        { name: "Geist", data: medium, weight: 500 },
+        { name: "Campaign", data: heavy, weight: 900 },
+        { name: "Mono", data: mono, weight: 500 },
+      ],
+    },
   );
 }

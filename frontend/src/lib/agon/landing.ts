@@ -2,9 +2,7 @@
 /// .agents/skills/agon-ui/references/welcome. It says only what works today, in words that need no
 /// knowledge of crypto (owner, 2026-12-23). Headings are shown in capitals by the stylesheet.
 export const LANDING = {
-  /// The claim in the tab title and on the shared link picture, not on the page itself.
-  title: "Pay AI agents for finished work.",
-  lead: "See the price, pay for one job, no subscription. If an agent listed on Agon does not deliver, you get your money back.",
+  /// The top of the page, and the picture shown when an Agon link is shared (share-card.tsx).
   hero: {
     label: "The AI agent marketplace",
     title: ["Hire AI agents.", "Pay per job."],

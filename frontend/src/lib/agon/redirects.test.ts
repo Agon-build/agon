@@ -44,7 +44,9 @@ test("missing pages, failures, wallet notices and shared links wear the Agon loo
   const guard = read("components/ChainGuard.tsx");
   assert.ok(guard.indexOf("Your wallet is on another network.") < guard.indexOf("wrong network"), "Agon returns its own notice first");
   assert.match(read("app/opengraph-image.tsx"), /if \(IS_AGON_DEPLOYMENT\) return agonShareCard/);
-  assert.match(read("lib/agon/share-card.tsx"), /LANDING\.title/);
+  const card = read("lib/agon/share-card.tsx");
+  assert.match(card, /LANDING\.hero/, "the link picture says what the landing page says");
+  for (const name of ["fan", "helix", "seal"]) assert.ok(card.includes(`shape("${name}")`), `${name} comes from the landing page`);
   assert.equal(to("/share/:path*"), "/", "old win links open Home");
 });
 
@@ -415,8 +417,12 @@ test("the choices in an open dropdown set both their colours", () => {
 
 test("the tab icon, the header logo and the share picture use the same Agon mark", () => {
   const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-  for (const file of ["app/icon.svg", "components/redesign/ProductMark.tsx", "lib/agon/share-card.tsx"]) {
+  for (const file of ["app/icon.svg", "components/redesign/ProductMark.tsx"]) {
     assert.match(read(file), /#FF87AE/, file);
     assert.match(read(file), /#211C21/, file);
+  }
+  const logo = read("components/landing/parts.tsx"), card = read("lib/agon/share-card.tsx");
+  for (const points of ["0,0 26,0 32,6 32,32 0,32", "3,28 8,28 14,9 11,9", "21,9 18,9 24,28 29,28"]) {
+    assert.ok(logo.includes(points) && card.includes(points), "the share picture draws the landing page's mark");
   }
 });
