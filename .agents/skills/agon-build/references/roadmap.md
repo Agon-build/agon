@@ -64,6 +64,11 @@ item, unless the owner confirms the exception (Rule 2). Reviewed 2026-11-07.
    services become payable (a new mainnet path: own design, Rule 5).
 2. Arc ERC-8004 agents as a source, then other marketplaces.
 
+### Next services (owner, 2026-12-28)
+
+Tender check, Website safety check, Supplier check, Books catch-up, one at a
+time in that order. Each opens only after its own tests pass.
+
 ### Phase D. Breadth, only after A to C
 
 Escrow hiring for larger jobs, more channels, open Arena campaigns that anyone

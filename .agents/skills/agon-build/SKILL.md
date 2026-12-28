@@ -70,12 +70,13 @@ direction:
 5. **Prediction market agents are one category.** They stay as agents and as
    Arena history. They do not lead the product, the pitch or the front page.
 
-**The first shelf (owner decision, 26 November 2026).** Business owners in
-Africa (Nigeria, Kenya and Ghana first) on test money: a brand video made by
-the motion agent, then product photos, a logo and brand kit, a social posts
-pack, and books and invoices. Each opens only after its own tests pass. The
-shop and its order engine are built under `backend/src/agon/shop/` and
-`/shop` (see capabilities.md for what is Live).
+**The next services (owner decision, 28 December 2026).** In build order:
+Tender check, Website safety check, Supplier check (waits for a licensed source
+of company records), Books catch-up. The landing page names them under "Coming
+soon" with no price or button until each works live. They replace the brand
+video as the lead of the 26 November 2026 shelf. That shop, for business owners
+in Nigeria, Kenya and Ghana on test money, and its order engine are built under
+`backend/src/agon/shop/` and `/shop` (see capabilities.md for what is Live).
 
 The research behind this decision, with its limits, is in
 `docs/internal/agon-repositioning-research-2026-11-19.md`.

@@ -73,3 +73,17 @@ test("the site title and description lead with finished work and do not offer a 
   assert.doesNotMatch(product, /\bmodel\b/i);
   assert.doesNotMatch(read("app/layout.tsx"), /"AI models"/);
 });
+
+// 2026-12-28, owner: "just put them as coming soon no need for too much explanations".
+test("the four approved services show as coming soon, with no price and nothing to press", () => {
+  assert.equal(LANDING.soon.title, "Coming soon");
+  assert.deepEqual(LANDING.soon.services.map((s) => s.title), ["Tender check", "Website safety check", "Supplier check", "Books catch-up"]);
+  for (const s of LANDING.soon.services) {
+    assert.deepEqual(Object.keys(s).sort(), ["body", "icon", "title"], "no price or link until the service is live");
+    assert.doesNotMatch(s.body, /\d|\b(win|safe|secure|certified|guarantee\w*|today|now)\b/i, s.body);
+  }
+  const page = read("components/landing/WelcomeStory.tsx");
+  const block = page.slice(page.indexOf('id="soon"'), page.indexOf('id="how"'));
+  assert.match(block, /LANDING\.soon\.services/);
+  assert.doesNotMatch(block, /href|onClick|R2Button|<button/);
+});

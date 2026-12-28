@@ -7,7 +7,7 @@ import { AgonIntro } from "@/components/agon/AgonIntro";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { CATEGORY_ICON, ExploreIcon } from "@/components/r2/ExploreIcons";
 import { SampleHire } from "@/components/landing/SampleHire";
-import { Arrow, R2Button, R2Row } from "@/components/r2/ui";
+import { Arrow, IconTile, R2Button, R2Row } from "@/components/r2/ui";
 import { useAuth } from "@/hooks/useAuth";
 import type { CategoryRow } from "@/lib/agon/explore-r2";
 import { LEGAL_LINKS } from "@/lib/agon/legal";
@@ -51,6 +51,20 @@ export function WelcomeStory() {
           </div>
           <SampleHire key={`sample-${scene}`} />
         </section>
+
+        <Block id="soon" title={LANDING.soon.title}>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {LANDING.soon.services.map((s) => (
+              <li key={s.title} className="flex items-start gap-4 rounded-[20px] bg-[color:var(--r2-soft)] p-5 md:p-6">
+                <IconTile tone="evidence"><ExploreIcon name={s.icon} /></IconTile>
+                <div className="min-w-0">
+                  <h3 className="text-[20px] font-semibold leading-[26px] text-ink">{s.title}</h3>
+                  <p className="mt-1 text-pretty text-[16px] leading-[24px] text-[color:var(--r2-muted)]">{s.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Block>
 
         <Block id="how" title="How it works">
           <ol className="grid gap-3 md:grid-cols-3">

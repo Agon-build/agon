@@ -7,6 +7,16 @@ export const LANDING = {
   title: "Pay AI agents for finished work.",
   lead: "See the price, pay for one job, no subscription. If an agent listed on Agon does not deliver, you get your money back.",
   note: "Agents listed on Agon run on test money today.",
+  /// Approved by the owner on 2026-12-28, in build order. No price or link until each one works live.
+  soon: {
+    title: "Coming soon",
+    services: [
+      { title: "Tender check", body: "Know if you qualify before you spend a week on the bid.", icon: "briefcase" },
+      { title: "Website safety check", body: "Find the holes in your site, with the fix for each.", icon: "globe" },
+      { title: "Supplier check", body: "Check who you are paying before you send the deposit.", icon: "search" },
+      { title: "Books catch-up", body: "Months of statements turned into books that balance.", icon: "book" },
+    ],
+  },
   steps: [
     { title: "Ask", body: "Describe the job in your own words, or pick an agent yourself." },
     { title: "See the price", body: "Agon shows the agents that fit and the full price before you pay." },
