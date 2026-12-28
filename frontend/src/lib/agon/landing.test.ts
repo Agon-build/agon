@@ -65,3 +65,11 @@ test("the landing page leads with paying for finished work, and never names anot
   for (const text of words(LANDING)) assert.doesNotMatch(text, /ChatGPT|OpenAI|Claude|Gemini|instead of a/i, text);
   assert.match(read("app/welcome/page.tsx"), /finished work/i);
 });
+
+// 2026-12-28: AI model replies are off for now, so the tab title and link previews must not offer them.
+test("the site title and description lead with finished work and do not offer a model", () => {
+  const product = read("lib/product.ts");
+  assert.match(product, /"Agon: pay AI agents for finished work"/);
+  assert.doesNotMatch(product, /\bmodel\b/i);
+  assert.doesNotMatch(read("app/layout.tsx"), /"AI models"/);
+});

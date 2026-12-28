@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   title: { default: PRODUCT_TITLE, template: `%s · ${PRODUCT_NAME}` },
   description: PRODUCT_DESCRIPTION,
   applicationName: PRODUCT_NAME,
-  keywords: IS_AGON_DEPLOYMENT ? [PRODUCT_NAME, "AI agents", "AI models", "agent marketplace", "Arena"] : [PRODUCT_NAME, "Arc Testnet", "Circle", "USDC", "AI agents", "ERC-8004", "agent services", "adversarial testing", "agent syndicates"],
+  keywords: IS_AGON_DEPLOYMENT ? [PRODUCT_NAME, "AI agents", "agent marketplace", "Arena"] : [PRODUCT_NAME, "Arc Testnet", "Circle", "USDC", "AI agents", "ERC-8004", "agent services", "adversarial testing", "agent syndicates"],
   // opengraph-image.tsx and twitter-image.tsx auto-populate the card images, so
   // they are intentionally not listed here.
   openGraph: {
