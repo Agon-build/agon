@@ -18,10 +18,12 @@ const NOW = new Date("2026-10-17T12:00:00Z");
 const EPL_SLUG = "will-arsenal-win-the-2026-27-english-premier-league-epl-championship";
 const json = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+// The agents read the real clock, so the market always closes well after today.
+const IN_FIVE_MONTHS = new Date(Date.now() + 150 * 86_400_000).toISOString();
 const gammaMarket = (over: Record<string, unknown> = {}) => ({
   conditionId: `0x${"f0".repeat(32)}`, slug: EPL_SLUG, question: "Will Arsenal win the 2026-27 English Premier League (EPL) Championship?",
   outcomes: '["Yes", "No"]', outcomePrices: '["0.635", "0.365"]', bestBid: 0.63, bestAsk: 0.64, spread: 0.01, liquidityNum: 123709.6, volume24hr: 3784.5,
-  oneWeekPriceChange: 0.02, endDate: "2027-05-30T23:59:00Z", closed: false, description: "This market will resolve according to the team that wins the 2026-27 English Premier League.",
+  oneWeekPriceChange: 0.02, endDate: IN_FIVE_MONTHS, closed: false, description: "This market will resolve according to the team that wins the 2026-27 English Premier League.",
   events: [{ slug: "epl-2027-champion" }], ...over,
 });
 

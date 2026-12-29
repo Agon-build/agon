@@ -137,13 +137,15 @@ function setup(opts: { m?: MarketSnapshot; down?: ("book" | "history" | "trades"
   const store = new MemoryPaymentsStore();
   const settler = fakeSettler();
   const calls: string[] = [];
-  const m = opts.m ?? market();
+  // The buyer signs against the real clock, so the recorded times are moved to end now, and the
+  // market keeps its distance to closing.
+  const shift = Math.floor(Date.now() / 1_000) - NOW_SEC;
+  const given = opts.m ?? market();
+  const m = { ...given, endAt: new Date(given.endAt.getTime() + shift * 1_000) };
   const answer = <T,>(what: "book" | "history" | "trades" | "holders" | "openInterest", arg: string, value: T): Promise<Read<T>> => {
     calls.push(`${what}:${arg}`);
     return opts.down?.includes(what) ? Promise.reject(new PolymarketUnavailable("down")) : Promise.resolve(read(value, `https://polymarket.test/${what}`));
   };
-  // The buyer signs against the real clock, so the recorded times are moved to end now.
-  const shift = Math.floor(Date.now() / 1_000) - NOW_SEC;
   const polymarket: Pick<Polymarket, "book" | "history" | "trades" | "holders" | "openInterest"> = {
     book: (token) => answer("book", token, { ...BOOK, tokenId: token }),
     history: (token) => answer("history", token, HISTORY.map((h) => ({ ...h, at: h.at + shift }))),
