@@ -144,3 +144,9 @@ const CLARIFY: Record<string, { field: string; question: string }> = {
 export function clarifyFor(code: string): { field: string; question: string } | null {
   return CLARIFY[code] ?? null;
 }
+
+/// Shown when the categories fail to load. It names only what is open right now.
+export function categoriesDownText(open: { models: boolean; shop: boolean }): string {
+  const rest = open.models && open.shop ? "Models and business services" : open.models ? "Models" : open.shop ? "Business services" : null;
+  return `Agent categories are unavailable right now.${rest ? ` ${rest} still work.` : ""}`;
+}

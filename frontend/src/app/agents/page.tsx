@@ -7,7 +7,7 @@ import { CATEGORY_ICON, ExploreIcon } from "@/components/r2/ExploreIcons";
 import { R2Button, R2Notice, R2Page, R2Row } from "@/components/r2/ui";
 import { AppHeader } from "@/components/pengu/AppHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { categoryRows, type CategoryRow } from "@/lib/agon/explore-r2";
+import { categoriesDownText, categoryRows, type CategoryRow } from "@/lib/agon/explore-r2";
 import { getShelf } from "@/lib/agon/shop-api";
 import { getOffer } from "@/lib/agon/model-api";
 import { getCategories } from "@/lib/agon/stage";
@@ -58,7 +58,7 @@ export default function ExplorePage() {
         {rows === null ? <p role="status" className="mt-4 text-[15px] text-[color:var(--r2-muted)]">Loading categories</p> : null}
         {failed ? (
           <div className="mt-4 grid gap-2">
-            <R2Notice tone="error" title="Categories did not load" role="alert">Agent categories are unavailable right now. {shop ? "Models and business services still work." : "Models still work."}</R2Notice>
+            <R2Notice tone="error" title="Categories did not load" role="alert">{categoriesDownText({ models, shop })}</R2Notice>
             <R2Button variant="text" onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</R2Button>
           </div>
         ) : null}

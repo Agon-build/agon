@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, evidenceRows, moneyLabel, moneyOfChoices, outOf100, testsByAgent, unitFor } from "./explore-r2.ts";
+import { agentView, amount, categoryRows, choiceDetail, clarifyFor, compareView, evidenceRows, moneyLabel, moneyOfChoices, outOf100, testsByAgent, unitFor, categoriesDownText } from "./explore-r2.ts";
 import type { HireCategory, RoutePick } from "./stage-types.ts";
 import type { ScoreRow, TestRun } from "./scores-api.ts";
 
@@ -115,4 +115,12 @@ test("a missing currency or quantity becomes one more detail; other refusals do 
   assert.equal(clarifyFor("mixed_currencies"), null);
   const hire = readFileSync(new URL("../../components/stage/HireClient.tsx", import.meta.url), "utf8");
   assert.match(hire, /clarifyFor\(quote\.code\)/, "a quote refusal that needs a detail asks for it on the route card");
+});
+
+test("the failed categories message names only what is open", () => {
+  const down = "Agent categories are unavailable right now.";
+  assert.equal(categoriesDownText({ models: false, shop: false }), down);
+  assert.equal(categoriesDownText({ models: true, shop: false }), `${down} Models still work.`);
+  assert.equal(categoriesDownText({ models: false, shop: true }), `${down} Business services still work.`);
+  assert.equal(categoriesDownText({ models: true, shop: true }), `${down} Models and business services still work.`);
 });
