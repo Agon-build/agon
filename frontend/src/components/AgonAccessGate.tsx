@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useOperatorAddress } from "@/hooks/useAuth";
 import { IS_AGON_DEPLOYMENT } from "@/lib/product";
@@ -20,6 +20,7 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { isSignedIn, settling } = useOperatorAddress();
   const { networkKey } = useAgonNetwork();
+  const namesNetwork = useSearchParams().has("network");
   const isProtocolDocument = pathname.startsWith("/.well-known/");
   // Admin has its own in-memory ADMIN_TOKEN gate. It must reach the token
   // screen without entering the wallet/email session flow.
@@ -28,6 +29,13 @@ export function AgonAccessGate({ children }: { children: ReactNode }) {
   const isOpen = isAgonPublicRoute(pathname) || isProtocolDocument || isAdminRoute;
   // Local preview runs on fixtures only and has no accounts.
   const shouldGate = IS_AGON_DEPLOYMENT && !AGON_PREVIEW_MODE && !isOpen;
+
+  // Links shared before 2026-12-29 name the network. The page is the same without it.
+  useEffect(() => {
+    if (!IS_AGON_DEPLOYMENT || !namesNetwork) return;
+    const { search, hash } = window.location;
+    window.history.replaceState(null, "", `${networkHref(pathname, networkKey, search)}${hash}`);
+  }, [namesNetwork, networkKey, pathname]);
 
   useEffect(() => {
     if (IS_AGON_DEPLOYMENT && isLegacyRoute) {

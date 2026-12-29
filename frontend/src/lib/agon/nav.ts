@@ -1,4 +1,4 @@
-/// The one Agon navigation (R2): five destinations, the same signed in or out.
+/// The one Agon navigation (R2): five destinations.
 /// Home starts a task, Explore compares services and models, My work holds
 /// results and receipts, Arena shows evidence, Account owns balance, limits,
 /// appearance, access and builder tools. Docs and Help stay reachable from
@@ -14,9 +14,8 @@ export const AGON_NAV: readonly NavItem[] = [
   { href: "/account", label: "Account", exact: false, icon: "account" },
 ];
 
-/// Signed out: the landing page, the agent market and the docs.
+/// Signed out: the agent market and the docs. The mark leads back to the landing page, which is not Home.
 export const PUBLIC_NAV: readonly NavItem[] = [
-  { href: "/welcome", label: "Home", exact: true, icon: "home" },
   { href: "/agents", label: "Explore", exact: false, icon: "explore" },
   { href: "/docs", label: "Docs", exact: false, icon: "docs" },
 ];

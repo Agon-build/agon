@@ -32,9 +32,9 @@ test("signed out, the front door leads to the landing page and a started hire as
 });
 
 test("the menu shows Home, Explore and Docs until someone signs in, and all of them open", () => {
-  assert.deepEqual(navFor(false).map((i) => [i.label, i.href]), [["Home", "/welcome"], ["Explore", "/agents"], ["Docs", "/docs"]]);
+  assert.deepEqual(navFor(false).map((i) => [i.label, i.href]), [["Explore", "/agents"], ["Docs", "/docs"]]);
   for (const i of navFor(false)) assert.ok(isAgonPublicRoute(i.href), i.href);
-  assert.ok(navActive(navFor(false)[2]!, "/docs/developers"));
+  assert.ok(navActive(navFor(false)[1]!, "/docs/developers"));
   assert.deepEqual(navFor(true), AGON_NAV);
 });
 

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import { copyProblems } from "./docs-content.ts";
-import { LANDING, LANDING_NAV, logoDestination, sampleLines } from "./landing.ts";
+import { LANDING, LANDING_NAV, frontDoor, logoDestination, sampleLines } from "./landing.ts";
 import { isAgonPublicRoute, signedOutDestination } from "./routes.ts";
 import { soonFor } from "./soon.ts";
 
@@ -95,10 +95,19 @@ test("the layout stacks on phones and clips only its own artwork", () => {
   assert.match(CSS, /:global\(\.dark\) \.root \{/, "colours follow the saved theme");
 });
 
-test("the mark in the header opens the landing page", () => {
-  assert.equal(logoDestination(true), "/welcome");
-  assert.equal(logoDestination(false), "/");
-  assert.match(read("components/redesign/TopNav.tsx"), /<Link href=\{logoDestination\(isAgon\)\}/);
+test("the landing page is not Home: the mark opens it for a visitor, and Home for a member", () => {
+  assert.equal(logoDestination(true, false), "/welcome");
+  assert.equal(logoDestination(true, true), "/");
+  assert.equal(logoDestination(false, false), "/");
+  assert.match(read("components/redesign/TopNav.tsx"), /<Link href=\{logoDestination\(isAgon, !signedOut\)\}/);
+});
+
+test("Back leads a visitor to the landing page from sign-in, the docs and the policy pages", () => {
+  assert.deepEqual(frontDoor(false), { href: "/welcome", label: "Back to welcome page" });
+  assert.deepEqual(frontDoor(true), { href: "/", label: "Back to Home" });
+  assert.match(read("app/login/page.tsx"), /leave=\{frontDoor\(false\)\}/);
+  for (const f of ["components/r2/LegalPage.tsx", "app/privacy/page.tsx"]) assert.match(read(f), /<FrontDoorPage /, f);
+  assert.match(read("app/docs/DocsForward.tsx"), /: frontDoor\(false\)/);
 });
 
 // 2026-11-10: the phone menu listed Sign out twice and the profile under it.

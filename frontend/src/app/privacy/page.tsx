@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
 import { AppHeader } from "@/components/pengu/AppHeader";
-import { R2Button, R2Page, R2Section } from "@/components/r2/ui";
+import { FrontDoorPage } from "@/components/r2/FrontDoorPage";
+import { R2Button, R2Section } from "@/components/r2/ui";
 
 export const metadata: Metadata = { title: "Privacy", description: "What Agon keeps about you, who else sees it, and how to have it removed." };
 
@@ -49,7 +50,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <AppHeader />
-      <R2Page title="Privacy" subtitle="What Agon keeps about you, and who sees it." back={{ href: "/", label: "Back to Home" }} tag="Updated 25 December 2026">
+      <FrontDoorPage title="Privacy" subtitle="What Agon keeps about you, and who sees it." tag="Updated 25 December 2026">
         {SECTIONS.map((s) => (
           <R2Section key={s.id} id={s.id} title={s.title}>
             <dl>
@@ -63,7 +64,7 @@ export default function PrivacyPage() {
           </R2Section>
         ))}
         <div className="mt-8"><R2Button variant="secondary" href="/support">Write to support</R2Button></div>
-      </R2Page>
+      </FrontDoorPage>
     </div>
   );
 }

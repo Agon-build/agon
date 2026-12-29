@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/pengu/AppHeader";
 import { SignInFlow } from "@/components/r2/SignInFlow";
 import { useAgonNetwork } from "@/hooks/useAgonNetwork";
 import { useAuth } from "@/hooks/useAuth";
+import { frontDoor } from "@/lib/agon/landing";
 import { marketReturnHref } from "@/lib/agon/network";
 
 /// The sign-in page. It shows the same screens as the sign-in dialog, then returns the person
@@ -28,7 +29,7 @@ export default function LoginPage() {
       <AppHeader />
       <main>
         {me ? <p role="status" className="px-[22px] pt-24 text-center text-[15px] text-[color:var(--r2-muted)]">Opening your page</p>
-          : <SignInFlow titleId="sign-in-title" leave={{ href: "/agents", label: "Back to Explore" }} />}
+          : <SignInFlow titleId="sign-in-title" leave={frontDoor(false)} />}
       </main>
     </div>
   );

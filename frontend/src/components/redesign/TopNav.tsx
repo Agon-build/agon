@@ -81,15 +81,14 @@ export function TopNav({ hideSignOut = false }: { hideSignOut?: boolean } = {}) 
 
   // R2 Agon header: mark, five destinations on wide screens, Theme, and sign-in or
   // Account. Phones and tablets get the same five destinations in the bottom tab bar.
-  // Signed out, the menu is the landing page, the market and the docs. The landing page starts
-  // with that menu while sign-in is still being read, since most of its visitors are signed out.
-  const signedOut = !isSignedIn && !AGON_PREVIEW_MODE && (!settling || pathname === "/welcome");
+  // Signed out, the menu is the market and the docs, and the mark leads to the landing page.
+  const signedOut = !isSignedIn && !AGON_PREVIEW_MODE && !settling;
   const menu = navFor(!signedOut);
   if (isAgon) return (
     <>
     <header className="sticky top-0 z-20 border-b border-[color:var(--r2-edge)] bg-[color:var(--r2-surface)]">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-[22px] md:px-10">
-        <Link href={logoDestination(isAgon)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label="Agon home">
+        <Link href={logoDestination(isAgon, !signedOut)} className="inline-flex min-h-11 min-w-0 shrink-0 items-center text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--r2-action)]" aria-label={signedOut ? "Agon welcome page" : "Agon home"}>
           <AgonMark />
         </Link>
         {!isLogin ? (
@@ -124,7 +123,7 @@ export function TopNav({ hideSignOut = false }: { hideSignOut?: boolean } = {}) 
     <>
     <header className="sticky top-0 z-20 border-b border-[color:var(--hairline)] bg-canvas" onKeyDown={(event) => { if (event.key === "Escape" && open) { setOpen(false); event.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="agon-mobile-menu"]')?.focus(); } }}>
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
-        <Link href={logoDestination(isAgon)} className="inline-flex min-w-0 shrink-0 items-center text-ink" aria-label="Agon home">
+        <Link href={logoDestination(isAgon, isSignedIn)} className="inline-flex min-w-0 shrink-0 items-center text-ink" aria-label="Agon home">
           {isAgon ? <AgonMark /> : <ArcRunMark />}
         </Link>
 

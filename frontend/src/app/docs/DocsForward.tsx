@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { R2Page } from "@/components/r2/ui";
 import { docsForward } from "@/lib/agon/docs-content";
+import { frontDoor } from "@/lib/agon/landing";
 import type { ComponentProps } from "react";
 
 /// Technical parts used to sit on /docs. The part named in the address never reaches the server,
@@ -29,5 +30,5 @@ export function DocsForward() {
 /// Back goes to Account for a person who is signed in, and to the landing page for a visitor.
 export function GuidePage(props: Omit<ComponentProps<typeof R2Page>, "back">) {
   const { me } = useAuth();
-  return <R2Page {...props} back={me ? { href: "/account#help", label: "Back to Help and support" } : { href: "/welcome", label: "Back to Home" }} />;
+  return <R2Page {...props} back={me ? { href: "/account#help", label: "Back to Help and support" } : frontDoor(false)} />;
 }

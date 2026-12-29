@@ -68,7 +68,13 @@ export const LANDING_NAV = [
   { href: "/docs", label: "Docs" },
 ] as const;
 
-/// Where the mark in the header goes: the landing page on Agon, home elsewhere.
-export function logoDestination(isAgon: boolean): "/welcome" | "/" {
-  return isAgon ? "/welcome" : "/";
+/// The landing page is not Home (owner, 2026-12-29): Home at / is where a member starts a task.
+/// The mark in the header opens the landing page for a visitor, and Home for a member.
+export function logoDestination(isAgon: boolean, signedIn: boolean): "/welcome" | "/" {
+  return isAgon && !signedIn ? "/welcome" : "/";
+}
+
+/// Where Back leads from a page that opens without sign-in.
+export function frontDoor(signedIn: boolean): { href: "/welcome" | "/"; label: string } {
+  return signedIn ? { href: "/", label: "Back to Home" } : { href: "/welcome", label: "Back to welcome page" };
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -17,11 +18,12 @@ test("Arc Testnet is the public Agon context", () => {
   assert.equal(AGON_NETWORKS[AGON_DEFAULT_NETWORK_KEY].brand, "ARC");
 });
 
-test("sign-in keeps the selected network in both login and return URLs", () => {
-  assert.equal(loginHref("arc-testnet", "/account"), "/login?returnTo=%2Faccount%3Fnetwork%3Darc-testnet&network=arc-testnet");
-  assert.equal(loginHref("arc-testnet", "https://hostile.example"), "/login?returnTo=%2F%3Fnetwork%3Darc-testnet&network=arc-testnet");
-  assert.equal(loginHref("arc-testnet", "//hostile.example/x"), "/login?returnTo=%2F%3Fnetwork%3Darc-testnet&network=arc-testnet");
-  assert.equal(loginHref("arc-testnet", "/\\hostile"), "/login?returnTo=%2F%3Fnetwork%3Darc-testnet&network=arc-testnet");
+test("sign-in keeps a same-site way back and never names the network", () => {
+  assert.equal(loginHref("arc-testnet", "/account"), "/login?returnTo=%2Faccount");
+  assert.equal(loginHref("arc-testnet", "/account?network=arc-testnet#wallet"), "/login?returnTo=%2Faccount%23wallet");
+  assert.equal(loginHref("arc-testnet", "/?agent=a%3A1&network=arc-testnet"), "/login?returnTo=%2F%3Fagent%3Da%253A1");
+  // Home is where sign-in ends up anyway, so it is not spelled out; another site never is.
+  for (const to of ["/", "/?network=arc-testnet", undefined, "https://hostile.example", "//hostile.example/x", "/\\hostile"]) assert.equal(loginHref("arc-testnet", to), "/login", String(to));
 });
 
 test("Arc is the only network context; parked BNB keys are gone and old links reopen on Arc", () => {
@@ -34,6 +36,12 @@ test("Arc is the only network context; parked BNB keys are gone and old links re
   assert.equal(getPublicAgonNetworkKey("bnb-testnet"), "arc-testnet");
 });
 
-test("network links preserve the route and replace only the network context", () => {
-  assert.equal(networkHref("/market", "arc-testnet", "?category=trading&network=other"), "/market?category=trading&network=arc-testnet");
+test("page links keep their own query and never name the network", () => {
+  assert.equal(networkHref("/agents", "arc-testnet"), "/agents");
+  assert.equal(networkHref("/agents", "arc-testnet", "?category=trading&network=other"), "/agents?category=trading");
+});
+
+test("an address that still names the network is cleaned in place", () => {
+  const gate = readFileSync(new URL("../../components/AgonAccessGate.tsx", import.meta.url), "utf8");
+  assert.match(gate, /history\.replaceState\(null, "", `\$\{networkHref\(/);
 });

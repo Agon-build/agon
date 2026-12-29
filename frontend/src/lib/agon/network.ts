@@ -126,14 +126,16 @@ export function getAgonBalanceTarget(key: AgonNetworkKey): AgonBalanceTarget | n
   };
 }
 
+/** A page address. Arc is the only network, so an address never names it (owner, 2026-12-29). */
 export function networkHref(pathname: string, key: AgonNetworkKey, search = ""): string {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
-  params.set("network", key);
+  params.delete("network");
+  if (key !== AGON_DEFAULT_NETWORK_KEY) params.set("network", key);
   const query = params.toString();
   return `${pathname}${query ? `?${query}` : ""}`;
 }
 
-/** Keep a same-site return destination on the selected network. */
+/** A return destination on this site; anything else becomes Home. */
 export function marketReturnHref(key: AgonNetworkKey, returnTo?: string | null): string {
   const safeReturn = returnTo && /^\/(?![/\\])/.test(returnTo) && !returnTo.includes("\\")
     ? returnTo
@@ -143,10 +145,10 @@ export function marketReturnHref(key: AgonNetworkKey, returnTo?: string | null):
   return `${networkHref(pathname, key, search)}${hash ? `#${hash}` : ""}`;
 }
 
-/** Keep a marketplace return destination on the same network as sign-in. */
+/** Sign-in, with the page to come back to. Home is the default, so it is not spelled out. */
 export function loginHref(key: AgonNetworkKey, returnTo?: string | null): string {
-  const networkReturn = marketReturnHref(key, returnTo);
-  return networkHref("/login", key, `returnTo=${encodeURIComponent(networkReturn)}`);
+  const back = marketReturnHref(key, returnTo);
+  return networkHref("/login", key, back === "/" ? "" : `returnTo=${encodeURIComponent(back)}`);
 }
 
 /** Compatibility export for modules that read the one Arc context directly. */
